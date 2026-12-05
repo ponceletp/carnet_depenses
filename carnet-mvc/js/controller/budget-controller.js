@@ -1,0 +1,243 @@
+/*
+ * CONTRÔLEUR · budget-controller.js  (l'onglet « Mes comptes »)
+ *
+ * Le chef d'orchestre. Il fait trois choses :
+ *   1. ÉCOUTE la vue : quand l'utilisateur agit, la vue appelle une de ses fonctions onXxx ;
+ *   2. DÉCIDE : il transforme le texte tapé en nombres, demande au modèle d'agir, et traduit les refus du modèle en phrases ;
+ *   3. REDESSINE : quand le modèle prévient d'un changement, il prépare les données et les donne à la vue.
+ *
+ * Il garde aussi l'état purement « d'écran » qui n'a pas sa place dans le modèle : le mois affiché,
+ * les filtres, quel compte est en cours de modification ou de suppression, et la dernière suppression annulable.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var U = C.Util, Ledger = C.Ledger;
+
+  /* Les refus du modèle (codes) traduits en phrases pour l'utilisateur. */
+  var MESSAGES = {
+    'no-account': 'Créez d\'abord un compte pour y enregistrer l\'opération.',
+    'invalid-date': 'Choisissez une date.',
+    'invalid-amount': 'Entrez un montant valide, par exemple 12,50.',
+    'need-two-accounts': 'Il faut au moins deux comptes pour faire un transfert.',
+    'same-account': 'Choisissez deux comptes différents.',
+    'name-empty': 'Donnez un nom au compte.',
+    'name-duplicate': 'Un compte porte déjà ce nom.',
+    'invalid-opening': 'Entrez un solde valide, par exemple 1250,00.'
+  };
+
+  function BudgetController(ledger, view) {
+    /* État de l'écran (pas des données : celles-ci vivent dans le modèle). */
+    var ui = {
+      month: U.ym(new Date()),
+      filterCategory: '',
+      filterAccount: '',
+      formType: 'expense',
+      editingId: null, editRaw: '', editError: '', focusEdit: false,
+      confirmId: null,
+      lastUndo: null
+    };
+
+    /* ---------------- Préparer les données pour la vue ---------------- */
+    function accountOptions() {
+      return ledger.accounts().map(function (a) { return { id: a.id, name: a.name }; });
+    }
+
+    function buildViewModel() {
+      var summary = ledger.summary(ui.month);
+      var stats = ledger.accountStats(ui.month);
+      var rows = ledger.itemsForMonth(ui.month, { category: ui.filterCategory, accountId: ui.filterAccount });
+
+      return {
+        monthLabel: C.Format.month(ui.month),
+        hasExamples: ledger.hasExamples(),
+        backup: ledger.exportJSON(),
+        focusEdit: ui.focusEdit,
+        summary: summary,
+        accounts: {
+          total: stats.total,
+          list: stats.list.map(function (s) {
+            var a = s.account;
+            return {
+              id: a.id, name: a.name, example: !!a.ex, opening: a.opening,
+              balance: s.balance, monthIncome: s.monthIncome, monthExpense: s.monthExpense,
+              mode: ui.editingId === a.id ? 'edit' : ui.confirmId === a.id ? 'confirm' : 'view',
+              edit: { raw: ui.editRaw, error: ui.editError },
+              confirm: ledger.relatedCount(a.id)
+            };
+          })
+        },
+        bars: summary.byCategory,
+        rows: rows.map(function (x) {
+          var from = ledger.account(x.accountId), to = x.toAccountId ? ledger.account(x.toAccountId) : null;
+          return {
+            id: x.id, date: x.date, label: x.label, category: x.cat, type: x.type, amount: x.amount, example: !!x.ex,
+            fromName: from ? from.name : null, toName: to ? to.name : null
+          };
+        }),
+        rowsEmpty: rows.length ? null : (ledger.itemsForMonth(ui.month).length ? 'filters' : 'month')
+      };
+    }
+
+    function renderForm() {
+      view.renderForm({ type: ui.formType, categories: Ledger.categoriesFor(ui.formType), accounts: accountOptions() });
+      syncTransferTarget();
+    }
+
+    function renderFilters() {
+      /* Un filtre sur un compte supprimé n'a plus de sens : on l'abandonne. */
+      if (ui.filterAccount && !ledger.account(ui.filterAccount)) ui.filterAccount = '';
+      view.renderFilters({
+        groups: [
+          { label: 'Dépenses', categories: Ledger.EXPENSE_CATEGORIES },
+          { label: 'Revenus', categories: Ledger.INCOME_CATEGORIES },
+          { label: 'Transferts', categories: [Ledger.TRANSFER_CATEGORY] }
+        ],
+        accounts: accountOptions(),
+        category: ui.filterCategory,
+        accountId: ui.filterAccount
+      });
+    }
+
+    function render() {
+      renderForm();
+      renderFilters();                 // avant la construction du modèle de vue : il peut corriger le filtre de compte
+      view.render(buildViewModel());
+      ui.focusEdit = false;
+    }
+
+    /* Pour un transfert, le compte d'arrivée proposé doit différer du compte de départ. */
+    function syncTransferTarget() {
+      var f = view.readItemForm();
+      var accounts = ledger.accounts();
+      if (!accounts.length) return;
+      var preferred = ledger.account(f.toAccountId) && f.toAccountId !== f.accountId ? f.toAccountId : null;
+      if (!preferred) {
+        var other = accounts.filter(function (a) { return a.id !== f.accountId; })[0];
+        preferred = other ? other.id : f.accountId;
+      }
+      view.setTransferTarget(preferred);
+    }
+
+    /* ---------------- Ce que la vue peut demander ---------------- */
+    function removedToast(receipt) {
+      if (receipt.kind === 'account') {
+        return receipt.items.length ? 'Compte supprimé avec ses ' + receipt.items.length + ' opération(s)' : 'Compte supprimé';
+      }
+      return receipt.item.type === 'income' ? 'Revenu supprimé' : receipt.item.type === 'transfer' ? 'Transfert supprimé' : 'Dépense supprimée';
+    }
+
+    function deleteAccount(id) {
+      ui.confirmId = null;
+      if (ui.editingId === id) ui.editingId = null;
+      var receipt = ledger.removeAccount(id);
+      if (!receipt) return;
+      ui.lastUndo = receipt;
+      view.showToast(removedToast(receipt));
+    }
+
+    var handlers = {
+      onMonthShift: function (delta) { ui.month = U.shiftMonth(ui.month, delta); render(); },
+
+      onTypeChange: function (type) { ui.formType = type; renderForm(); },
+      onFromChange: function () { syncTransferTarget(); },
+
+      onSubmitItem: function (raw) {
+        var res = ledger.addItem({
+          type: raw.type, date: raw.date, amount: U.parseCents(raw.amount),
+          accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label
+        });
+        if (!res.ok) { view.setItemError(MESSAGES[res.error]); return; }
+        view.setItemError('');
+        ui.month = raw.date.slice(0, 7);       // on affiche le mois où l'opération vient d'être classée
+        view.afterItemAdded();
+        render();
+      },
+
+      onSubmitAccount: function (raw) {
+        var opening = raw.opening.trim() === '' ? 0 : U.parseCents(raw.opening, { signed: true, allowZero: true });
+        var res = ledger.addAccount(raw.name, opening);
+        if (!res.ok) { view.setAccountError(MESSAGES[res.error]); return; }
+        view.setAccountError('');
+        view.afterAccountAdded();
+      },
+
+      onBudgetChange: function (raw) {
+        var text = raw.trim();
+        if (text === '') { ledger.setBudget(0); return; }
+        var cents = U.parseCents(text);
+        if (cents !== null) ledger.setBudget(cents);
+        else render();                         // texte invalide : on remet la valeur enregistrée
+      },
+
+      onFilterCategory: function (value) { ui.filterCategory = value; render(); },
+      onFilterAccount: function (value) { ui.filterAccount = value; render(); },
+
+      onDeleteItem: function (id) {
+        var receipt = ledger.removeItem(id);
+        if (!receipt) return;
+        ui.lastUndo = receipt;
+        view.showToast(removedToast(receipt));
+      },
+
+      onAccountEdit: function (id) {
+        var a = ledger.account(id);
+        if (!a) return;
+        ui.editingId = id; ui.editRaw = U.centsText(a.opening); ui.editError = ''; ui.confirmId = null; ui.focusEdit = true;
+        render();
+      },
+      onAccountEditSave: function (id, raw) {
+        var cents = raw.trim() === '' ? 0 : U.parseCents(raw, { signed: true, allowZero: true });
+        if (cents === null) {
+          ui.editRaw = raw; ui.editError = 'Montant invalide, par exemple 1250,00.';
+          render();
+          return;
+        }
+        ui.editingId = null; ui.editError = '';
+        ledger.setOpening(id, cents);
+      },
+      onAccountEditCancel: function () { ui.editingId = null; ui.editError = ''; render(); },
+
+      onAccountDelete: function (id) {
+        if (ledger.relatedCount(id).operations > 0) {   // des opérations disparaîtraient : on demande confirmation
+          ui.confirmId = id; ui.editingId = null; render();
+        } else {
+          deleteAccount(id);
+        }
+      },
+      onAccountDeleteConfirm: function (id) { deleteAccount(id); },
+      onAccountDeleteCancel: function () { ui.confirmId = null; render(); },
+
+      onClearExamples: function () { ui.editingId = null; ui.confirmId = null; ledger.clearExamples(); },
+
+      onRestore: function (text) {
+        var res = ledger.importJSON(text);
+        if (res.ok) {
+          ui.editingId = null; ui.confirmId = null; ui.filterAccount = '';
+          render();                            // les anciens états d'écran ne s'appliquent plus aux nouvelles données
+        }
+        view.setDataMessage(res.ok
+          ? 'Données restaurées : ' + res.accounts + ' compte(s), ' + res.operations + ' opération(s).'
+          : 'Ce texte n\'est pas une sauvegarde valide. Vérifiez qu\'il est complet.');
+      },
+
+      onUndo: function () {
+        if (!ui.lastUndo) return;
+        ledger.undo(ui.lastUndo);
+        ui.lastUndo = null;
+        view.hideToast();
+      }
+    };
+
+    /* ---------------- Démarrage ---------------- */
+    function start() {
+      view.bind(handlers);
+      view.setDefaultDate(U.todayISO());
+      ledger.onChange(render);               // chaque changement du modèle redessine la page
+      render();
+    }
+
+    return { start: start, currentMonth: function () { return ui.month; } };
+  }
+
+  C.BudgetController = BudgetController;
+})(typeof window !== 'undefined' ? window : globalThis);

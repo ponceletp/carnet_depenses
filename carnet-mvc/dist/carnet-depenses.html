@@ -1,0 +1,3030 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carnet de dépenses</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* ===== css/style.css ===== */
+/* Mise en page : une colonne étroite sur téléphone ; les comptes sont en tête, puis saisie et répartition à gauche et relevé des opérations à droite sur grand écran. */
+:root {
+  --bg: #eef1f3;
+  --surface: #ffffff;
+  --surface-2: #e6ebee;
+  --fg: #152127;
+  --muted: #55646c;
+  --line: #d3dbe0;
+  --accent: #0b6e8a;
+  --accent-fg: #ffffff;
+  --accent-soft: #cfe6ed;
+  --ok: #2b7a4b;
+  --warn: #a8610a;
+  --crit: #b3261e;
+  --s2: #b7791f;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f171b;
+    --surface: #172228;
+    --surface-2: #1f2d34;
+    --fg: #e6edf0;
+    --muted: #9db0b8;
+    --line: #2b3b43;
+    --accent: #4cb8d4;
+    --accent-fg: #07161b;
+    --accent-soft: #1c3d49;
+    --ok: #62c28a;
+    --warn: #e5a14a;
+    --crit: #f08a82; --s2: #e0a64a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f171b;
+  --surface: #172228;
+  --surface-2: #1f2d34;
+  --fg: #e6edf0;
+  --muted: #9db0b8;
+  --line: #2b3b43;
+  --accent: #4cb8d4;
+  --accent-fg: #07161b;
+  --accent-soft: #1c3d49;
+  --ok: #62c28a;
+  --warn: #e5a14a;
+  --crit: #f08a82; --s2: #e0a64a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.6rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.05rem; }
+.num { font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.monthnav { display: flex; align-items: center; gap: 8px; }
+.monthnav .label { min-width: 9.5ch; text-align: center; font-family: var(--font-display); font-weight: 700; text-transform: capitalize; }
+.iconbtn {
+  width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); cursor: pointer; font-size: 1.1rem; line-height: 1;
+}
+.iconbtn:hover { background: var(--surface-2); }
+
+.banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  background: var(--accent-soft); border-radius: 8px; padding: 10px 14px; font-size: 0.9rem;
+}
+.banner[hidden] { display: none; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.panel-head .sum { color: var(--muted); font-size: 0.9rem; }
+
+.summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (min-width: 640px) { .summary { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: end; } }
+.total .k { color: var(--muted); font-size: 0.85rem; }
+.total .v { font-family: var(--font-display); font-weight: 700; font-size: 2.2rem; letter-spacing: -0.02em; line-height: 1.1; }
+.flow { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 10px 0 0; }
+.flow dt { font-size: 0.8rem; color: var(--muted); }
+.flow dd { margin: 0; font-weight: 600; }
+.flow dd.pos { color: var(--ok); }
+.flow dd.neg { color: var(--crit); }
+.budget label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); }
+.budget input { width: 9em; }
+.meter { height: 10px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+.meter > span { display: block; height: 100%; width: 0; background: var(--ok); border-radius: 99px; transition: width 0.25s ease; }
+.meter.warn > span { background: var(--warn); }
+.meter.crit > span { background: var(--crit); }
+.budget .msg { font-size: 0.85rem; margin-top: 6px; }
+.budget .msg.warn { color: var(--warn); }
+.budget .msg.crit { color: var(--crit); }
+
+.accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.acc { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.acc .name { font-weight: 600; overflow-wrap: anywhere; }
+.acc .bal { font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; letter-spacing: -0.01em; line-height: 1.2; }
+.acc .bal.neg { color: var(--crit); }
+.acc .sub { font-size: 0.8rem; color: var(--muted); }
+.acc .actions { margin-top: 8px; }
+.acc .confirm { font-size: 0.85rem; margin: 8px 0 0; }
+.acc-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.acc-edit input { width: 8.5em; height: 34px; }
+
+form.newacc { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+form.newacc .field { flex: 1 1 170px; }
+form.newacc .err { flex: 1 1 100%; }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 880px) { .cols { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr); } }
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+form.add { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+form.add .full { grid-column: 1 / -1; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field > span { font-size: 0.8rem; color: var(--muted); }
+input, select {
+  width: 100%; min-width: 0; height: 40px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--bg);
+}
+.btn {
+  height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid transparent;
+  background: var(--accent); color: var(--accent-fg); font-weight: 600; cursor: pointer;
+}
+.btn:hover { filter: brightness(1.08); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
+.btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); font-weight: 500; }
+.btn.ghost:hover { background: var(--surface-2); filter: none; }
+.btn.danger { background: transparent; color: var(--crit); border-color: var(--line); font-weight: 500; }
+.btn.danger:hover { background: var(--surface-2); filter: none; }
+.btn.danger.solid { background: var(--crit); color: var(--bg); border-color: transparent; font-weight: 600; }
+.btn.small { height: 32px; padding: 0 12px; font-size: 0.85rem; }
+.err { color: var(--crit); font-size: 0.85rem; min-height: 1.2em; margin: 0; }
+
+fieldset.seg { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.seg legend { padding: 0; margin-bottom: 4px; font-size: 0.8rem; color: var(--muted); }
+.seg .opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.seg label { position: relative; display: block; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.seg span { display: block; text-align: center; height: 40px; line-height: 38px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); cursor: pointer; font-weight: 500; }
+.seg input:checked + span { background: var(--accent); color: var(--accent-fg); border-color: transparent; font-weight: 600; }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.bars { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; font-size: 0.9rem; }
+.bars .track { grid-column: 1 / -1; height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.bars .track > span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.bars .pct { color: var(--muted); font-size: 0.8rem; margin-left: 6px; }
+
+.filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.filter-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.filters select { width: auto; min-width: 10em; max-width: 100%; }
+
+.list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.day { font-size: 0.8rem; color: var(--muted); text-transform: capitalize; padding: 12px 0 4px; border-bottom: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.row .what { min-width: 0; overflow-wrap: anywhere; }
+.row .cat { display: block; font-size: 0.8rem; color: var(--muted); }
+.row .amt { font-weight: 600; }
+.row .amt.inc { color: var(--ok); }
+.ex { font-size: 0.7rem; background: var(--surface-2); color: var(--muted); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; font-weight: 400; }
+.del { width: 32px; height: 32px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; font-size: 1.1rem; }
+.del:hover { background: var(--surface-2); color: var(--crit); }
+.empty { color: var(--muted); padding: 18px 0 6px; text-align: center; grid-column: 1 / -1; }
+
+details.data summary { cursor: pointer; font-family: var(--font-display); font-weight: 500; }
+details.data .body { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+textarea {
+  width: 100%; min-height: 110px; padding: 10px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem;
+}
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.note { color: var(--muted); font-size: 0.85rem; margin: 0; }
+
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100vw - 32px); background: var(--fg); color: var(--bg);
+  border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 14px; font-size: 0.9rem; z-index: 20;
+}
+.toast[hidden] { display: none; }
+.toast button { background: transparent; border: 0; color: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tab { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 10px 14px; cursor: pointer; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.tab:hover { color: var(--fg); }
+.tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+.view { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.total .sub { color: var(--muted); font-size: 0.85rem; }
+.sim-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 880px) { .sim-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.sim-form { display: flex; flex-direction: column; gap: 20px; }
+.grp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.grp .full { grid-column: 1 / -1; }
+.grp-title { grid-column: 1 / -1; margin: 0; font-family: var(--font-body); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; text-align: right; font-weight: 500; }
+.kv .strong { color: var(--fg); font-weight: 600; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 2px; }
+.callout { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; font-size: 0.9rem; display: flex; flex-direction: column; gap: 6px; }
+.callout p { margin: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; color: var(--muted); }
+.legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.chart { overflow-x: auto; }
+.chart svg { display: block; width: 100%; min-width: 520px; height: auto; }
+.tablewrap { overflow-x: auto; }
+table.t { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+table.t th, table.t td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.t th:first-child, table.t td:first-child { text-align: left; }
+table.t td:first-child { white-space: normal; min-width: 9em; }
+table.t th { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+table.t td.cur { background: var(--accent-soft); font-weight: 600; }
+.sc-actions { display: flex; gap: 6px; justify-content: flex-end; }
+form.scform { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+form.scform .field { flex: 1 1 200px; }
+
+@media (prefers-reduced-motion: reduce) { .meter > span { transition: none; } }
+
+/* ---------- Onglet « Placements » ---------- */
+.placements { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.pl { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pl-head { display: flex; align-items: flex-end; gap: 8px; }
+.pl-head .field { flex: 1 1 auto; }
+.pl .field input, .pl .field select { background: var(--surface); }
+.tag { display: inline-block; font-size: 0.7rem; background: var(--surface-2); color: var(--muted); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; font-weight: 400; }
+table.t tr.total-row td { font-weight: 600; border-top: 2px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Carnet de dépenses</h1>
+    <div class="monthnav" id="monthnav" role="group" aria-label="Choisir le mois">
+      <button class="iconbtn" id="prev" type="button" aria-label="Mois précédent">‹</button>
+      <span class="label" id="month-label" aria-live="polite"></span>
+      <button class="iconbtn" id="next" type="button" aria-label="Mois suivant">›</button>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" type="button" id="tab-budget" aria-controls="view-budget" aria-selected="true">Mes comptes</button>
+    <button class="tab" role="tab" type="button" id="tab-sim" aria-controls="view-sim" aria-selected="false" tabindex="-1">Simulation immobilière</button>
+    <button class="tab" role="tab" type="button" id="tab-invest" aria-controls="view-invest" aria-selected="false" tabindex="-1">Placements</button>
+  </div>
+
+  <div class="view" id="view-budget" role="tabpanel" aria-labelledby="tab-budget">
+  <div class="banner" id="banner" hidden>
+    <span>Les comptes et les lignes marqués « exemple » servent à montrer l'application. Supprimez-les pour partir de zéro.</span>
+    <button class="btn ghost small" id="clear-examples" type="button">Supprimer les exemples</button>
+  </div>
+
+  <section class="panel summary" aria-label="Résumé du mois">
+    <div class="total">
+      <div class="k">Dépenses du mois</div>
+      <div class="v num" id="total">0,00 €</div>
+      <dl class="flow">
+        <div><dt>Revenus du mois</dt><dd class="num" id="income">0,00 €</dd></div>
+        <div><dt>Solde du mois</dt><dd class="num" id="net">0,00 €</dd></div>
+      </dl>
+    </div>
+    <div class="budget">
+      <label for="budget">Budget mensuel (€)
+        <input id="budget" class="num" type="text" inputmode="decimal" placeholder="ex. 2000">
+      </label>
+      <div class="meter" id="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Budget utilisé"><span></span></div>
+      <div class="msg num" id="budget-msg"></div>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Comptes">
+    <div class="panel-head">
+      <h2>Comptes</h2>
+      <span class="sum num" id="acc-total"></span>
+    </div>
+    <ul class="accounts" id="accounts"></ul>
+    <form class="newacc" id="acc-form" novalidate>
+      <label class="field"><span>Nom du compte</span><input id="a-name" type="text" maxlength="40" placeholder="ex. Compte épargne"></label>
+      <label class="field"><span>Solde de départ (€)</span><input id="a-opening" class="num" type="text" inputmode="decimal" placeholder="0,00"></label>
+      <button class="btn" type="submit">Ajouter un compte</button>
+      <p class="err" id="a-err" role="alert"></p>
+    </form>
+  </section>
+
+  <div class="cols">
+    <div class="stack">
+      <section class="panel" aria-label="Ajouter une opération">
+        <h2>Nouvelle opération</h2>
+        <form class="add" id="add-form" novalidate>
+          <fieldset class="seg full">
+            <legend>Type</legend>
+            <div class="opts">
+              <label><input type="radio" name="f-type" value="expense" checked><span>Dépense</span></label>
+              <label><input type="radio" name="f-type" value="income"><span>Revenu</span></label>
+              <label><input type="radio" name="f-type" value="transfer"><span>Transfert</span></label>
+            </div>
+          </fieldset>
+          <label class="field"><span>Date</span><input id="f-date" type="date" required></label>
+          <label class="field"><span>Montant (€)</span><input id="f-amount" class="num" type="text" inputmode="decimal" placeholder="12,50" required></label>
+          <label class="field"><span id="f-acc-label">Compte</span><select id="f-acc"></select></label>
+          <label class="field" id="cat-field"><span>Catégorie</span><select id="f-cat"></select></label>
+          <label class="field" id="to-field" hidden><span>Vers le compte</span><select id="f-to"></select></label>
+          <label class="field full"><span>Description</span><input id="f-label" type="text" maxlength="80" placeholder="ex. Courses au Delhaize"></label>
+          <p class="err full" id="f-err" role="alert"></p>
+          <button class="btn full" type="submit" id="f-submit">Ajouter la dépense</button>
+        </form>
+      </section>
+
+      <section class="panel" aria-label="Répartition des dépenses par catégorie">
+        <h2>Répartition des dépenses</h2>
+        <ul class="bars" id="bars"></ul>
+      </section>
+    </div>
+
+    <section class="panel" aria-label="Opérations">
+      <div class="filters">
+        <h2>Opérations</h2>
+        <div class="filter-group">
+          <select id="filter-acc" aria-label="Filtrer par compte"></select>
+          <select id="filter-cat" aria-label="Filtrer par catégorie"></select>
+        </div>
+      </div>
+      <ul class="list" id="list"></ul>
+    </section>
+  </div>
+
+  <section class="panel">
+    <details class="data">
+      <summary>Sauvegarde et restauration</summary>
+      <div class="body">
+        <p class="note">Vos données restent dans ce navigateur. Copiez le texte ci-dessous pour en garder une sauvegarde, ou collez une sauvegarde pour la restaurer.</p>
+        <textarea id="json" aria-label="Données au format JSON" spellcheck="false"></textarea>
+        <div class="actions">
+          <button class="btn ghost small" id="copy" type="button">Copier la sauvegarde</button>
+          <button class="btn ghost small" id="restore" type="button">Restaurer (remplace tout)</button>
+        </div>
+        <p class="note" id="data-msg" role="status"></p>
+      </div>
+    </details>
+  </section>
+  </div>
+
+  <div class="view" id="view-sim" role="tabpanel" aria-labelledby="tab-sim" hidden>
+    <p class="note">Simulation indicative d'un achat immobilier financé par un prêt à mensualités constantes. Les valeurs de départ sont des exemples à remplacer par les vôtres. Avant de vous engager, demandez une offre à votre banque et un décompte à votre notaire.</p>
+
+    <div class="sim-cols">
+      <section class="panel" aria-label="Paramètres de la simulation">
+        <h2>Le bien et le financement</h2>
+        <div class="sim-form">
+          <div class="grp" role="group" aria-labelledby="g-bien">
+            <h3 class="grp-title" id="g-bien">Le bien</h3>
+            <label class="field"><span>Prix d'achat (€)</span><input id="s-price" class="num" type="text" inputmode="decimal"></label>
+            <label class="field"><span>Travaux prévus (€)</span><input id="s-works" class="num" type="text" inputmode="decimal"></label>
+            <label class="field full"><span>Apport personnel (€)</span><input id="s-deposit" class="num" type="text" inputmode="decimal"></label>
+          </div>
+          <div class="grp" role="group" aria-labelledby="g-frais">
+            <h3 class="grp-title" id="g-frais">Frais d'acquisition</h3>
+            <label class="field full"><span>Type d'achat</span>
+              <select id="s-preset">
+                <option value="3">Habitation propre et unique, Wallonie (3 %)</option>
+                <option value="12.5">Autre bien, Wallonie (12,5 %)</option>
+                <option value="custom">Autre taux</option>
+              </select>
+            </label>
+            <label class="field"><span>Droits d'enregistrement (%)</span><input id="s-reg" class="num" type="text" inputmode="decimal"></label>
+            <label class="field"><span>Notaire, acte, hypothèque (% du prix)</span><input id="s-notary" class="num" type="text" inputmode="decimal"></label>
+            <label class="field full"><span>Frais de dossier bancaire (€)</span><input id="s-bankFee" class="num" type="text" inputmode="decimal"></label>
+          </div>
+          <div class="grp" role="group" aria-labelledby="g-pret">
+            <h3 class="grp-title" id="g-pret">Le prêt</h3>
+            <label class="field"><span>Taux annuel (%)</span><input id="s-rate" class="num" type="text" inputmode="decimal"></label>
+            <label class="field"><span>Durée (années)</span><input id="s-years" class="num" type="text" inputmode="numeric"></label>
+            <label class="field full"><span>Assurance solde restant dû (€ par mois)</span><input id="s-insurance" class="num" type="text" inputmode="decimal"></label>
+          </div>
+          <div class="grp" role="group" aria-labelledby="g-menage">
+            <h3 class="grp-title" id="g-menage">Votre ménage</h3>
+            <label class="field"><span>Revenus nets (€ par mois)</span><input id="s-income" class="num" type="text" inputmode="decimal"></label>
+            <label class="field"><span>Autres crédits et charges (€ par mois)</span><input id="s-otherDebt" class="num" type="text" inputmode="decimal"></label>
+            <label class="field full"><span>Seuil d'endettement visé (% des revenus)</span><input id="s-target" class="num" type="text" inputmode="decimal"></label>
+            <div class="full actions">
+              <button class="btn ghost small" type="button" id="s-income-fill">Reprendre mes revenus du mois</button>
+            </div>
+            <p class="note full" id="s-income-note"></p>
+          </div>
+        </div>
+        <p class="note">Droits d'enregistrement en Wallonie : 12,5 % en général, 3 % pour une habitation propre et unique sous conditions, selon <a href="https://www.notaire.be/immobilier/les-droits-denregistrement-abattements-et-taux-reduits/droits-denregistrement-en-region-wallonne" target="_blank" rel="noopener">notaire.be</a>. Les frais de notaire (2,5 %) et le taux du prêt (3,5 %) sont des estimations de départ : remplacez-les par ceux de votre notaire et de votre banque.</p>
+      </section>
+
+      <section class="panel" aria-label="Résultat de la simulation">
+        <h2>Résultat</h2>
+        <div class="total">
+          <div class="k">Mensualité</div>
+          <div class="v num" id="r-monthly">0,00 €</div>
+          <div class="sub" id="r-sub"></div>
+        </div>
+        <dl class="kv num" id="r-kv"></dl>
+        <div class="callout" id="r-notes" hidden></div>
+        <div class="budget">
+          <div class="msg num" id="dti-text"></div>
+          <div class="meter" id="dti-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Taux d'endettement par rapport au seuil visé"><span></span></div>
+          <div class="msg num" id="dti-sub"></div>
+        </div>
+        <div class="callout" id="r-cap" hidden></div>
+      </section>
+    </div>
+
+    <section class="panel" aria-label="Remboursement année par année">
+      <div class="panel-head">
+        <h2>Remboursement année par année</h2>
+        <span class="sum">Total par année de prêt, hors assurance</span>
+      </div>
+      <div class="chart" id="chart"></div>
+      <div class="legend">
+        <span><i class="sw" style="background: var(--accent)"></i>Capital remboursé</span>
+        <span><i class="sw" style="background: var(--s2)"></i>Intérêts</span>
+      </div>
+      <details class="data">
+        <summary>Tableau d'amortissement</summary>
+        <div class="body"><div class="tablewrap"><table class="t num" id="amort"></table></div></div>
+      </details>
+    </section>
+
+    <section class="panel" aria-label="Variation du taux et de la durée">
+      <h2>Et si le taux ou la durée changent ?</h2>
+      <p class="note">Mensualité, assurance comprise, pour le même montant emprunté. La case colorée correspond à votre simulation.</p>
+      <div class="tablewrap"><table class="t num" id="sens"></table></div>
+    </section>
+
+    <section class="panel" aria-label="Scénarios enregistrés">
+      <h2>Comparer des scénarios</h2>
+      <form class="scform" id="sc-form" novalidate>
+        <label class="field"><span>Nom du scénario</span><input id="sc-name" type="text" maxlength="40" placeholder="ex. Maison avec jardin"></label>
+        <button class="btn" type="submit">Enregistrer cette simulation</button>
+      </form>
+      <div class="tablewrap" id="sc-wrap"></div>
+    </section>
+  </div>
+
+  <div class="view" id="view-invest" role="tabpanel" aria-labelledby="tab-invest" hidden>
+    <p class="note">Simulation de placements, avec ou sans versements réguliers. Les rendements sont des hypothèses que vous saisissez : ce ne sont ni des prévisions ni un conseil en investissement. Les valeurs de départ sont des exemples à remplacer par les vôtres.</p>
+
+    <section class="panel" aria-label="Durée et hypothèses">
+      <h2>Durée de la simulation</h2>
+      <div class="grp">
+        <label class="field"><span>Durée</span><input id="i-horizon" class="num" type="text" inputmode="numeric"></label>
+        <label class="field"><span>Unité</span>
+          <select id="i-unit">
+            <option value="years">années</option>
+            <option value="months">mois</option>
+          </select>
+        </label>
+        <label class="field full"><span>Inflation annuelle (%), pour afficher aussi la valeur en euros d'aujourd'hui</span><input id="i-inflation" class="num" type="text" inputmode="decimal"></label>
+      </div>
+      <p class="note" id="i-note" role="status"></p>
+    </section>
+
+    <section class="panel" aria-label="Vos placements">
+      <div class="panel-head">
+        <h2>Vos placements</h2>
+        <button class="btn small" id="pl-add" type="button">Ajouter un placement</button>
+      </div>
+      <ul class="placements" id="pl-list"></ul>
+      <p class="note"><strong>Capitalisation</strong> : le rendement est réinvesti, le capital grandit (intérêts composés) et la taxe s'applique aux gains comme si vous vendiez à la fin. <strong>Dividendes</strong> : le capital ne grandit pas, il rapporte des dividendes versés à la fréquence choisie, taxés au versement. Les frais annuels sont retirés du rendement et les versements mensuels arrivent en fin de mois.</p>
+    </section>
+
+    <section class="panel" id="i-results" aria-label="Résultat des placements">
+      <h2 id="i-heading">Résultat</h2>
+      <div class="total">
+        <div class="k">Valeur nette à la fin</div>
+        <div class="v num" id="i-total">0 €</div>
+        <div class="sub" id="i-sub"></div>
+      </div>
+      <dl class="kv num" id="i-kv"></dl>
+      <div class="callout" id="i-notes" hidden></div>
+      <div class="tablewrap"><table class="t num" id="i-table"></table></div>
+    </section>
+
+    <section class="panel" id="i-evolution" aria-label="Évolution de la valeur">
+      <div class="panel-head">
+        <h2>Évolution de la valeur nette</h2>
+        <span class="sum" id="i-chart-sub"></span>
+      </div>
+      <div class="chart" id="i-chart"></div>
+      <div class="legend">
+        <span><i class="sw" style="background: var(--accent)"></i>Montant versé</span>
+        <span><i class="sw" style="background: var(--s2)"></i>Gains et revenus nets</span>
+      </div>
+      <details class="data">
+        <summary id="i-periods-title">Tableau par période</summary>
+        <div class="body"><div class="tablewrap"><table class="t num" id="i-periods"></table></div></div>
+      </details>
+    </section>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Annuler</button></div>
+
+<!-- Ordre de chargement : outils, MODÈLE, VUE, CONTRÔLEUR, puis le point de départ. -->
+<script>
+/* ===== js/util.js ===== */
+/*
+ * util.js : petits outils partagés par les trois couches (modèle, vue, contrôleur).
+ * Rien ici ne touche à la page (DOM) ni au stockage.
+ *
+ * Tous les fichiers du projet se rangent dans un seul objet global, `Carnet`,
+ * pour fonctionner avec de simples balises <script> (ouverture par double-clic, sans serveur).
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var U = C.Util = {};
+
+  /* ---------- Identifiants et dates ---------- */
+  U.pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  U.uid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); };
+  /* « 2026-11 » pour une date. */
+  U.ym = function (d) { return d.getFullYear() + '-' + U.pad(d.getMonth() + 1); };
+  U.monthDate = function (m) { var p = m.split('-'); return new Date(+p[0], +p[1] - 1, 1); };
+  U.shiftMonth = function (m, delta) {
+    var d = U.monthDate(m);
+    return U.ym(new Date(d.getFullYear(), d.getMonth() + delta, 1));
+  };
+  U.todayISO = function () {
+    var d = new Date();
+    return d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate());
+  };
+
+  /* ---------- Lecture de ce que tape l'utilisateur ---------- */
+
+  /* Montant en centimes. Accepte « 12,5 », « 12.50 », « 1 250 € ». Renvoie null si invalide.
+   * Options : signed (autorise le moins), allowZero (autorise 0). */
+  U.parseCents = function (text, opts) {
+    opts = opts || {};
+    var t = String(text).replace(/\s/g, '').replace('€', '').replace(',', '.');
+    var re = opts.signed ? /^-?\d+(\.\d{1,2})?$/ : /^\d+(\.\d{1,2})?$/;
+    if (!re.test(t)) return null;
+    var cents = Math.round(parseFloat(t) * 100) || 0;
+    if (cents === 0 && !opts.allowZero) return null;
+    return cents;
+  };
+
+  /* Nombre décimal (« 3,5 » ou « 3.5 »), NaN si invalide. */
+  U.parseNumber = function (text) {
+    var t = String(text).replace(/\s/g, '').replace('€', '').replace('%', '').replace(',', '.');
+    if (!/^\d+(\.\d+)?$/.test(t)) return NaN;
+    return parseFloat(t);
+  };
+
+  /* ---------- Écriture dans un champ de saisie ---------- */
+  U.numberText = function (v) { return String(Math.round(v * 100) / 100).replace('.', ','); };
+  U.centsText = function (c) { return String(c / 100).replace('.', ','); };
+
+  /* ---------- Observateur minimal : le modèle « prévient » sans connaître la vue ---------- */
+  U.emitter = function () {
+    var listeners = [];
+    return {
+      on: function (fn) { listeners.push(fn); },
+      emit: function () { listeners.slice().forEach(function (fn) { fn(); }); }
+    };
+  };
+
+  /* ---------- Affichage des nombres (formats belges) ---------- */
+  var eurFmt = new Intl.NumberFormat('fr-BE', { style: 'currency', currency: 'EUR' });
+  var eur0Fmt = new Intl.NumberFormat('fr-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+  var pctFmt = new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 1 });
+  var monthFmt = new Intl.DateTimeFormat('fr-BE', { month: 'long', year: 'numeric' });
+  var dayFmt = new Intl.DateTimeFormat('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  C.Format = {
+    cents: function (c) { return eurFmt.format(c / 100); },            // 1250 -> « 12,50 € »
+    euros: function (v) { return eurFmt.format(v); },                  // 12.5 -> « 12,50 € »
+    eurosRound: function (v) { return eur0Fmt.format(v); },            // 12.5 -> « 13 € »
+    percent: function (v) { return pctFmt.format(v); },                // 3.55 -> « 3,6 »
+    signedCents: function (c) { return (c > 0 ? '+ ' : c < 0 ? '− ' : '') + eurFmt.format(Math.abs(c) / 100); },
+    month: function (m) { return monthFmt.format(U.monthDate(m)); },
+    day: function (iso) { var p = iso.split('-'); return dayFmt.format(new Date(+p[0], +p[1] - 1, +p[2])); }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+/* ===== js/model/storage.js ===== */
+/*
+ * MODÈLE · storage.js
+ * Le seul endroit qui sait où les données sont conservées. Les autres fichiers du modèle
+ * reçoivent un « stockage » et appellent read() / write() sans savoir ce qu'il y a derrière.
+ * Pour changer de système (un serveur, un fichier...), il suffit d'écrire un autre stockage
+ * avec les deux mêmes méthodes.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+
+  C.Storage = {
+    /* Conserve dans le navigateur (localStorage). Ne plante jamais : en cas d'échec, read() renvoie null. */
+    local: function (key) {
+      return {
+        read: function () {
+          try {
+            var raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+          } catch (e) { return null; }
+        },
+        write: function (data) {
+          try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) { /* stockage indisponible : ignoré */ }
+        }
+      };
+    },
+    /* Conserve en mémoire seulement : pratique pour les tests. */
+    memory: function (initial) {
+      var data = initial === undefined ? null : JSON.parse(JSON.stringify(initial));
+      return {
+        read: function () { return data === null ? null : JSON.parse(JSON.stringify(data)); },
+        write: function (d) { data = JSON.parse(JSON.stringify(d)); }
+      };
+    }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* ===== js/model/ledger.js ===== */
+/*
+ * MODÈLE · ledger.js  (le « grand livre » : comptes, opérations, budget)
+ *
+ * Ce fichier contient toutes les règles de l'application de dépenses :
+ *   - ce qu'est un compte, une dépense, un revenu, un transfert ;
+ *   - comment se calcule un solde ;
+ *   - ce qu'on a le droit de faire (pas deux comptes du même nom, pas de transfert vers soi-même...).
+ *
+ * Il ne touche JAMAIS à la page (pas de document, pas de balises) et ne connaît ni la vue ni
+ * le contrôleur. Quand quelque chose change, il enregistre puis « prévient » ceux qui écoutent
+ * (ledger.onChange(fonction)). C'est ce qui permet de le tester sans navigateur.
+ *
+ * Montants : toujours en centimes entiers (1250 = 12,50 €) pour éviter les erreurs d'arrondi.
+ * Les méthodes qui modifient les données renvoient { ok: true, ... } ou { ok: false, error: 'code' }.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var U = C.Util;
+
+  var EXPENSE_CATEGORIES = ['Logement', 'Courses', 'Transport', 'Loisirs', 'Santé', 'Abonnements', 'Autre'];
+  var INCOME_CATEGORIES = ['Salaire', 'Allocations', 'Remboursement', 'Autre revenu'];
+  var TRANSFER_CATEGORY = 'Transfert';
+
+  /* ---------- Règles sur le type d'une opération ---------- */
+  function isIncome(x) { return x.type === 'income'; }
+  function isTransfer(x) { return x.type === 'transfer'; }
+  function isExpense(x) { return x.type !== 'income' && x.type !== 'transfer'; }
+  function touches(x, accountId) { return x.accountId === accountId || x.toAccountId === accountId; }
+  function categoriesFor(type) {
+    return type === 'income' ? INCOME_CATEGORIES : type === 'transfer' ? [TRANSFER_CATEGORY] : EXPENSE_CATEGORIES;
+  }
+  function findAccount(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  /* ---------- Données d'exemple (première visite) ---------- */
+  function seed(now) {
+    now = now || new Date();
+    var cur = U.ym(now);
+    var prev = U.ym(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+    var cc = { id: U.uid(), name: 'Compte courant', opening: 100000, ex: true };
+    var cash = { id: U.uid(), name: 'Espèces', opening: 20000, ex: true };
+    function op(type, m, day, amount, cat, label, acc, toAcc) {
+      var x = { id: U.uid(), type: type, date: m + '-' + U.pad(day), amount: amount, cat: cat, label: label, accountId: acc.id, ex: true };
+      if (toAcc) x.toAccountId = toAcc.id;
+      return x;
+    }
+    return {
+      budget: 200000,
+      accounts: [cc, cash],
+      items: [
+        op('expense', cur, 1, 78000, 'Logement', 'Loyer', cc),
+        op('expense', cur, 3, 8645, 'Courses', 'Courses de la semaine', cc),
+        op('expense', cur, 5, 5230, 'Transport', 'Plein d\'essence', cc),
+        op('expense', cur, 8, 1299, 'Abonnements', 'Streaming', cc),
+        op('expense', cur, 10, 4200, 'Loisirs', 'Restaurant', cash),
+        op('expense', cur, 12, 2290, 'Santé', 'Pharmacie', cash),
+        op('expense', prev, 2, 78000, 'Logement', 'Loyer', cc),
+        op('expense', prev, 9, 11250, 'Courses', 'Courses du mois', cc),
+        op('expense', prev, 21, 6000, 'Loisirs', 'Cinéma et sortie', cash),
+        op('income', cur, 2, 245000, 'Salaire', 'Salaire', cc),
+        op('income', prev, 2, 245000, 'Salaire', 'Salaire', cc),
+        op('transfer', cur, 6, 10000, TRANSFER_CATEGORY, 'Retrait d\'espèces', cc, cash)
+      ]
+    };
+  }
+
+  /* ---------- Remise en ordre de données venant du stockage ou d'une sauvegarde ----------
+   * Met à niveau les anciennes versions (sans comptes, sans type d'opération) et rattache toute
+   * opération orpheline à un compte. */
+  function normalize(s, now) {
+    if (!Array.isArray(s.accounts)) {
+      if (s.items.length && s.items.every(function (x) { return x.ex; })) return seed(now);
+      s.accounts = [];
+    }
+    s.accounts = s.accounts.filter(function (a) {
+      return a && typeof a.id === 'string' && typeof a.name === 'string' && Number.isInteger(a.opening);
+    });
+    /* Exemples d'une version d'avant les revenus : on les remplace par de nouveaux exemples, budget conservé. */
+    if (s.items.length && s.items.every(function (x) { return x.ex; }) &&
+        s.accounts.every(function (a) { return a.ex; }) && !s.items.some(function (x) { return x.type; })) {
+      var fresh = seed(now);
+      if (s.budget > 0) fresh.budget = s.budget;
+      return fresh;
+    }
+    s.items = s.items.filter(function (x) {
+      return x.type !== 'transfer' ||
+        (findAccount(s.accounts, x.accountId) && findAccount(s.accounts, x.toAccountId) && x.accountId !== x.toAccountId);
+    });
+    s.items.forEach(function (x) {
+      x.type = x.type === 'income' || x.type === 'transfer' ? x.type : 'expense';
+      if (!findAccount(s.accounts, x.accountId)) {
+        var a = s.accounts[0];
+        if (!a) { a = { id: U.uid(), name: 'Compte courant', opening: 0 }; s.accounts.push(a); }
+        x.accountId = a.id;
+      }
+    });
+    return s;
+  }
+
+  /* ====================================================================== */
+  function Ledger(storage, now) {
+    var bus = U.emitter();
+    var state = load();
+
+    function load() {
+      var raw = storage.read();
+      if (raw && Array.isArray(raw.items)) return normalize(raw, now);
+      return seed(now);
+    }
+    /* Toute modification passe par là : on enregistre, puis on prévient les écouteurs. */
+    function commit() {
+      storage.write(state);
+      bus.emit();
+    }
+    function account(id) { return findAccount(state.accounts, id); }
+
+    /* ---------------- Lecture (ne rien modifier dans ce qui est renvoyé) ---------------- */
+    function accounts() { return state.accounts.slice(); }
+    function items() { return state.items.slice(); }
+    function budget() { return state.budget || 0; }
+    function hasExamples() {
+      return state.items.some(function (x) { return x.ex; }) || state.accounts.some(function (a) { return a.ex; });
+    }
+
+    /* Solde actuel d'un compte : solde de départ + tout ce qui est entré - tout ce qui est sorti. */
+    function balance(id) {
+      var a = account(id);
+      if (!a) return 0;
+      return a.opening + state.items.reduce(function (s, x) {
+        if (isTransfer(x)) return s + (x.toAccountId === id ? x.amount : 0) - (x.accountId === id ? x.amount : 0);
+        return x.accountId === id ? s + (isIncome(x) ? x.amount : -x.amount) : s;
+      }, 0);
+    }
+
+    function itemsInMonth(month) {
+      return state.items.filter(function (x) { return x.date.slice(0, 7) === month; });
+    }
+
+    /* Opérations d'un mois, les plus récentes d'abord, filtrées par catégorie et/ou compte (vides = tout). */
+    function itemsForMonth(month, filter) {
+      filter = filter || {};
+      return itemsInMonth(month).filter(function (x) {
+        return (!filter.category || x.cat === filter.category) && (!filter.accountId || touches(x, filter.accountId));
+      }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    }
+
+    /* État du budget par rapport aux dépenses du mois : 'none' (pas de budget), 'ok', 'warn' (>= 80 %), 'over'. */
+    function budgetStatus(spent) {
+      var b = budget();
+      if (b <= 0) return { amount: 0, percent: 0, status: 'none', remaining: 0, overBy: 0 };
+      var status = spent > b ? 'over' : spent >= b * 0.8 ? 'warn' : 'ok';
+      return { amount: b, percent: Math.min(100, Math.round(spent / b * 100)), status: status, remaining: b - spent, overBy: spent - b };
+    }
+
+    /* Résumé d'un mois. Les transferts ne comptent ni comme dépense ni comme revenu. */
+    function summary(month) {
+      var inMonth = itemsInMonth(month);
+      var expenses = inMonth.filter(isExpense);
+      var expense = expenses.reduce(function (s, x) { return s + x.amount; }, 0);
+      var income = inMonth.filter(isIncome).reduce(function (s, x) { return s + x.amount; }, 0);
+      var byCat = {};
+      expenses.forEach(function (x) { byCat[x.cat] = (byCat[x.cat] || 0) + x.amount; });
+      var byCategory = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; }).map(function (cat) {
+        return { category: cat, amount: byCat[cat], share: expense ? byCat[cat] / expense : 0 };
+      });
+      return { expense: expense, income: income, net: income - expense, byCategory: byCategory, budget: budgetStatus(expense) };
+    }
+
+    /* Une ligne par compte : solde actuel, revenus et dépenses du mois (transferts exclus). */
+    function accountStats(month) {
+      var inMonth = itemsInMonth(month);
+      var total = 0;
+      var list = state.accounts.map(function (a) {
+        var bal = balance(a.id);
+        total += bal;
+        return {
+          account: a,
+          balance: bal,
+          monthExpense: inMonth.reduce(function (s, x) { return x.accountId === a.id && isExpense(x) ? s + x.amount : s; }, 0),
+          monthIncome: inMonth.reduce(function (s, x) { return x.accountId === a.id && isIncome(x) ? s + x.amount : s; }, 0)
+        };
+      });
+      return { list: list, total: total };
+    }
+
+    /* Combien d'opérations (dont combien de transferts) seraient supprimées avec ce compte. */
+    function relatedCount(accountId) {
+      var related = state.items.filter(function (x) { return touches(x, accountId); });
+      return { operations: related.length, transfers: related.filter(isTransfer).length };
+    }
+
+    /* ---------------- Comptes ---------------- */
+    function addAccount(name, opening) {
+      name = String(name || '').trim();
+      if (!name) return { ok: false, error: 'name-empty' };
+      if (state.accounts.some(function (a) { return a.name.toLowerCase() === name.toLowerCase(); })) return { ok: false, error: 'name-duplicate' };
+      if (opening === null || !Number.isInteger(opening)) return { ok: false, error: 'invalid-opening' };
+      var a = { id: U.uid(), name: name.slice(0, 40), opening: opening };
+      state.accounts.push(a);
+      commit();
+      return { ok: true, account: a };
+    }
+
+    function setOpening(id, cents) {
+      var a = account(id);
+      if (!a || !Number.isInteger(cents)) return { ok: false, error: 'invalid-opening' };
+      a.opening = cents;
+      commit();
+      return { ok: true };
+    }
+
+    /* Supprime le compte ET toutes les opérations qui le touchent (transferts compris).
+     * Renvoie un « reçu » à donner à undo() pour tout rétablir. */
+    function removeAccount(id) {
+      var i = state.accounts.findIndex(function (a) { return a.id === id; });
+      if (i < 0) return null;
+      var removed = [];
+      state.items.forEach(function (x, idx) { if (touches(x, id)) removed.push({ item: x, index: idx }); });
+      var receipt = { kind: 'account', account: state.accounts[i], index: i, items: removed };
+      state.accounts.splice(i, 1);
+      state.items = state.items.filter(function (x) { return !touches(x, id); });
+      commit();
+      return receipt;
+    }
+
+    /* ---------------- Opérations ---------------- */
+    /* fields : { type, date, amount (centimes ou null), accountId, toAccountId, category, label } */
+    function addItem(fields) {
+      var type = fields.type === 'income' || fields.type === 'transfer' ? fields.type : 'expense';
+      if (!account(fields.accountId)) return { ok: false, error: 'no-account' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.date || '')) return { ok: false, error: 'invalid-date' };
+      if (!Number.isInteger(fields.amount) || fields.amount <= 0) return { ok: false, error: 'invalid-amount' };
+      var label = String(fields.label || '').trim().slice(0, 80);
+      var item;
+      if (type === 'transfer') {
+        if (state.accounts.length < 2) return { ok: false, error: 'need-two-accounts' };
+        if (!account(fields.toAccountId) || fields.toAccountId === fields.accountId) return { ok: false, error: 'same-account' };
+        item = { id: U.uid(), type: 'transfer', date: fields.date, amount: fields.amount, cat: TRANSFER_CATEGORY, label: label, accountId: fields.accountId, toAccountId: fields.toAccountId };
+      } else {
+        var list = categoriesFor(type);
+        var cat = list.indexOf(fields.category) >= 0 ? fields.category : list[list.length - 1];
+        item = { id: U.uid(), type: type, date: fields.date, amount: fields.amount, cat: cat, label: label, accountId: fields.accountId };
+      }
+      state.items.push(item);
+      commit();
+      return { ok: true, item: item };
+    }
+
+    /* Supprime une opération. Renvoie un reçu pour undo(), ou null si elle n'existe pas. */
+    function removeItem(id) {
+      var i = state.items.findIndex(function (x) { return x.id === id; });
+      if (i < 0) return null;
+      var receipt = { kind: 'item', item: state.items[i], index: i };
+      state.items.splice(i, 1);
+      commit();
+      return receipt;
+    }
+
+    /* Annule une suppression à partir de son reçu (opération seule, ou compte avec ses opérations). */
+    function undo(receipt) {
+      if (!receipt) return false;
+      if (receipt.kind === 'account') {
+        state.accounts.splice(Math.min(receipt.index, state.accounts.length), 0, receipt.account);
+        receipt.items.forEach(function (r) { state.items.splice(Math.min(r.index, state.items.length), 0, r.item); });
+      } else {
+        state.items.splice(Math.min(receipt.index, state.items.length), 0, receipt.item);
+      }
+      commit();
+      return true;
+    }
+
+    /* ---------------- Budget et exemples ---------------- */
+    function setBudget(cents) {
+      state.budget = Number.isInteger(cents) && cents > 0 ? cents : 0;
+      commit();
+    }
+
+    /* Retire les exemples. Un compte d'exemple qui contient une vraie opération est conservé. */
+    function clearExamples() {
+      state.items = state.items.filter(function (x) { return !x.ex; });
+      state.accounts = state.accounts.filter(function (a) {
+        if (!a.ex) return true;
+        if (state.items.some(function (x) { return touches(x, a.id); })) { delete a.ex; return true; }
+        return false;
+      });
+      commit();
+    }
+
+    /* ---------------- Sauvegarde / restauration (texte JSON) ---------------- */
+    function exportJSON() {
+      return JSON.stringify({
+        budget: budget(),
+        accounts: state.accounts.map(function (a) { return { id: a.id, name: a.name, opening: a.opening }; }),
+        items: state.items.map(function (x) {
+          return { type: x.type, date: x.date, amount: x.amount, accountId: x.accountId, toAccountId: x.toAccountId, cat: x.cat, label: x.label };
+        })
+      }, null, 2);
+    }
+
+    /* Remplace TOUT par le contenu d'une sauvegarde. Si le texte est invalide, rien ne change. */
+    function importJSON(text) {
+      try {
+        var data = JSON.parse(text);
+        if (!data || !Array.isArray(data.items)) throw new Error('format');
+        var accs = [];
+        if (Array.isArray(data.accounts)) {
+          data.accounts.forEach(function (a) {
+            if (!(a && typeof a.id === 'string' && typeof a.name === 'string' && Number.isInteger(a.opening))) throw new Error('comptes');
+            accs.push({ id: a.id, name: a.name.slice(0, 40), opening: a.opening });
+          });
+        }
+        var valid = data.items.every(function (x) {
+          return x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && Number.isInteger(x.amount) && x.amount > 0 &&
+            typeof x.cat === 'string' && typeof x.label === 'string';
+        });
+        if (!valid) throw new Error('lignes');
+        state = normalize({
+          budget: Number.isInteger(data.budget) && data.budget > 0 ? data.budget : 0,
+          accounts: accs,
+          items: data.items.map(function (x) {
+            var type = x.type === 'income' || x.type === 'transfer' ? x.type : 'expense';
+            var list = categoriesFor(type);
+            var item = {
+              id: U.uid(), type: type, date: x.date, amount: x.amount,
+              cat: list.indexOf(x.cat) >= 0 ? x.cat : list[list.length - 1],
+              label: x.label.slice(0, 80), accountId: x.accountId
+            };
+            if (type === 'transfer') item.toAccountId = x.toAccountId;
+            return item;
+          })
+        }, now);
+        commit();
+        return { ok: true, accounts: state.accounts.length, operations: state.items.length };
+      } catch (e) {
+        return { ok: false };
+      }
+    }
+
+    return {
+      onChange: bus.on,
+      accounts: accounts, account: account, items: items, budget: budget, hasExamples: hasExamples,
+      balance: balance, itemsForMonth: itemsForMonth, summary: summary, accountStats: accountStats, relatedCount: relatedCount,
+      addAccount: addAccount, setOpening: setOpening, removeAccount: removeAccount,
+      addItem: addItem, removeItem: removeItem, undo: undo,
+      setBudget: setBudget, clearExamples: clearExamples,
+      exportJSON: exportJSON, importJSON: importJSON
+    };
+  }
+
+  /* Règles et listes utiles aussi à la vue et au contrôleur (lecture seule). */
+  Ledger.EXPENSE_CATEGORIES = EXPENSE_CATEGORIES;
+  Ledger.INCOME_CATEGORIES = INCOME_CATEGORIES;
+  Ledger.TRANSFER_CATEGORY = TRANSFER_CATEGORY;
+  Ledger.categoriesFor = categoriesFor;
+  Ledger.isIncome = isIncome;
+  Ledger.isTransfer = isTransfer;
+  Ledger.isExpense = isExpense;
+
+  C.Ledger = Ledger;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* ===== js/model/loan.js ===== */
+/*
+ * MODÈLE · loan.js  (mathématiques du prêt immobilier)
+ *
+ * Fonctions pures : on leur donne des nombres, elles rendent des nombres. Pas de page, pas de stockage,
+ * pas d'état. Les montants sont ici en EUROS (pas en centimes) : ce sont des simulations arrondies.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+
+  /* Taux annuel converti en taux mensuel équivalent : (1 + taux)^(1/12) - 1.
+   * Une banque peut arrondir autrement, d'où un écart possible de quelques euros. */
+  function monthlyRate(annualPct) { return Math.pow(1 + annualPct / 100, 1 / 12) - 1; }
+
+  /* Mensualité de remboursement (hors assurance) d'un prêt à mensualités constantes. */
+  function payment(loan, annualPct, years) {
+    var n = Math.round(years * 12);
+    if (loan <= 0 || n <= 0) return 0;
+    var r = monthlyRate(annualPct);
+    if (r < 1e-12) return loan / n;
+    return loan * r / (1 - Math.pow(1 + r, -n));
+  }
+
+  /* Capital maximal que l'on peut emprunter pour une mensualité donnée. */
+  function maxLoanFor(monthly, annualPct, years) {
+    var n = Math.round(years * 12);
+    if (monthly <= 0 || n <= 0) return 0;
+    var r = monthlyRate(annualPct);
+    if (r < 1e-12) return monthly * n;
+    return monthly * (1 - Math.pow(1 + r, -n)) / r;
+  }
+
+  /* Remboursement année par année : capital, intérêts et capital restant dû à la fin de chaque année. */
+  function yearly(loan, annualPct, years) {
+    var n = Math.round(years * 12), r = monthlyRate(annualPct), pay = payment(loan, annualPct, years);
+    var bal = loan, rows = [], capY = 0, intY = 0;
+    for (var m = 1; m <= n; m++) {
+      var interest = bal * r;
+      var cap = Math.min(bal, pay - interest);
+      bal -= cap; capY += cap; intY += interest;
+      if (m % 12 === 0 || m === n) {
+        rows.push({ year: Math.ceil(m / 12), capital: capY, interest: intY, balance: Math.max(0, bal) });
+        capY = 0; intY = 0;
+      }
+    }
+    return rows;
+  }
+
+  /*
+   * Calcul complet d'une simulation.
+   * p : price, works, deposit, regPct, notaryPct, bankFee, rate, years, insurance, income, otherDebt, target
+   */
+  function calc(p) {
+    var reg = p.price * p.regPct / 100;
+    var notary = p.price * p.notaryPct / 100;
+    var fees = reg + notary + p.bankFee;
+    var cost = p.price + p.works + fees;
+    var loan = Math.max(0, cost - p.deposit);
+    var pay = payment(loan, p.rate, p.years);
+    var n = Math.round(p.years * 12);
+    var interest = loan > 0 ? pay * n - loan : 0;
+    var insTotal = p.insurance * n;
+    var monthly = pay + (loan > 0 ? p.insurance : 0);
+    var dti = p.income > 0 ? (monthly + p.otherDebt) / p.income : null;
+    var budget = p.target / 100 * p.income - p.otherDebt - p.insurance;
+    var out = {
+      reg: reg, notary: notary, fees: fees, cost: cost, loan: loan, pay: pay, monthly: monthly,
+      interest: interest, insTotal: insTotal, totalPaid: loan + interest + (loan > 0 ? insTotal : 0),
+      ltv: p.price > 0 ? loan / p.price : 0, dti: dti,
+      maxMonthly: Math.max(0, budget),
+      maxLoan: Math.max(0, maxLoanFor(Math.max(0, budget), p.rate, p.years)),
+      extraDeposit: 0,
+      /* État de l'endettement : 'none' (revenus inconnus), 'ok', 'near' (>= 85 % du seuil), 'over'. */
+      dtiStatus: 'none',
+      overMonthly: 0,    // dépassement du seuil, en € par mois (si 'over')
+      marginMonthly: 0,  // marge restante sous le seuil, en € par mois (sinon)
+      /* Points d'attention, sans texte : c'est la vue qui choisit les mots. */
+      flags: {
+        highLtv: p.price > 0 && loan / p.price > 0.8,
+        depositBelowFees: p.deposit < fees,
+        depositAboveCost: p.deposit > cost
+      }
+    };
+    if (dti !== null) {
+      var pct = dti * 100;
+      out.dtiStatus = pct > p.target ? 'over' : pct >= p.target * 0.85 ? 'near' : 'ok';
+      out.overMonthly = Math.max(0, (dti - p.target / 100) * p.income);
+      out.marginMonthly = Math.max(0, (p.target / 100 - dti) * p.income);
+    }
+    /* Apport en plus pour ramener le prêt au maximum finançable sous le seuil (les frais ne dépendent pas du prêt). */
+    if (loan > 0 && out.dtiStatus === 'over') {
+      out.extraDeposit = Math.ceil(Math.max(0, loan - out.maxLoan));
+    }
+    return out;
+  }
+
+  /* Mensualité (assurance comprise) si le taux ou la durée changent : taux -1 à +1 point, durée -5 / 0 / +5 ans. */
+  function sensitivity(p, loan) {
+    var deltas = [-1, -0.5, 0, 0.5, 1];
+    var rates = deltas.map(function (d) { return Math.max(0, Math.round((p.rate + d) * 100) / 100); });
+    var yearsList = [p.years - 5, p.years, p.years + 5].filter(function (y) { return y >= 5 && y <= 40; });
+    return {
+      rates: rates,
+      currentRate: deltas.indexOf(0),
+      rows: yearsList.map(function (y) {
+        return { years: y, current: y === p.years, monthly: rates.map(function (r) { return payment(loan, r, y) + p.insurance; }) };
+      })
+    };
+  }
+
+  C.Loan = { monthlyRate: monthlyRate, payment: payment, maxLoanFor: maxLoanFor, yearly: yearly, calc: calc, sensitivity: sensitivity };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* ===== js/model/simulation.js ===== */
+/*
+ * MODÈLE · simulation.js  (les paramètres d'une simulation immobilière et les scénarios enregistrés)
+ *
+ * Garde en mémoire les valeurs saisies, les enregistre, et sait calculer le résultat grâce à loan.js.
+ * Comme ledger.js, il ne touche pas à la page et prévient ses écouteurs par onChange().
+ *
+ * Les montants sont en euros ; les pourcentages en « points » (3,5 = 3,5 %).
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+
+  /* Chaque paramètre : bornes permises, nom lisible, et s'il peut rester vide (alors = 0). */
+  var FIELDS = {
+    price:     { min: 1, max: 100000000, label: 'Prix d\'achat' },
+    works:     { min: 0, max: 100000000, label: 'Travaux', optional: true },
+    deposit:   { min: 0, max: 100000000, label: 'Apport', optional: true },
+    regPct:    { min: 0, max: 30,        label: 'Droits d\'enregistrement' },
+    notaryPct: { min: 0, max: 20,        label: 'Frais de notaire' },
+    bankFee:   { min: 0, max: 1000000,   label: 'Frais de dossier', optional: true },
+    rate:      { min: 0, max: 20,        label: 'Taux annuel' },
+    years:     { min: 1, max: 40,        label: 'Durée', integer: true },
+    insurance: { min: 0, max: 100000,    label: 'Assurance', optional: true },
+    income:    { min: 0, max: 10000000,  label: 'Revenus', optional: true },
+    otherDebt: { min: 0, max: 10000000,  label: 'Autres charges', optional: true },
+    target:    { min: 1, max: 100,       label: 'Seuil d\'endettement' }
+  };
+  var KEYS = Object.keys(FIELDS);
+
+  /* Valeurs de départ : des exemples à remplacer par ses propres chiffres. */
+  var DEFAULTS = {
+    price: 300000, works: 0, deposit: 60000, regPct: 3, notaryPct: 2.5, bankFee: 500,
+    rate: 3.5, years: 25, insurance: 40, income: 4000, otherDebt: 0, target: 35
+  };
+
+  /* Droits d'enregistrement en Wallonie : 3 % (habitation propre et unique, sous conditions) ou 12,5 % (autres cas). */
+  var PRESETS = { reduced: 3, standard: 12.5 };
+  function presetFor(regPct) {
+    return regPct === PRESETS.reduced ? '3' : regPct === PRESETS.standard ? '12.5' : 'custom';
+  }
+
+  function isValid(key, value) {
+    var f = FIELDS[key];
+    return !!f && typeof value === 'number' && isFinite(value) && value >= f.min && value <= f.max &&
+      (!f.integer || Math.floor(value) === value);
+  }
+
+  function Simulation(storage) {
+    var bus = C.Util.emitter();
+    var Loan = C.Loan;
+    var inputs = {}, preset = '3', scenarios = [];
+
+    (function load() {
+      var store = storage.read() || {};
+      KEYS.forEach(function (k) {
+        var v = store.inputs && store.inputs[k];
+        inputs[k] = typeof v === 'number' && isFinite(v) ? v : DEFAULTS[k];
+      });
+      preset = store.inputs && typeof store.inputs.preset === 'string' ? store.inputs.preset : '3';
+      scenarios = Array.isArray(store.scenarios) ? store.scenarios.filter(function (s) {
+        return s && typeof s.name === 'string' && s.p && KEYS.every(function (k) { return typeof s.p[k] === 'number' && isFinite(s.p[k]); });
+      }) : [];
+    })();
+
+    function commit() {
+      var saved = {};
+      KEYS.forEach(function (k) { saved[k] = inputs[k]; });
+      saved.preset = preset;
+      storage.write({ inputs: saved, scenarios: scenarios });
+      bus.emit();
+    }
+    function copyOf(p) { var c = {}; KEYS.forEach(function (k) { c[k] = p[k]; }); return c; }
+
+    /* ---------------- Lecture ---------------- */
+    function getInputs() { return copyOf(inputs); }
+    function getPreset() { return preset; }
+    function result() { return Loan.calc(inputs); }
+    /* Remboursement année par année (liste vide s'il n'y a rien à emprunter). */
+    function schedule() {
+      var c = result();
+      return c.loan > 0 ? Loan.yearly(c.loan, inputs.rate, inputs.years) : [];
+    }
+    function sensitivity() { return Loan.sensitivity(inputs, result().loan); }
+    /* Scénarios enregistrés, chacun avec son résultat recalculé. */
+    function scenarioList() {
+      return scenarios.map(function (s) { return { name: s.name, inputs: copyOf(s.p), result: Loan.calc(s.p) }; });
+    }
+
+    /* ---------------- Modification ---------------- */
+    function setInputs(values, newPreset) {
+      KEYS.forEach(function (k) { if (isValid(k, values[k])) inputs[k] = values[k]; });
+      if (typeof newPreset === 'string') preset = newPreset;
+      commit();
+    }
+
+    /* Enregistre la simulation actuelle sous un nom (même nom = remplacement). */
+    function saveScenario(name) {
+      name = String(name || '').trim().slice(0, 40);
+      if (!name) return { ok: false, error: 'name-empty' };
+      var snap = { name: name, p: copyOf(inputs) };
+      var i = scenarios.findIndex(function (s) { return s.name.toLowerCase() === name.toLowerCase(); });
+      if (i >= 0) scenarios[i] = snap; else scenarios.push(snap);
+      commit();
+      return { ok: true };
+    }
+
+    function removeScenario(i) {
+      if (i < 0 || i >= scenarios.length) return false;
+      scenarios.splice(i, 1);
+      commit();
+      return true;
+    }
+
+    /* Recharge les paramètres d'un scénario enregistré. */
+    function openScenario(i) {
+      var s = scenarios[i];
+      if (!s) return false;
+      KEYS.forEach(function (k) { inputs[k] = s.p[k]; });
+      preset = presetFor(s.p.regPct);
+      commit();
+      return true;
+    }
+
+    return {
+      onChange: bus.on,
+      inputs: getInputs, preset: getPreset, result: result, schedule: schedule, sensitivity: sensitivity, scenarioList: scenarioList,
+      setInputs: setInputs, saveScenario: saveScenario, removeScenario: removeScenario, openScenario: openScenario
+    };
+  }
+
+  Simulation.FIELDS = FIELDS;
+  Simulation.KEYS = KEYS;
+  Simulation.DEFAULTS = DEFAULTS;
+  Simulation.PRESETS = PRESETS;
+  Simulation.presetFor = presetFor;
+  Simulation.isValid = isValid;
+
+  C.Simulation = Simulation;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* ===== js/model/invest.js ===== */
+/*
+ * MODÈLE · invest.js  (mathématiques des placements)
+ *
+ * Fonctions pures, comme loan.js : des nombres en entrée, des nombres en sortie, aucune page, aucun stockage.
+ * Les montants sont en EUROS, les taux en points (6 = 6 % par an).
+ *
+ * Deux façons de gagner de l'argent avec un placement :
+ *
+ *   CAPITALISATION : le rendement est réinvesti. Le capital grandit chaque mois (intérêts composés).
+ *                    La taxe, si on en indique une, est appliquée aux gains « comme si on vendait à la fin ».
+ *
+ *   DIVIDENDES     : le capital reste le même (il augmente seulement des versements). Chaque mois il « produit »
+ *                    un dividende (rendement / 12), mis de côté et versé à la fréquence choisie (tous les 1, 3, 6 ou 12 mois).
+ *                    La taxe est retenue sur chaque dividende versé.
+ *
+ * Hypothèses communes : le rendement saisi est un taux annuel ; les frais annuels sont retirés du rendement ;
+ * les versements mensuels arrivent en fin de mois (ils ne rapportent rien le mois même).
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+
+  var CAPITALISATION = 'capitalisation';
+  var DIVIDENDES = 'dividendes';
+
+  /* Rendement annuel net de frais, en fraction (6 % - 0,3 % de frais = 0,057). Jamais en dessous de -99 %. */
+  function netAnnual(p) { return Math.max(-0.99, (p.rate - p.fees) / 100); }
+
+  /*
+   * Simule UN placement mois par mois.
+   * p : { mode, capital, monthly, rate, fees, tax, freq }       months : nombre de mois simulés
+   * Renvoie { rows, summary } ; rows[i] décrit la fin du mois i+1 :
+   *   { month, invested, capital, incomeNet, netValue }
+   *   invested  = tout ce que vous avez versé (capital de départ compris)
+   *   capital   = valeur du capital (capitalisation : avec les gains ; dividendes : égal à invested)
+   *   incomeNet = gains nets (capitalisation, comme si vous vendiez) ou dividendes nets déjà versés
+   *   netValue  = invested + incomeNet : ce que vous auriez en main
+   */
+  function simulate(p, months) {
+    var rn = netAnnual(p), t = p.tax / 100;
+    var rows = [];
+    var invested = p.capital;
+    var summary = { accruedUnpaid: 0, incomeGross: 0, taxPaid: 0, annualIncomeNet: 0 };
+
+    if (p.mode === DIVIDENDES) {
+      var cap = p.capital, accrued = 0, paidGross = 0;
+      var monthlyYield = Math.max(0, rn) / 12;
+      for (var m = 1; m <= months; m++) {
+        accrued += cap * monthlyYield;                 // le dividende du mois se forme sur le capital du début de mois
+        if (m % p.freq === 0) { paidGross += accrued; accrued = 0; }
+        cap += p.monthly; invested += p.monthly;       // le versement arrive en fin de mois
+        var net = paidGross * (1 - t);
+        rows.push({ month: m, invested: invested, capital: cap, incomeNet: net, netValue: invested + net });
+      }
+      summary.accruedUnpaid = accrued;
+      summary.incomeGross = paidGross;
+      summary.taxPaid = paidGross * t;
+      summary.annualIncomeNet = cap * Math.max(0, rn) * (1 - t);   // ce que le capital final rapporterait en 12 mois
+    } else {
+      var mRate = Math.pow(1 + rn, 1 / 12) - 1;
+      var bal = p.capital;
+      for (var k = 1; k <= months; k++) {
+        bal = bal * (1 + mRate) + p.monthly; invested += p.monthly;
+        var gain = bal - invested;
+        var tax = gain > 0 ? gain * t : 0;             // pas de remboursement de taxe en cas de perte
+        rows.push({ month: k, invested: invested, capital: bal, incomeNet: gain - tax, netValue: invested + gain - tax });
+      }
+      var last = rows.length ? rows[rows.length - 1] : { capital: p.capital };
+      var g = (last.capital || 0) - invested;
+      summary.incomeGross = g;
+      summary.taxPaid = g > 0 ? g * t : 0;
+    }
+
+    var end = rows.length ? rows[rows.length - 1] : { invested: p.capital, capital: p.capital, incomeNet: 0, netValue: p.capital };
+    summary.invested = end.invested;
+    summary.capitalEnd = end.capital;
+    summary.incomeNet = end.incomeNet;
+    summary.netValue = end.netValue;
+    summary.gainNet = end.netValue - end.invested;
+    return { rows: rows, summary: summary };
+  }
+
+  /*
+   * Simule tous les placements ensemble.
+   * placements : liste de p ; months : durée ; inflationPct : inflation annuelle (0 = ignorée).
+   * Renvoie { months, items, totals, periods } :
+   *   items   : un { placement, summary } par placement
+   *   totals  : sommes de tous les placements + valeur en euros d'aujourd'hui
+   *   periods : points pour le graphique (un par mois si la durée est courte, sinon un par année)
+   */
+  function portfolio(placements, months, inflationPct) {
+    var sims = placements.map(function (p) { return simulate(p, months); });
+
+    var totals = { invested: 0, netValue: 0, gainNet: 0, dividendsNet: 0, annualDividendIncomeNet: 0, accruedUnpaid: 0 };
+    sims.forEach(function (s, i) {
+      totals.invested += s.summary.invested;
+      totals.netValue += s.summary.netValue;
+      totals.gainNet += s.summary.gainNet;
+      if (placements[i].mode === DIVIDENDES) {
+        totals.dividendsNet += s.summary.incomeNet;
+        totals.annualDividendIncomeNet += s.summary.annualIncomeNet;
+        totals.accruedUnpaid += s.summary.accruedUnpaid;
+      }
+    });
+    var years = months / 12;
+    totals.realNetValue = totals.netValue / Math.pow(1 + inflationPct / 100, years);
+
+    /* Points du graphique : fin de chaque mois si la durée est courte (36 mois ou moins), sinon fin de chaque année. */
+    var step = months <= 36 ? 1 : 12;
+    var periods = [];
+    for (var m = step; m <= months + step - 1; m += step) {
+      var month = Math.min(m, months);
+      var invested = 0, netValue = 0;
+      sims.forEach(function (s) { var r = s.rows[month - 1]; invested += r.invested; netValue += r.netValue; });
+      periods.push({ month: month, unit: step === 1 ? 'mois' : 'an', index: step === 1 ? month : Math.ceil(month / 12), invested: invested, netValue: netValue, gains: netValue - invested });
+      if (month === months) break;
+    }
+
+    return {
+      months: months,
+      items: placements.map(function (p, i) {
+        return {
+          placement: p, summary: sims[i].summary,
+          /* Points d'attention, sans texte : c'est la vue qui choisit les mots. */
+          flags: { taxOnGains: p.mode === CAPITALISATION && p.tax > 0, feesAboveRate: p.fees > p.rate }
+        };
+      }),
+      totals: totals,
+      periods: periods
+    };
+  }
+
+  C.Invest = { CAPITALISATION: CAPITALISATION, DIVIDENDES: DIVIDENDES, netAnnual: netAnnual, simulate: simulate, portfolio: portfolio };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* ===== js/model/portfolio.js ===== */
+/*
+ * MODÈLE · portfolio.js  (la liste de placements simulés, la durée, et leur enregistrement)
+ *
+ * Comme ledger.js et simulation.js : il garde les données, vérifie ce qui est permis, enregistre,
+ * puis prévient ses écouteurs (onChange). Il ne touche pas à la page. Les calculs sont dans invest.js.
+ *
+ * Un placement : { id, name, mode, capital, monthly, rate, fees, tax, freq }
+ *   mode : 'capitalisation' ou 'dividendes'
+ *   freq : tous les combien de mois un dividende est versé (1, 3, 6 ou 12), utile seulement pour 'dividendes'
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var U = C.Util, Invest = C.Invest;
+
+  var MAX_PLACEMENTS = 8;
+  var MAX_MONTHS = 600;                       // 50 ans
+  var FREQUENCIES = [1, 3, 6, 12];
+  var UNITS = ['years', 'months'];
+
+  /* Chaque paramètre numérique d'un placement : bornes permises, nom lisible, et s'il peut rester vide (alors = 0). */
+  var FIELDS = {
+    capital: { min: 0, max: 1000000000, label: 'Capital de départ', optional: true },
+    monthly: { min: 0, max: 10000000,   label: 'Versement mensuel', optional: true },
+    rate:    { min: 0, max: 100,        label: 'Rendement annuel' },
+    fees:    { min: 0, max: 20,         label: 'Frais annuels', optional: true },
+    tax:     { min: 0, max: 100,        label: 'Taxe sur les revenus', optional: true }
+  };
+  var KEYS = Object.keys(FIELDS);
+
+  function isValid(key, value) {
+    var f = FIELDS[key];
+    return !!f && typeof value === 'number' && isFinite(value) && value >= f.min && value <= f.max;
+  }
+  function monthsOf(value, unit) { return unit === 'months' ? value : value * 12; }
+  /* Durée valable : entier d'au moins 1, et pas plus de 50 ans. */
+  function isValidHorizon(value, unit) {
+    return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 1 &&
+      monthsOf(value, unit) <= MAX_MONTHS;
+  }
+  function isValidInflation(value) { return typeof value === 'number' && isFinite(value) && value >= 0 && value <= 20; }
+
+  /* Exemples de départ, à remplacer par ses propres placements. Les chiffres sont des hypothèses, pas des prévisions. */
+  function exampleList() {
+    return [
+      { id: U.uid(), name: 'ETF mondial', mode: Invest.CAPITALISATION, capital: 10000, monthly: 200, rate: 6, fees: 0.3, tax: 0, freq: 3 },
+      { id: U.uid(), name: 'Actions à dividendes', mode: Invest.DIVIDENDES, capital: 10000, monthly: 100, rate: 4, fees: 0.5, tax: 30, freq: 3 }
+    ];
+  }
+
+  function cleanPlacement(x) {
+    if (!x || typeof x.id !== 'string' || typeof x.name !== 'string') return null;
+    var p = {
+      id: x.id, name: x.name.slice(0, 40),
+      mode: x.mode === Invest.DIVIDENDES ? Invest.DIVIDENDES : Invest.CAPITALISATION,
+      freq: FREQUENCIES.indexOf(x.freq) >= 0 ? x.freq : 3
+    };
+    for (var i = 0; i < KEYS.length; i++) {
+      if (!isValid(KEYS[i], x[KEYS[i]])) return null;
+      p[KEYS[i]] = x[KEYS[i]];
+    }
+    return p;
+  }
+
+  function Portfolio(storage) {
+    var bus = U.emitter();
+    var placements, horizon = { value: 20, unit: 'years' }, inflation = 2;
+
+    (function load() {
+      var s = storage.read();
+      if (s && Array.isArray(s.placements)) {
+        placements = s.placements.map(cleanPlacement).filter(Boolean).slice(0, MAX_PLACEMENTS);
+        if (s.horizon && isValidHorizon(s.horizon.value, s.horizon.unit) && UNITS.indexOf(s.horizon.unit) >= 0) horizon = { value: s.horizon.value, unit: s.horizon.unit };
+        if (isValidInflation(s.inflation)) inflation = s.inflation;
+      } else {
+        placements = exampleList();
+      }
+    })();
+
+    function commit() {
+      storage.write({ placements: placements, horizon: horizon, inflation: inflation });
+      bus.emit();
+    }
+    function find(id) {
+      for (var i = 0; i < placements.length; i++) if (placements[i].id === id) return placements[i];
+      return null;
+    }
+    function copy(p) { return JSON.parse(JSON.stringify(p)); }
+
+    /* ---------------- Lecture ---------------- */
+    function list() { return placements.map(copy); }
+    function getHorizon() { return { value: horizon.value, unit: horizon.unit }; }
+    function getInflation() { return inflation; }
+    function months() { return monthsOf(horizon.value, horizon.unit); }
+    /* Résultat complet de la simulation (voir invest.js). */
+    function result() { return Invest.portfolio(placements, months(), inflation); }
+
+    /* ---------------- Modification ---------------- */
+    function addPlacement() {
+      if (placements.length >= MAX_PLACEMENTS) return { ok: false, error: 'max' };
+      var p = { id: U.uid(), name: 'Placement ' + (placements.length + 1), mode: Invest.CAPITALISATION, capital: 0, monthly: 100, rate: 5, fees: 0.5, tax: 0, freq: 3 };
+      placements.push(p);
+      commit();
+      return { ok: true, placement: copy(p) };
+    }
+
+    function removePlacement(id) {
+      var i = placements.findIndex(function (p) { return p.id === id; });
+      if (i < 0) return false;
+      placements.splice(i, 1);
+      commit();
+      return true;
+    }
+
+    /* values : une partie ou la totalité de { name, mode, freq, capital, monthly, rate, fees, tax }.
+     * Une valeur interdite est ignorée (l'ancienne reste). */
+    function updatePlacement(id, values) {
+      var p = find(id);
+      if (!p) return false;
+      if (typeof values.name === 'string' && values.name.trim()) p.name = values.name.trim().slice(0, 40);
+      if (values.mode === Invest.CAPITALISATION || values.mode === Invest.DIVIDENDES) p.mode = values.mode;
+      if (FREQUENCIES.indexOf(values.freq) >= 0) p.freq = values.freq;
+      KEYS.forEach(function (k) { if (isValid(k, values[k])) p[k] = values[k]; });
+      commit();
+      return true;
+    }
+
+    function setGlobal(values) {
+      var unit = UNITS.indexOf(values.unit) >= 0 ? values.unit : horizon.unit;
+      var value = isValidHorizon(values.horizon, unit) ? values.horizon : horizon.value;
+      if (!isValidHorizon(value, unit)) value = Math.min(value, Math.floor(MAX_MONTHS / (unit === 'months' ? 1 : 12)));
+      horizon = { value: value, unit: unit };
+      if (isValidInflation(values.inflation)) inflation = values.inflation;
+      commit();
+    }
+
+    return {
+      onChange: bus.on,
+      placements: list, horizon: getHorizon, inflation: getInflation, months: months, result: result,
+      addPlacement: addPlacement, removePlacement: removePlacement, updatePlacement: updatePlacement, setGlobal: setGlobal
+    };
+  }
+
+  Portfolio.FIELDS = FIELDS;
+  Portfolio.KEYS = KEYS;
+  Portfolio.FREQUENCIES = FREQUENCIES;
+  Portfolio.MAX_PLACEMENTS = MAX_PLACEMENTS;
+  Portfolio.MAX_MONTHS = MAX_MONTHS;
+  Portfolio.isValid = isValid;
+  Portfolio.isValidHorizon = isValidHorizon;
+  Portfolio.isValidInflation = isValidInflation;
+
+  C.Portfolio = Portfolio;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+/* ===== js/view/dom.js ===== */
+/*
+ * VUE · dom.js
+ * Petits outils pour fabriquer des morceaux de page. Utilisés uniquement par les fichiers de la vue.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var D = C.Dom = {};
+
+  D.$ = function (id) { return document.getElementById(id); };
+
+  /* Crée un élément : tag, classe(s) CSS, texte (le texte est inséré tel quel, jamais interprété comme du HTML). */
+  D.el = function (tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+
+  /* Éléments de dessin SVG (graphiques). */
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  D.svg = function (tag, attrs, text) {
+    var e = document.createElementNS(SVGNS, tag);
+    Object.keys(attrs || {}).forEach(function (a) { e.setAttribute(a, attrs[a]); });
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+
+  /* Remplit une liste déroulante. options : [{ value, label }]. Garde la valeur `keep` si elle existe encore. */
+  D.setOptions = function (select, options, keep) {
+    select.textContent = '';
+    options.forEach(function (o) {
+      var opt = D.el('option', '', o.label);
+      opt.value = o.value;
+      select.appendChild(opt);
+    });
+    var wanted = options.some(function (o) { return o.value === keep; }) ? keep : (options[0] ? options[0].value : '');
+    select.value = wanted;
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* ===== js/view/charts.js ===== */
+/*
+ * VUE · charts.js
+ * Le graphique en barres empilées, partagé par « Simulation immobilière » (capital et intérêts)
+ * et « Placements » (montant versé et gains). Il dessine ce qu'on lui donne, rien de plus.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var D = C.Dom, el = D.el, svg = D.svg;
+
+  function niceMax(v) {
+    if (v <= 0) return 1;
+    var exp = Math.pow(10, Math.floor(Math.log10(v)));
+    var f = v / exp;
+    var nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+    return nice * exp;
+  }
+  function kEur(v) { return v >= 1000 ? Math.round(v / 1000) + ' k€' : Math.round(v) + ' €'; }
+
+  /*
+   * host  : l'élément de page où dessiner
+   * opts  : { rows: [{ label, a, b, tip }], ariaLabel, emptyText }
+   *         a = partie du bas (couleur d'accent), b = partie du haut (deuxième couleur),
+   *         label = repère sous la barre, tip = texte au survol.
+   */
+  function stackedBars(host, opts) {
+    host.textContent = '';
+    var rows = opts.rows;
+    if (!rows.length) { host.appendChild(el('p', 'empty', opts.emptyText || '')); return; }
+    var W = 640, H = 250, L = 52, R = 8, T = 10, B = 28;
+    var pw = W - L - R, ph = H - T - B;
+    var maxV = rows.reduce(function (m, r) { return Math.max(m, r.a + r.b); }, 0);
+    var top = niceMax(maxV);
+    var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': opts.ariaLabel });
+    var ticks = 4;
+    for (var i = 0; i <= ticks; i++) {
+      var val = top * i / ticks, y = T + ph - ph * i / ticks;
+      s.appendChild(svg('line', { x1: L, x2: W - R, y1: y, y2: y, style: 'stroke: var(--line); stroke-width: 1' }));
+      s.appendChild(svg('text', { x: L - 6, y: y + 4, 'text-anchor': 'end', style: 'fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums' }, kEur(val)));
+    }
+    var slot = pw / rows.length, bw = Math.max(3, slot * 0.7);
+    var step = Math.ceil(rows.length / 12);
+    rows.forEach(function (r, idx) {
+      var x = L + slot * idx + (slot - bw) / 2;
+      var ha = ph * r.a / top, hb = ph * r.b / top;
+      var g = svg('g');
+      g.appendChild(svg('title', {}, r.tip));
+      g.appendChild(svg('rect', { x: x, y: T + ph - ha, width: bw, height: Math.max(0, ha), style: 'fill: var(--accent)' }));
+      g.appendChild(svg('rect', { x: x, y: T + ph - ha - hb, width: bw, height: Math.max(0, hb), style: 'fill: var(--s2)' }));
+      s.appendChild(g);
+      if (idx % step === 0) {
+        s.appendChild(svg('text', { x: x + bw / 2, y: H - 8, 'text-anchor': 'middle', style: 'fill: var(--muted); font-size: 11px' }, r.label));
+      }
+    });
+    host.appendChild(s);
+  }
+
+  C.Charts = { stackedBars: stackedBars };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* ===== js/view/budget-view.js ===== */
+/*
+ * VUE · budget-view.js  (l'onglet « Mes comptes »)
+ *
+ * Cette couche ne fait que deux choses :
+ *   1. DESSINER : elle reçoit des données toutes prêtes (render, renderForm, renderFilters) et fabrique la page ;
+ *   2. SIGNALER : quand l'utilisateur clique ou tape, elle appelle une fonction du contrôleur (onXxx).
+ *
+ * Elle ne connaît pas le modèle : elle n'en lit rien et n'en modifie rien. Elle ne décide de rien
+ * (« peut-on supprimer ? », « ce montant est-il valide ? ») : ce sont les règles du modèle et du contrôleur.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var D = C.Dom, F = C.Format, U = C.Util;
+  var $ = D.$, el = D.el;
+
+  function BudgetView() {
+    var h = {};           // les fonctions du contrôleur, branchées par bind()
+    var toastTimer = null;
+
+    /* ---------------- Lecture des champs (valeurs brutes, en texte) ---------------- */
+    function currentType() {
+      var r = document.querySelector('input[name="f-type"]:checked');
+      return r && (r.value === 'income' || r.value === 'transfer') ? r.value : 'expense';
+    }
+
+    function readItemForm() {
+      return {
+        type: currentType(),
+        date: $('f-date').value,
+        amount: $('f-amount').value,
+        accountId: $('f-acc').value,
+        toAccountId: $('f-to').value,
+        category: $('f-cat').value,
+        label: $('f-label').value.trim()
+      };
+    }
+
+    /* ---------------- Branchement des événements ---------------- */
+    function bind(handlers) {
+      h = handlers;
+      $('prev').addEventListener('click', function () { h.onMonthShift(-1); });
+      $('next').addEventListener('click', function () { h.onMonthShift(1); });
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="f-type"]'), function (r) {
+        r.addEventListener('change', function () { h.onTypeChange(currentType()); });
+      });
+      $('f-acc').addEventListener('change', function () { h.onFromChange(); });
+      $('add-form').addEventListener('submit', function (ev) { ev.preventDefault(); h.onSubmitItem(readItemForm()); });
+      $('acc-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        h.onSubmitAccount({ name: $('a-name').value, opening: $('a-opening').value });
+      });
+      $('budget').addEventListener('change', function () { h.onBudgetChange(this.value); });
+      $('filter-cat').addEventListener('change', function () { h.onFilterCategory(this.value); });
+      $('filter-acc').addEventListener('change', function () { h.onFilterAccount(this.value); });
+      $('clear-examples').addEventListener('click', function () { h.onClearExamples(); });
+      $('restore').addEventListener('click', function () { h.onRestore($('json').value); });
+      $('toast-undo').addEventListener('click', function () { h.onUndo(); });
+      $('copy').addEventListener('click', copyBackup);
+    }
+
+    /* Copier la sauvegarde : purement visuel (presse-papiers), le contrôleur n'a pas à s'en mêler. */
+    function copyBackup() {
+      var ta = $('json');
+      function fallback() { ta.focus(); ta.select(); setDataMessage('Texte sélectionné : copiez-le avec Ctrl+C (ou Cmd+C).'); }
+      try {
+        navigator.clipboard.writeText(ta.value).then(function () { setDataMessage('Sauvegarde copiée.'); }, fallback);
+      } catch (e) { fallback(); }
+    }
+
+    /* ---------------- Formulaire « Nouvelle opération » ---------------- */
+    /* f : { type, categories: [texte], accounts: [{ id, name }] } */
+    function renderForm(f) {
+      var isTransfer = f.type === 'transfer';
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="f-type"]'), function (r) { r.checked = r.value === f.type; });
+
+      D.setOptions($('f-cat'), f.categories.map(function (c) { return { value: c, label: c }; }), $('f-cat').value);
+      $('cat-field').hidden = isTransfer;
+      $('to-field').hidden = !isTransfer;
+      $('f-acc-label').textContent = isTransfer ? 'Depuis le compte' : 'Compte';
+      $('f-submit').textContent = isTransfer ? 'Faire le transfert' : f.type === 'income' ? 'Ajouter le revenu' : 'Ajouter la dépense';
+      $('f-label').placeholder = isTransfer ? 'ex. Retrait d\'espèces' : f.type === 'income' ? 'ex. Salaire de novembre' : 'ex. Courses au Delhaize';
+
+      var from = $('f-acc'), to = $('f-to');
+      if (!f.accounts.length) {
+        D.setOptions(from, [{ value: '', label: 'Aucun compte' }], '');
+        D.setOptions(to, [{ value: '', label: 'Aucun compte' }], '');
+        from.disabled = true; to.disabled = true; $('f-submit').disabled = true;
+      } else {
+        var options = f.accounts.map(function (a) { return { value: a.id, label: a.name }; });
+        D.setOptions(from, options, from.value);
+        D.setOptions(to, options, to.value);
+        from.disabled = false; to.disabled = false; $('f-submit').disabled = false;
+      }
+    }
+
+    function setTransferTarget(accountId) { $('f-to').value = accountId; }
+    function setItemError(msg) { $('f-err').textContent = msg; }
+    function afterItemAdded() {
+      $('f-amount').value = '';
+      $('f-label').value = '';
+      $('f-amount').focus();
+    }
+    function setAccountError(msg) { $('a-err').textContent = msg; }
+    function afterAccountAdded() {
+      $('a-name').value = '';
+      $('a-opening').value = '';
+      $('a-name').focus();
+    }
+
+    /* ---------------- Filtres de la liste ---------------- */
+    /* f : { groups: [{ label, categories: [texte] }], accounts: [{ id, name }], category, accountId } */
+    function renderFilters(f) {
+      var cat = $('filter-cat');
+      cat.textContent = '';
+      var all = el('option', '', 'Toutes les catégories'); all.value = ''; cat.appendChild(all);
+      f.groups.forEach(function (g) {
+        var og = document.createElement('optgroup'); og.label = g.label;
+        g.categories.forEach(function (c) { var o = el('option', '', c); o.value = c; og.appendChild(o); });
+        cat.appendChild(og);
+      });
+      cat.value = f.category;
+
+      D.setOptions($('filter-acc'),
+        [{ value: '', label: 'Tous les comptes' }].concat(f.accounts.map(function (a) { return { value: a.id, label: a.name }; })),
+        f.accountId);
+    }
+
+    /* ---------------- Page principale ---------------- */
+    /*
+     * vm (« view-model », préparé par le contrôleur) :
+     *   monthLabel, hasExamples, backup (texte JSON), focusEdit,
+     *   summary : { expense, income, net, budget: { amount, percent, status, remaining, overBy } },
+     *   accounts : { total, list: [ { id, name, example, balance, monthIncome, monthExpense, opening,
+     *                                 mode: 'view'|'edit'|'confirm', edit: { raw, error }, confirm: { operations, transfers } } ] },
+     *   bars : [ { category, amount, share } ],
+     *   rows : [ { id, date, label, category, type, amount, example, fromName, toName } ],
+     *   rowsEmpty : null | 'month' | 'filters'
+     */
+    function render(vm) {
+      $('month-label').textContent = vm.monthLabel;
+      renderSummary(vm.summary);
+      renderAccounts(vm.accounts);
+      renderBars(vm.bars);
+      renderRows(vm.rows, vm.rowsEmpty);
+      $('banner').hidden = !vm.hasExamples;
+      $('json').value = vm.backup;
+      if (vm.focusEdit) {
+        var ei = $('edit-opening');
+        if (ei) { ei.focus(); ei.select(); }
+      }
+    }
+
+    function renderSummary(s) {
+      $('total').textContent = F.cents(s.expense);
+      $('income').textContent = F.cents(s.income);
+      $('net').textContent = F.signedCents(s.net);
+      $('net').className = 'num ' + (s.net > 0 ? 'pos' : s.net < 0 ? 'neg' : '');
+
+      var b = s.budget, meter = $('meter'), msg = $('budget-msg');
+      $('budget').value = b.amount ? U.centsText(b.amount) : '';
+      meter.className = 'meter';
+      msg.className = 'msg num';
+      if (b.status === 'none') {
+        meter.firstElementChild.style.width = '0';
+        meter.setAttribute('aria-valuenow', '0');
+        msg.textContent = 'Indiquez un budget pour suivre votre marge.';
+        return;
+      }
+      meter.firstElementChild.style.width = b.percent + '%';
+      meter.setAttribute('aria-valuenow', String(b.percent));
+      if (b.status === 'over') {
+        meter.classList.add('crit'); msg.classList.add('crit');
+        msg.textContent = 'Budget dépassé de ' + F.cents(b.overBy);
+      } else {
+        if (b.status === 'warn') { meter.classList.add('warn'); msg.classList.add('warn'); }
+        msg.textContent = 'Il reste ' + F.cents(b.remaining) + ' (' + b.percent + ' % utilisé)';
+      }
+    }
+
+    function renderAccounts(acc) {
+      var ul = $('accounts');
+      ul.textContent = '';
+      if (!acc.list.length) ul.appendChild(el('li', 'empty', 'Aucun compte. Ajoutez-en un ci-dessous pour enregistrer des dépenses.'));
+      acc.list.forEach(function (a) {
+        var li = el('li', 'acc');
+        var name = el('div', 'name', a.name);
+        if (a.example) name.appendChild(el('span', 'ex', 'exemple'));
+        li.appendChild(name);
+        li.appendChild(el('div', 'bal num' + (a.balance < 0 ? ' neg' : ''), F.cents(a.balance)));
+        li.appendChild(el('div', 'sub num', 'Revenus ce mois-ci : ' + F.cents(a.monthIncome)));
+        li.appendChild(el('div', 'sub num', 'Dépenses ce mois-ci : ' + F.cents(a.monthExpense)));
+        li.appendChild(el('div', 'sub num', 'Solde de départ : ' + F.cents(a.opening)));
+
+        if (a.mode === 'edit') li.appendChild(editForm(a));
+        else if (a.mode === 'confirm') li.appendChild(confirmBox(a));
+        else li.appendChild(actionButtons(a));
+        ul.appendChild(li);
+      });
+      $('acc-total').textContent = acc.list.length ? 'Total des comptes : ' + F.cents(acc.total) : '';
+    }
+
+    function editForm(a) {
+      var f = el('form', 'acc-edit'); f.noValidate = true;
+      var inp = el('input', 'num'); inp.id = 'edit-opening'; inp.type = 'text'; inp.inputMode = 'decimal';
+      inp.value = a.edit.raw;
+      inp.setAttribute('aria-label', 'Solde de départ de ' + a.name);
+      var ok = el('button', 'btn small', 'Enregistrer'); ok.type = 'submit';
+      var no = el('button', 'btn ghost small', 'Annuler'); no.type = 'button';
+      var err = el('p', 'err', a.edit.error); err.setAttribute('role', 'alert');
+      f.appendChild(inp); f.appendChild(ok); f.appendChild(no); f.appendChild(err);
+      f.addEventListener('submit', function (ev) { ev.preventDefault(); h.onAccountEditSave(a.id, inp.value); });
+      no.addEventListener('click', function () { h.onAccountEditCancel(); });
+      return f;
+    }
+
+    function confirmBox(a) {
+      var frag = document.createDocumentFragment();
+      var c = a.confirm;
+      frag.appendChild(el('p', 'confirm', 'Supprimer ce compte et ses ' + c.operations + ' opération(s) ?' +
+        (c.transfers ? ' Cela inclut ' + c.transfers + ' transfert(s) : le solde de l\'autre compte changera.' : '')));
+      var box = el('div', 'actions');
+      var yes = el('button', 'btn danger solid small', 'Supprimer'); yes.type = 'button';
+      var cancel = el('button', 'btn ghost small', 'Annuler'); cancel.type = 'button';
+      yes.addEventListener('click', function () { h.onAccountDeleteConfirm(a.id); });
+      cancel.addEventListener('click', function () { h.onAccountDeleteCancel(); });
+      box.appendChild(yes); box.appendChild(cancel);
+      frag.appendChild(box);
+      return frag;
+    }
+
+    function actionButtons(a) {
+      var acts = el('div', 'actions');
+      var edit = el('button', 'btn ghost small', 'Solde de départ'); edit.type = 'button';
+      edit.setAttribute('aria-label', 'Modifier le solde de départ de ' + a.name);
+      var del = el('button', 'btn danger small', 'Supprimer'); del.type = 'button';
+      del.setAttribute('aria-label', 'Supprimer le compte ' + a.name);
+      edit.addEventListener('click', function () { h.onAccountEdit(a.id); });
+      del.addEventListener('click', function () { h.onAccountDelete(a.id); });
+      acts.appendChild(edit); acts.appendChild(del);
+      return acts;
+    }
+
+    function renderBars(bars) {
+      var ul = $('bars');
+      ul.textContent = '';
+      if (!bars.length) ul.appendChild(el('li', 'empty', 'Aucune dépense ce mois-ci.'));
+      bars.forEach(function (b) {
+        var li = el('li');
+        var val = el('span', 'num', F.cents(b.amount));
+        val.appendChild(el('span', 'pct', Math.round(b.share * 100) + ' %'));
+        var track = el('div', 'track');
+        var fill = el('span'); fill.style.width = Math.max(2, Math.round(b.share * 100)) + '%';
+        track.appendChild(fill);
+        li.appendChild(el('span', '', b.category)); li.appendChild(val); li.appendChild(track);
+        ul.appendChild(li);
+      });
+    }
+
+    function renderRows(rows, emptyReason) {
+      var list = $('list');
+      list.textContent = '';
+      if (!rows.length) {
+        list.appendChild(el('li', 'empty', emptyReason === 'filters' ? 'Aucune opération avec ces filtres.' : 'Rien pour ce mois. Ajoutez une première opération.'));
+      }
+      var lastDay = '';
+      rows.forEach(function (x) {
+        if (x.date !== lastDay) {
+          lastDay = x.date;
+          list.appendChild(el('li', 'day', F.day(x.date)));
+        }
+        var li = el('li', 'row');
+        var what = el('div', 'what');
+        var title = el('span', '', x.label || x.category);
+        if (x.example) title.appendChild(el('span', 'ex', 'exemple'));
+        what.appendChild(title);
+        what.appendChild(el('span', 'cat', x.type === 'transfer'
+          ? 'Transfert · ' + (x.fromName || '?') + ' → ' + (x.toName || '?')
+          : x.category + ' · ' + (x.fromName || 'Compte supprimé')));
+        var income = x.type === 'income';
+        var amt = el('span', 'amt num' + (income ? ' inc' : ''), (income ? '+ ' : '') + F.cents(x.amount));
+        var del = el('button', 'del', '×'); del.type = 'button';
+        del.setAttribute('aria-label', 'Supprimer ' + (x.label || x.category));
+        del.addEventListener('click', function () { h.onDeleteItem(x.id); });
+        li.appendChild(what); li.appendChild(amt); li.appendChild(del);
+        list.appendChild(li);
+      });
+    }
+
+    /* ---------------- Message sous la sauvegarde, et petit bandeau « Annuler » ---------------- */
+    function setDataMessage(msg) { $('data-msg').textContent = msg; }
+
+    function showToast(text) {
+      $('toast-text').textContent = text;
+      $('toast').hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 6000);
+    }
+    function hideToast() { $('toast').hidden = true; }
+
+    /* Date du jour dans le champ de date, au démarrage. */
+    function setDefaultDate(iso) { $('f-date').value = iso; }
+
+    return {
+      bind: bind, render: render, renderForm: renderForm, renderFilters: renderFilters,
+      readItemForm: readItemForm, setTransferTarget: setTransferTarget, setItemError: setItemError, afterItemAdded: afterItemAdded,
+      setAccountError: setAccountError, afterAccountAdded: afterAccountAdded,
+      setDataMessage: setDataMessage, showToast: showToast, hideToast: hideToast, setDefaultDate: setDefaultDate
+    };
+  }
+
+  C.BudgetView = BudgetView;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* ===== js/view/simulation-view.js ===== */
+/*
+ * VUE · simulation-view.js  (l'onglet « Simulation immobilière »)
+ *
+ * Même principe que budget-view.js : elle dessine ce qu'on lui donne et signale les actions au contrôleur.
+ * Les phrases (« Au-dessus du seuil... ») sont écrites ici : choisir les mots est un travail de présentation.
+ * Les chiffres, eux, viennent tout faits du modèle (loan.js).
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var D = C.Dom, F = C.Format, U = C.Util;
+  var $ = D.$, el = D.el;
+
+  /* Identifiant du champ de saisie pour chaque paramètre. */
+  var FIELD_IDS = {
+    price: 's-price', works: 's-works', deposit: 's-deposit', regPct: 's-reg', notaryPct: 's-notary', bankFee: 's-bankFee',
+    rate: 's-rate', years: 's-years', insurance: 's-insurance', income: 's-income', otherDebt: 's-otherDebt', target: 's-target'
+  };
+
+  function SimulationView() {
+    var h = {};
+
+    /* ---------------- Champs de saisie ---------------- */
+    function readFields() {
+      var raw = {};
+      Object.keys(FIELD_IDS).forEach(function (k) { raw[k] = $(FIELD_IDS[k]).value; });
+      return raw;
+    }
+    function setFields(values) {
+      Object.keys(FIELD_IDS).forEach(function (k) { $(FIELD_IDS[k]).value = U.numberText(values[k]); });
+    }
+    function setField(key, value) { $(FIELD_IDS[key]).value = U.numberText(value); }
+    function readPreset() { return $('s-preset').value; }
+    function setPreset(value) { $('s-preset').value = value; }
+    function markInvalid(badKeys) {
+      Object.keys(FIELD_IDS).forEach(function (k) {
+        $(FIELD_IDS[k]).setAttribute('aria-invalid', badKeys.indexOf(k) >= 0 ? 'true' : 'false');
+      });
+    }
+    function setNote(text) { $('s-income-note').textContent = text; }
+    function clearScenarioName() { $('sc-name').value = ''; }
+    function focusScenarioName() { $('sc-name').focus(); }
+    function scrollToTop() { window.scrollTo({ top: 0 }); }
+
+    function bind(handlers) {
+      h = handlers;
+      Object.keys(FIELD_IDS).forEach(function (k) {
+        $(FIELD_IDS[k]).addEventListener('input', function () { h.onFieldInput(k); });
+      });
+      $('s-preset').addEventListener('change', function () { h.onPresetChange(this.value); });
+      $('s-income-fill').addEventListener('click', function () { h.onIncomeFill(); });
+      $('sc-form').addEventListener('submit', function (ev) { ev.preventDefault(); h.onScenarioSave($('sc-name').value); });
+    }
+
+    /* ---------------- Affichage ----------------
+     * vm : { inputs, result, schedule: [{ year, capital, interest, balance }], sensitivity,
+     *        scenarios: [{ name, inputs, result }] }                                          */
+    function render(vm) {
+      renderResults(vm.inputs, vm.result);
+      renderSchedule(vm.schedule, vm.result.loan > 0);
+      renderSensitivity(vm.sensitivity, vm.result.loan > 0);
+      renderScenarios(vm.inputs, vm.result, vm.scenarios);
+    }
+
+    function kvRow(dl, label, value, strong) {
+      dl.appendChild(el('dt', strong ? 'strong' : '', label));
+      dl.appendChild(el('dd', strong ? 'strong' : '', value));
+    }
+
+    function renderResults(p, c) {
+      $('r-monthly').textContent = F.euros(c.monthly);
+      $('r-sub').textContent = c.loan > 0
+        ? 'dont ' + F.euros(c.pay) + ' de remboursement et ' + F.euros(p.insurance) + ' d\'assurance, pendant ' + p.years + ' ans'
+        : 'Aucun emprunt nécessaire avec cet apport';
+
+      var dl = $('r-kv'); dl.textContent = '';
+      kvRow(dl, 'Prix d\'achat', F.euros(p.price));
+      if (p.works > 0) kvRow(dl, 'Travaux', F.euros(p.works));
+      kvRow(dl, 'Droits d\'enregistrement (' + F.percent(p.regPct) + ' %)', F.euros(c.reg));
+      kvRow(dl, 'Notaire, acte, hypothèque (' + F.percent(p.notaryPct) + ' %)', F.euros(c.notary));
+      if (p.bankFee > 0) kvRow(dl, 'Frais de dossier bancaire', F.euros(p.bankFee));
+      kvRow(dl, 'Coût total de l\'acquisition', F.euros(c.cost), true);
+      kvRow(dl, 'Apport personnel', '− ' + F.euros(Math.min(p.deposit, c.cost)));
+      kvRow(dl, 'Montant emprunté', F.euros(c.loan), true);
+      kvRow(dl, 'Part du prix empruntée', F.percent(c.ltv * 100) + ' %');
+      kvRow(dl, 'Intérêts sur la durée', F.euros(c.interest));
+      kvRow(dl, 'Assurance sur la durée', F.euros(c.loan > 0 ? c.insTotal : 0));
+      kvRow(dl, 'Total remboursé à la banque', F.euros(c.totalPaid), true);
+
+      var notes = $('r-notes'); notes.textContent = '';
+      if (c.flags.highLtv) notes.appendChild(el('p', '', 'Vous empruntez plus de 80 % du prix. Les banques proposent souvent un taux plus élevé au-delà de ce seuil : demandez-leur le taux pour votre quotité.'));
+      if (c.flags.depositBelowFees) notes.appendChild(el('p', '', 'Votre apport (' + F.eurosRound(p.deposit) + ') est inférieur aux frais d\'acquisition (' + F.eurosRound(c.fees) + '). Certaines banques exigent que ces frais soient couverts par un apport personnel.'));
+      if (c.flags.depositAboveCost) notes.appendChild(el('p', '', 'Votre apport dépasse le coût total : le surplus n\'est pas utilisé.'));
+      notes.hidden = !notes.firstChild;
+
+      renderDebtRatio(p, c);
+    }
+
+    function renderDebtRatio(p, c) {
+      var meter = $('dti-meter'), txt = $('dti-text'), sub = $('dti-sub');
+      meter.className = 'meter'; txt.className = 'msg num'; sub.className = 'msg num';
+      var cap = $('r-cap'); cap.textContent = '';
+
+      if (c.dtiStatus === 'none') {
+        meter.firstElementChild.style.width = '0'; meter.setAttribute('aria-valuenow', '0');
+        txt.textContent = 'Indiquez vos revenus nets pour voir le taux d\'endettement.';
+        sub.textContent = '';
+        cap.hidden = true;
+        return;
+      }
+      var rel = Math.min(100, Math.round(c.dti * 100 / p.target * 100));
+      meter.firstElementChild.style.width = rel + '%';
+      meter.setAttribute('aria-valuenow', String(rel));
+      txt.textContent = 'Endettement : ' + F.percent(c.dti * 100) + ' % des revenus (seuil visé : ' + F.percent(p.target) + ' %)';
+
+      if (c.dtiStatus === 'over') {
+        meter.classList.add('crit'); sub.classList.add('crit');
+        sub.textContent = 'Au-dessus du seuil : mensualités et charges dépassent de ' + F.euros(c.overMonthly) + ' par mois. ' +
+          (c.maxMonthly > 0
+            ? 'Pour que le crédit soit accordé à ce seuil, il faudrait un apport supplémentaire d\'au moins ' + F.eurosRound(c.extraDeposit) + ', soit ' + F.eurosRound(p.deposit + c.extraDeposit) + ' au total.'
+            : 'Vos charges laissent trop peu de marge : le crédit ne serait accordé qu\'avec un apport couvrant tout le coût de l\'achat, soit ' + F.eurosRound(c.cost) + '.');
+      } else if (c.dtiStatus === 'near') {
+        meter.classList.add('warn'); sub.classList.add('warn');
+        sub.textContent = 'Proche du seuil : il reste ' + F.euros(c.marginMonthly) + ' par mois.';
+      } else {
+        sub.textContent = 'Sous le seuil : il reste ' + F.euros(c.marginMonthly) + ' par mois.';
+      }
+      cap.appendChild(el('p', 'num', 'Pour rester à ' + F.percent(p.target) + ' % : mensualité maximale de ' + F.euros(c.maxMonthly) +
+        ' (assurance déduite), soit un emprunt d\'environ ' + F.eurosRound(c.maxLoan) + ' à ' + F.percent(p.rate) + ' % sur ' + p.years + ' ans.'));
+      cap.hidden = false;
+    }
+
+    /* ---------------- Graphique et tableau d'amortissement ---------------- */
+    /* Le dessin est confié au graphique partagé (charts.js) : ici on prépare seulement ses données. */
+    function drawChart(rows) {
+      C.Charts.stackedBars($('chart'), {
+        emptyText: 'Aucun emprunt nécessaire avec cet apport.',
+        ariaLabel: 'Graphique en barres : capital et intérêts remboursés chaque année sur ' + rows.length + ' ans',
+        rows: rows.map(function (r) {
+          return {
+            label: String(r.year), a: r.capital, b: r.interest,
+            tip: 'Année ' + r.year + ' : capital ' + F.eurosRound(r.capital) + ', intérêts ' + F.eurosRound(r.interest)
+          };
+        })
+      });
+    }
+
+    function renderSchedule(rows) {
+      drawChart(rows);
+      var t = $('amort'); t.textContent = '';
+      var head = el('tr');
+      ['Année', 'Capital remboursé', 'Intérêts', 'Capital restant dû'].forEach(function (x) { head.appendChild(el('th', '', x)); });
+      var thead = el('thead'); thead.appendChild(head); t.appendChild(thead);
+      var tb = el('tbody');
+      rows.forEach(function (r) {
+        var tr = el('tr');
+        tr.appendChild(el('td', '', String(r.year)));
+        tr.appendChild(el('td', '', F.eurosRound(r.capital)));
+        tr.appendChild(el('td', '', F.eurosRound(r.interest)));
+        tr.appendChild(el('td', '', F.eurosRound(r.balance)));
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+    }
+
+    /* ---------------- « Et si le taux ou la durée changent ? » ---------------- */
+    function renderSensitivity(sens, hasLoan) {
+      var t = $('sens'); t.textContent = '';
+      if (!hasLoan) { t.appendChild(el('caption', '', 'Aucun emprunt nécessaire avec cet apport.')); return; }
+      var thead = el('thead'), hr = el('tr');
+      hr.appendChild(el('th', '', 'Durée \\ Taux'));
+      sens.rates.forEach(function (r) { hr.appendChild(el('th', '', F.percent(r) + ' %')); });
+      thead.appendChild(hr); t.appendChild(thead);
+      var tb = el('tbody');
+      sens.rows.forEach(function (row) {
+        var tr = el('tr');
+        tr.appendChild(el('td', '', row.years + ' ans'));
+        row.monthly.forEach(function (m, i) {
+          tr.appendChild(el('td', row.current && i === sens.currentRate ? 'cur' : '', F.euros(m)));
+        });
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+    }
+
+    /* ---------------- Scénarios enregistrés ---------------- */
+    function renderScenarios(p, c, scenarios) {
+      var host = $('sc-wrap'); host.textContent = '';
+      var t = el('table', 't num');
+      var thead = el('thead'), hr = el('tr');
+      ['Scénario', 'Prix', 'Emprunt', 'Taux / durée', 'Mensualité', 'Intérêts', 'Endettement', ''].forEach(function (x) { hr.appendChild(el('th', '', x)); });
+      thead.appendChild(hr); t.appendChild(thead);
+      var tb = el('tbody');
+
+      function row(name, sp, sc, isCurrent, idx) {
+        var tr = el('tr');
+        var cls = isCurrent ? 'cur' : '';
+        tr.appendChild(el('td', cls, name));
+        [F.eurosRound(sp.price), F.eurosRound(sc.loan), F.percent(sp.rate) + ' % / ' + sp.years + ' ans', F.euros(sc.monthly), F.eurosRound(sc.interest),
+          sc.dti === null ? '–' : F.percent(sc.dti * 100) + ' %'].forEach(function (v) { tr.appendChild(el('td', cls, v)); });
+        var act = el('td', cls);
+        if (!isCurrent) {
+          var box = el('div', 'sc-actions');
+          var open = el('button', 'btn ghost small', 'Rouvrir'); open.type = 'button';
+          open.setAttribute('aria-label', 'Rouvrir le scénario ' + name);
+          open.addEventListener('click', function () { h.onScenarioOpen(idx); });
+          var del = el('button', 'btn danger small', 'Supprimer'); del.type = 'button';
+          del.setAttribute('aria-label', 'Supprimer le scénario ' + name);
+          del.addEventListener('click', function () { h.onScenarioDelete(idx); });
+          box.appendChild(open); box.appendChild(del); act.appendChild(box);
+        }
+        tr.appendChild(act);
+        tb.appendChild(tr);
+      }
+
+      row('Simulation en cours', p, c, true, -1);
+      scenarios.forEach(function (s, i) { row(s.name, s.inputs, s.result, false, i); });
+      t.appendChild(tb);
+      host.appendChild(t);
+      if (!scenarios.length) host.appendChild(el('p', 'note', 'Aucun scénario enregistré. Réglez une simulation, donnez-lui un nom et enregistrez-la pour la comparer à une autre.'));
+    }
+
+    return {
+      bind: bind, render: render,
+      readFields: readFields, setFields: setFields, setField: setField, readPreset: readPreset, setPreset: setPreset,
+      markInvalid: markInvalid, setNote: setNote, clearScenarioName: clearScenarioName, focusScenarioName: focusScenarioName, scrollToTop: scrollToTop
+    };
+  }
+
+  C.SimulationView = SimulationView;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* ===== js/view/invest-view.js ===== */
+/*
+ * VUE · invest-view.js  (l'onglet « Placements »)
+ *
+ * Même principe que les autres vues : elle dessine ce qu'on lui donne et signale les actions au contrôleur.
+ * Les phrases sont écrites ici ; les chiffres viennent tout faits du modèle (invest.js).
+ *
+ * La liste des placements est faite de « cartes » fabriquées à la demande (renderPlacements). On ne les refabrique
+ * que lorsqu'on ajoute ou retire un placement, jamais à chaque frappe : sinon le curseur sauterait.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var D = C.Dom, F = C.Format;
+  var $ = D.$, el = D.el;
+
+  var FREQ_LABELS = { 1: 'chaque mois', 3: 'chaque trimestre', 6: 'chaque semestre', 12: 'chaque année' };
+  var CARD_FIELDS = ['name', 'mode', 'freq', 'capital', 'monthly', 'rate', 'fees', 'tax'];
+
+  function InvestView() {
+    var h = {};
+
+    function fid(id, key) { return 'pl-' + id + '-' + key; }
+
+    /* ---------------- Durée et inflation ---------------- */
+    function readGlobal() {
+      return { horizon: $('i-horizon').value, unit: $('i-unit').value, inflation: $('i-inflation').value };
+    }
+    function setGlobal(values) {
+      $('i-horizon').value = String(values.horizon);
+      $('i-unit').value = values.unit;
+      $('i-inflation').value = String(values.inflation).replace('.', ',');
+    }
+    function markInvalidGlobal(keys) {
+      $('i-horizon').setAttribute('aria-invalid', keys.indexOf('horizon') >= 0 ? 'true' : 'false');
+      $('i-inflation').setAttribute('aria-invalid', keys.indexOf('inflation') >= 0 ? 'true' : 'false');
+    }
+    function setNote(text) { $('i-note').textContent = text; }
+
+    function bind(handlers) {
+      h = handlers;
+      $('i-horizon').addEventListener('input', function () { h.onGlobalInput('horizon'); });
+      $('i-unit').addEventListener('change', function () { h.onGlobalInput('unit'); });
+      $('i-inflation').addEventListener('input', function () { h.onGlobalInput('inflation'); });
+      $('pl-add').addEventListener('click', function () { h.onPlacementAdd(); });
+    }
+
+    /* ---------------- Cartes de placements ---------------- */
+    function field(id, key, label, node, full) {
+      var l = el('label', 'field' + (full ? ' full' : ''));
+      l.id = fid(id, key) + '-field';
+      l.appendChild(el('span', '', label));
+      node.id = fid(id, key);
+      l.appendChild(node);
+      return l;
+    }
+    function textInput(value, cls, mode) {
+      var i = el('input', cls || ''); i.type = 'text'; i.value = value;
+      if (mode) i.inputMode = mode;
+      return i;
+    }
+    function select(options, value) {
+      var s = el('select');
+      options.forEach(function (o) { var op = el('option', '', o.label); op.value = o.value; s.appendChild(op); });
+      s.value = value;
+      return s;
+    }
+
+    function card(p) {
+      var li = el('li', 'pl');
+      var id = p.id;
+
+      var head = el('div', 'pl-head');
+      var name = textInput(p.name, '', null); name.maxLength = 40;
+      head.appendChild(field(id, 'name', 'Nom du placement', name));
+      var rm = el('button', 'btn danger small', 'Retirer'); rm.type = 'button';
+      rm.setAttribute('aria-label', 'Retirer le placement ' + p.name);
+      rm.addEventListener('click', function () { h.onPlacementRemove(id); });
+      head.appendChild(rm);
+      li.appendChild(head);
+
+      var grid = el('div', 'grp');
+      grid.appendChild(field(id, 'mode', 'Type', select([
+        { value: 'capitalisation', label: 'Capitalisation (gains réinvestis)' },
+        { value: 'dividendes', label: 'Dividendes (revenus versés)' }
+      ], p.mode), true));
+      grid.appendChild(field(id, 'freq', 'Versement des dividendes', select(
+        [1, 3, 6, 12].map(function (n) { return { value: String(n), label: FREQ_LABELS[n] }; }), String(p.freq)), true));
+      grid.appendChild(field(id, 'capital', 'Capital de départ (€)', textInput(String(p.capital).replace('.', ','), 'num', 'decimal')));
+      grid.appendChild(field(id, 'monthly', 'Versement mensuel (€)', textInput(String(p.monthly).replace('.', ','), 'num', 'decimal')));
+      grid.appendChild(field(id, 'rate', 'Rendement annuel (%)', textInput(String(p.rate).replace('.', ','), 'num', 'decimal')));
+      grid.appendChild(field(id, 'fees', 'Frais annuels (%)', textInput(String(p.fees).replace('.', ','), 'num', 'decimal')));
+      grid.appendChild(field(id, 'tax', 'Taxe sur les revenus (%)', textInput(String(p.tax).replace('.', ','), 'num', 'decimal'), true));
+      li.appendChild(grid);
+
+      CARD_FIELDS.forEach(function (key) {
+        var node = $(fid(id, key)) || li.querySelector('#' + fid(id, key));
+        var evt = key === 'mode' || key === 'freq' ? 'change' : 'input';
+        node.addEventListener(evt, function () { h.onPlacementInput(id, key); });
+      });
+      return li;
+    }
+
+    /* list : placements du modèle ; focusId : placement dont on met le champ « nom » au premier plan. */
+    function renderPlacements(list, focusId) {
+      var ul = $('pl-list');
+      ul.textContent = '';
+      $('pl-add').disabled = list.length >= (C.Portfolio ? C.Portfolio.MAX_PLACEMENTS : 8);
+      if (!list.length) {
+        ul.appendChild(el('li', 'empty', 'Aucun placement. Ajoutez-en un pour lancer la simulation.'));
+        return;
+      }
+      list.forEach(function (p) {
+        var li = card(p);
+        ul.appendChild(li);
+      });
+      list.forEach(function (p) { setMode(p.id, p.mode); });
+      if (focusId) { var n = $(fid(focusId, 'name')); if (n) { n.focus(); n.select(); } }
+    }
+
+    /* Le choix « capitalisation / dividendes » change ce que la carte demande (fréquence des versements). */
+    function setMode(id, mode) {
+      var freq = $(fid(id, 'freq') + '-field');
+      if (freq) freq.hidden = mode !== 'dividendes';
+      var rate = $(fid(id, 'rate') + '-field');
+      if (rate) rate.firstChild.textContent = mode === 'dividendes' ? 'Rendement en dividendes (% par an)' : 'Rendement annuel (%)';
+    }
+
+    function readPlacement(id) {
+      var raw = {};
+      CARD_FIELDS.forEach(function (key) { var n = $(fid(id, key)); raw[key] = n ? n.value : ''; });
+      return raw;
+    }
+    function markInvalid(id, keys) {
+      CARD_FIELDS.forEach(function (key) {
+        var n = $(fid(id, key));
+        if (n) n.setAttribute('aria-invalid', keys.indexOf(key) >= 0 ? 'true' : 'false');
+      });
+    }
+
+    /* ---------------- Résultats ----------------
+     * vm : { horizon: { value, unit }, inflation, result: { items, totals, periods, months } }        */
+    function render(vm) {
+      var r = vm.result;
+      var empty = !r.items.length;
+      $('i-results').hidden = empty;
+      $('i-evolution').hidden = empty;
+      if (empty) return;
+
+      $('i-heading').textContent = 'Résultat après ' + horizonText(vm.horizon);
+      renderSummary(r, vm.inflation);
+      renderTable(r);
+      renderChart(r);
+    }
+
+    function horizonText(hz) {
+      return hz.unit === 'months' ? hz.value + ' mois' : hz.value + (hz.value === 1 ? ' an' : ' ans');
+    }
+    function signedRound(v) { return (v > 0 ? '+ ' : v < 0 ? '− ' : '') + F.eurosRound(Math.abs(v)); }
+    function kvRow(dl, label, value, strong) {
+      dl.appendChild(el('dt', strong ? 'strong' : '', label));
+      dl.appendChild(el('dd', strong ? 'strong' : '', value));
+    }
+
+    function renderSummary(r, inflation) {
+      var t = r.totals;
+      $('i-total').textContent = F.eurosRound(t.netValue);
+      $('i-sub').textContent = 'pour ' + F.eurosRound(t.invested) + ' versés, soit ' + signedRound(t.gainNet) + ' de gains et revenus nets';
+
+      var dl = $('i-kv'); dl.textContent = '';
+      kvRow(dl, 'Total versé', F.eurosRound(t.invested));
+      kvRow(dl, 'Gains et revenus nets', signedRound(t.gainNet));
+      kvRow(dl, 'Valeur nette à la fin', F.eurosRound(t.netValue), true);
+      if (inflation > 0) kvRow(dl, 'En euros d\'aujourd\'hui (inflation de ' + F.percent(inflation) + ' % par an)', F.eurosRound(t.realNetValue));
+      var hasDividends = r.items.some(function (i) { return i.placement.mode === 'dividendes'; });
+      if (hasDividends) {
+        kvRow(dl, 'Dividendes nets déjà versés', F.eurosRound(t.dividendsNet));
+        kvRow(dl, 'Revenu annuel des dividendes en fin de période (net)',
+          F.eurosRound(t.annualDividendIncomeNet) + ' (environ ' + F.eurosRound(t.annualDividendIncomeNet / 12) + ' par mois)');
+      }
+
+      var notes = $('i-notes'); notes.textContent = '';
+      if (r.items.some(function (i) { return i.flags.taxOnGains; })) {
+        notes.appendChild(el('p', '', 'Pour un placement en capitalisation, la taxe est calculée sur les gains comme si vous vendiez à la fin de la période.'));
+      }
+      if (t.accruedUnpaid > 0.005) {
+        notes.appendChild(el('p', '', 'À la fin de la période, ' + F.eurosRound(t.accruedUnpaid) + ' de dividendes (avant taxe) sont courus mais pas encore versés : ils ne sont pas comptés ci-dessus.'));
+      }
+      var bad = r.items.filter(function (i) { return i.flags.feesAboveRate; }).map(function (i) { return i.placement.name; });
+      if (bad.length) {
+        notes.appendChild(el('p', '', 'Les frais dépassent le rendement pour : ' + bad.join(', ') + '. Une capitalisation perd alors de la valeur, et des dividendes ne sont pas versés.'));
+      }
+      notes.hidden = !notes.firstChild;
+    }
+
+    function renderTable(r) {
+      var t = $('i-table'); t.textContent = '';
+      var thead = el('thead'), hr = el('tr');
+      ['Placement', 'Versé', 'Capital à la fin', 'Revenus nets perçus', 'Valeur nette', 'Gain net'].forEach(function (x) { hr.appendChild(el('th', '', x)); });
+      thead.appendChild(hr); t.appendChild(thead);
+      var tb = el('tbody');
+      r.items.forEach(function (i) {
+        var s = i.summary, div = i.placement.mode === 'dividendes';
+        var tr = el('tr');
+        var first = el('td', '', i.placement.name);
+        first.appendChild(el('span', 'tag', div ? 'dividendes' : 'capitalisation'));
+        tr.appendChild(first);
+        tr.appendChild(el('td', '', F.eurosRound(s.invested)));
+        tr.appendChild(el('td', '', F.eurosRound(s.capitalEnd)));
+        tr.appendChild(el('td', '', div ? F.eurosRound(s.incomeNet) : '–'));
+        tr.appendChild(el('td', '', F.eurosRound(s.netValue)));
+        tr.appendChild(el('td', '', signedRound(s.gainNet)));
+        tb.appendChild(tr);
+      });
+      if (r.items.length > 1) {
+        var tot = el('tr', 'total-row'), tt = r.totals;
+        tot.appendChild(el('td', '', 'Total'));
+        tot.appendChild(el('td', '', F.eurosRound(tt.invested)));
+        tot.appendChild(el('td', '', ''));
+        tot.appendChild(el('td', '', ''));
+        tot.appendChild(el('td', '', F.eurosRound(tt.netValue)));
+        tot.appendChild(el('td', '', signedRound(tt.gainNet)));
+        tb.appendChild(tot);
+      }
+      t.appendChild(tb);
+    }
+
+    function renderChart(r) {
+      var perMonth = r.periods.length && r.periods[0].unit === 'mois';
+      var noun = perMonth ? 'Mois' : 'Année';
+      $('i-chart-sub').textContent = perMonth ? 'Un point par mois' : 'Un point par année';
+      $('i-periods-title').textContent = 'Tableau ' + (perMonth ? 'mois par mois' : 'année par année');
+
+      C.Charts.stackedBars($('i-chart'), {
+        emptyText: '',
+        ariaLabel: 'Graphique en barres : montant versé et gains nets, ' + (perMonth ? 'mois par mois' : 'année par année'),
+        rows: r.periods.map(function (p) {
+          return {
+            label: String(p.index),
+            a: Math.min(p.invested, p.netValue), b: Math.max(0, p.netValue - p.invested),
+            tip: noun + ' ' + p.index + ' : versé ' + F.eurosRound(p.invested) + ', gains et revenus nets ' + signedRound(p.gains) + ', valeur nette ' + F.eurosRound(p.netValue)
+          };
+        })
+      });
+
+      var t = $('i-periods'); t.textContent = '';
+      var thead = el('thead'), hr = el('tr');
+      [noun, 'Versé', 'Gains et revenus nets', 'Valeur nette'].forEach(function (x) { hr.appendChild(el('th', '', x)); });
+      thead.appendChild(hr); t.appendChild(thead);
+      var tb = el('tbody');
+      r.periods.forEach(function (p) {
+        var tr = el('tr');
+        tr.appendChild(el('td', '', String(p.index)));
+        tr.appendChild(el('td', '', F.eurosRound(p.invested)));
+        tr.appendChild(el('td', '', signedRound(p.gains)));
+        tr.appendChild(el('td', '', F.eurosRound(p.netValue)));
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+    }
+
+    return {
+      bind: bind, render: render, renderPlacements: renderPlacements,
+      readGlobal: readGlobal, setGlobal: setGlobal, markInvalidGlobal: markInvalidGlobal, setNote: setNote,
+      readPlacement: readPlacement, markInvalid: markInvalid, setMode: setMode
+    };
+  }
+
+  C.InvestView = InvestView;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* ===== js/view/tabs-view.js ===== */
+/*
+ * VUE · tabs-view.js  (les onglets de la page)
+ *
+ * Choisir l'onglet affiché est un simple fait de présentation : cela ne change aucune donnée.
+ * Cette vue le gère donc seule, sans passer par le contrôleur.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var $ = C.Dom.$;
+
+  /* Pour ajouter un onglet : une ligne ici, et le bouton + le panneau correspondants dans index.html. */
+  var TABS = [
+    { key: 'budget', tab: 'tab-budget', panel: 'view-budget' },
+    { key: 'sim',    tab: 'tab-sim',    panel: 'view-sim' },
+    { key: 'invest', tab: 'tab-invest', panel: 'view-invest' }
+  ];
+
+  function TabsView() {
+    function show(key, focus) {
+      TABS.forEach(function (t) {
+        var on = t.key === key;
+        $(t.panel).hidden = !on;
+        $(t.tab).setAttribute('aria-selected', on ? 'true' : 'false');
+        $(t.tab).tabIndex = on ? 0 : -1;
+        if (on && focus) $(t.tab).focus();
+      });
+      $('monthnav').hidden = key !== 'budget';     // le choix du mois ne sert que pour « Mes comptes »
+    }
+
+    TABS.forEach(function (t, i) {
+      $(t.tab).addEventListener('click', function () { show(t.key); });
+      $(t.tab).addEventListener('keydown', function (ev) {
+        var to = null;
+        if (ev.key === 'ArrowRight') to = TABS[(i + 1) % TABS.length];
+        else if (ev.key === 'ArrowLeft') to = TABS[(i - 1 + TABS.length) % TABS.length];
+        else if (ev.key === 'Home') to = TABS[0];
+        else if (ev.key === 'End') to = TABS[TABS.length - 1];
+        if (to) { ev.preventDefault(); show(to.key, true); }
+      });
+    });
+
+    return { show: show };
+  }
+
+  C.TabsView = TabsView;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+/* ===== js/controller/budget-controller.js ===== */
+/*
+ * CONTRÔLEUR · budget-controller.js  (l'onglet « Mes comptes »)
+ *
+ * Le chef d'orchestre. Il fait trois choses :
+ *   1. ÉCOUTE la vue : quand l'utilisateur agit, la vue appelle une de ses fonctions onXxx ;
+ *   2. DÉCIDE : il transforme le texte tapé en nombres, demande au modèle d'agir, et traduit les refus du modèle en phrases ;
+ *   3. REDESSINE : quand le modèle prévient d'un changement, il prépare les données et les donne à la vue.
+ *
+ * Il garde aussi l'état purement « d'écran » qui n'a pas sa place dans le modèle : le mois affiché,
+ * les filtres, quel compte est en cours de modification ou de suppression, et la dernière suppression annulable.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var U = C.Util, Ledger = C.Ledger;
+
+  /* Les refus du modèle (codes) traduits en phrases pour l'utilisateur. */
+  var MESSAGES = {
+    'no-account': 'Créez d\'abord un compte pour y enregistrer l\'opération.',
+    'invalid-date': 'Choisissez une date.',
+    'invalid-amount': 'Entrez un montant valide, par exemple 12,50.',
+    'need-two-accounts': 'Il faut au moins deux comptes pour faire un transfert.',
+    'same-account': 'Choisissez deux comptes différents.',
+    'name-empty': 'Donnez un nom au compte.',
+    'name-duplicate': 'Un compte porte déjà ce nom.',
+    'invalid-opening': 'Entrez un solde valide, par exemple 1250,00.'
+  };
+
+  function BudgetController(ledger, view) {
+    /* État de l'écran (pas des données : celles-ci vivent dans le modèle). */
+    var ui = {
+      month: U.ym(new Date()),
+      filterCategory: '',
+      filterAccount: '',
+      formType: 'expense',
+      editingId: null, editRaw: '', editError: '', focusEdit: false,
+      confirmId: null,
+      lastUndo: null
+    };
+
+    /* ---------------- Préparer les données pour la vue ---------------- */
+    function accountOptions() {
+      return ledger.accounts().map(function (a) { return { id: a.id, name: a.name }; });
+    }
+
+    function buildViewModel() {
+      var summary = ledger.summary(ui.month);
+      var stats = ledger.accountStats(ui.month);
+      var rows = ledger.itemsForMonth(ui.month, { category: ui.filterCategory, accountId: ui.filterAccount });
+
+      return {
+        monthLabel: C.Format.month(ui.month),
+        hasExamples: ledger.hasExamples(),
+        backup: ledger.exportJSON(),
+        focusEdit: ui.focusEdit,
+        summary: summary,
+        accounts: {
+          total: stats.total,
+          list: stats.list.map(function (s) {
+            var a = s.account;
+            return {
+              id: a.id, name: a.name, example: !!a.ex, opening: a.opening,
+              balance: s.balance, monthIncome: s.monthIncome, monthExpense: s.monthExpense,
+              mode: ui.editingId === a.id ? 'edit' : ui.confirmId === a.id ? 'confirm' : 'view',
+              edit: { raw: ui.editRaw, error: ui.editError },
+              confirm: ledger.relatedCount(a.id)
+            };
+          })
+        },
+        bars: summary.byCategory,
+        rows: rows.map(function (x) {
+          var from = ledger.account(x.accountId), to = x.toAccountId ? ledger.account(x.toAccountId) : null;
+          return {
+            id: x.id, date: x.date, label: x.label, category: x.cat, type: x.type, amount: x.amount, example: !!x.ex,
+            fromName: from ? from.name : null, toName: to ? to.name : null
+          };
+        }),
+        rowsEmpty: rows.length ? null : (ledger.itemsForMonth(ui.month).length ? 'filters' : 'month')
+      };
+    }
+
+    function renderForm() {
+      view.renderForm({ type: ui.formType, categories: Ledger.categoriesFor(ui.formType), accounts: accountOptions() });
+      syncTransferTarget();
+    }
+
+    function renderFilters() {
+      /* Un filtre sur un compte supprimé n'a plus de sens : on l'abandonne. */
+      if (ui.filterAccount && !ledger.account(ui.filterAccount)) ui.filterAccount = '';
+      view.renderFilters({
+        groups: [
+          { label: 'Dépenses', categories: Ledger.EXPENSE_CATEGORIES },
+          { label: 'Revenus', categories: Ledger.INCOME_CATEGORIES },
+          { label: 'Transferts', categories: [Ledger.TRANSFER_CATEGORY] }
+        ],
+        accounts: accountOptions(),
+        category: ui.filterCategory,
+        accountId: ui.filterAccount
+      });
+    }
+
+    function render() {
+      renderForm();
+      renderFilters();                 // avant la construction du modèle de vue : il peut corriger le filtre de compte
+      view.render(buildViewModel());
+      ui.focusEdit = false;
+    }
+
+    /* Pour un transfert, le compte d'arrivée proposé doit différer du compte de départ. */
+    function syncTransferTarget() {
+      var f = view.readItemForm();
+      var accounts = ledger.accounts();
+      if (!accounts.length) return;
+      var preferred = ledger.account(f.toAccountId) && f.toAccountId !== f.accountId ? f.toAccountId : null;
+      if (!preferred) {
+        var other = accounts.filter(function (a) { return a.id !== f.accountId; })[0];
+        preferred = other ? other.id : f.accountId;
+      }
+      view.setTransferTarget(preferred);
+    }
+
+    /* ---------------- Ce que la vue peut demander ---------------- */
+    function removedToast(receipt) {
+      if (receipt.kind === 'account') {
+        return receipt.items.length ? 'Compte supprimé avec ses ' + receipt.items.length + ' opération(s)' : 'Compte supprimé';
+      }
+      return receipt.item.type === 'income' ? 'Revenu supprimé' : receipt.item.type === 'transfer' ? 'Transfert supprimé' : 'Dépense supprimée';
+    }
+
+    function deleteAccount(id) {
+      ui.confirmId = null;
+      if (ui.editingId === id) ui.editingId = null;
+      var receipt = ledger.removeAccount(id);
+      if (!receipt) return;
+      ui.lastUndo = receipt;
+      view.showToast(removedToast(receipt));
+    }
+
+    var handlers = {
+      onMonthShift: function (delta) { ui.month = U.shiftMonth(ui.month, delta); render(); },
+
+      onTypeChange: function (type) { ui.formType = type; renderForm(); },
+      onFromChange: function () { syncTransferTarget(); },
+
+      onSubmitItem: function (raw) {
+        var res = ledger.addItem({
+          type: raw.type, date: raw.date, amount: U.parseCents(raw.amount),
+          accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label
+        });
+        if (!res.ok) { view.setItemError(MESSAGES[res.error]); return; }
+        view.setItemError('');
+        ui.month = raw.date.slice(0, 7);       // on affiche le mois où l'opération vient d'être classée
+        view.afterItemAdded();
+        render();
+      },
+
+      onSubmitAccount: function (raw) {
+        var opening = raw.opening.trim() === '' ? 0 : U.parseCents(raw.opening, { signed: true, allowZero: true });
+        var res = ledger.addAccount(raw.name, opening);
+        if (!res.ok) { view.setAccountError(MESSAGES[res.error]); return; }
+        view.setAccountError('');
+        view.afterAccountAdded();
+      },
+
+      onBudgetChange: function (raw) {
+        var text = raw.trim();
+        if (text === '') { ledger.setBudget(0); return; }
+        var cents = U.parseCents(text);
+        if (cents !== null) ledger.setBudget(cents);
+        else render();                         // texte invalide : on remet la valeur enregistrée
+      },
+
+      onFilterCategory: function (value) { ui.filterCategory = value; render(); },
+      onFilterAccount: function (value) { ui.filterAccount = value; render(); },
+
+      onDeleteItem: function (id) {
+        var receipt = ledger.removeItem(id);
+        if (!receipt) return;
+        ui.lastUndo = receipt;
+        view.showToast(removedToast(receipt));
+      },
+
+      onAccountEdit: function (id) {
+        var a = ledger.account(id);
+        if (!a) return;
+        ui.editingId = id; ui.editRaw = U.centsText(a.opening); ui.editError = ''; ui.confirmId = null; ui.focusEdit = true;
+        render();
+      },
+      onAccountEditSave: function (id, raw) {
+        var cents = raw.trim() === '' ? 0 : U.parseCents(raw, { signed: true, allowZero: true });
+        if (cents === null) {
+          ui.editRaw = raw; ui.editError = 'Montant invalide, par exemple 1250,00.';
+          render();
+          return;
+        }
+        ui.editingId = null; ui.editError = '';
+        ledger.setOpening(id, cents);
+      },
+      onAccountEditCancel: function () { ui.editingId = null; ui.editError = ''; render(); },
+
+      onAccountDelete: function (id) {
+        if (ledger.relatedCount(id).operations > 0) {   // des opérations disparaîtraient : on demande confirmation
+          ui.confirmId = id; ui.editingId = null; render();
+        } else {
+          deleteAccount(id);
+        }
+      },
+      onAccountDeleteConfirm: function (id) { deleteAccount(id); },
+      onAccountDeleteCancel: function () { ui.confirmId = null; render(); },
+
+      onClearExamples: function () { ui.editingId = null; ui.confirmId = null; ledger.clearExamples(); },
+
+      onRestore: function (text) {
+        var res = ledger.importJSON(text);
+        if (res.ok) {
+          ui.editingId = null; ui.confirmId = null; ui.filterAccount = '';
+          render();                            // les anciens états d'écran ne s'appliquent plus aux nouvelles données
+        }
+        view.setDataMessage(res.ok
+          ? 'Données restaurées : ' + res.accounts + ' compte(s), ' + res.operations + ' opération(s).'
+          : 'Ce texte n\'est pas une sauvegarde valide. Vérifiez qu\'il est complet.');
+      },
+
+      onUndo: function () {
+        if (!ui.lastUndo) return;
+        ledger.undo(ui.lastUndo);
+        ui.lastUndo = null;
+        view.hideToast();
+      }
+    };
+
+    /* ---------------- Démarrage ---------------- */
+    function start() {
+      view.bind(handlers);
+      view.setDefaultDate(U.todayISO());
+      ledger.onChange(render);               // chaque changement du modèle redessine la page
+      render();
+    }
+
+    return { start: start, currentMonth: function () { return ui.month; } };
+  }
+
+  C.BudgetController = BudgetController;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* ===== js/controller/simulation-controller.js ===== */
+/*
+ * CONTRÔLEUR · simulation-controller.js  (l'onglet « Simulation immobilière »)
+ *
+ * Même rôle que budget-controller.js : il lit ce que la vue lui signale, vérifie les valeurs avec les règles
+ * du modèle (bornes de chaque paramètre), demande au modèle de les retenir, puis donne le résultat à la vue.
+ *
+ * Il reçoit aussi le « grand livre » des comptes, uniquement pour une chose : reprendre les revenus du mois affiché.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var U = C.Util, Sim = C.Simulation;
+
+  /* getMonth : fonction qui donne le mois actuellement affiché dans l'onglet « Mes comptes ». */
+  function SimulationController(sim, view, ledger, getMonth) {
+
+    /* Lit les champs : texte -> nombre. Une valeur invalide est signalée et remplacée par la dernière bonne valeur. */
+    function readFields() {
+      var raw = view.readFields();
+      var current = sim.inputs();
+      var values = {}, bad = [];
+      Sim.KEYS.forEach(function (k) {
+        var f = Sim.FIELDS[k];
+        var text = raw[k].trim();
+        var v = text === '' ? (f.optional ? 0 : NaN) : U.parseNumber(text);
+        var ok = Sim.isValid(k, v);
+        if (!ok) bad.push(k);
+        values[k] = ok ? v : current[k];
+      });
+      return { values: values, bad: bad };
+    }
+
+    function badLabels(bad) { return bad.map(function (k) { return Sim.FIELDS[k].label; }).join(', '); }
+
+    /* Les saisies ont changé : on contrôle, on les confie au modèle, et le modèle prévient pour redessiner. */
+    function update(fromUser) {
+      var r = readFields();
+      view.markInvalid(r.bad);
+      if (r.bad.length) view.setNote('Valeur à corriger : ' + badLabels(r.bad) + '.');
+      else if (fromUser) view.setNote('');
+      sim.setInputs(r.values, view.readPreset());
+    }
+
+    function render() {
+      var inputs = sim.inputs();
+      view.render({
+        inputs: inputs,
+        result: sim.result(),
+        schedule: sim.schedule(),
+        sensitivity: sim.sensitivity(),
+        scenarios: sim.scenarioList()
+      });
+    }
+
+    var handlers = {
+      onFieldInput: function (key) {
+        if (key === 'regPct') {
+          /* Si le taux tapé correspond à un cas connu (3 % ou 12,5 %), on l'indique dans la liste « Type d'achat ». */
+          view.setPreset(Sim.presetFor(U.parseNumber(view.readFields().regPct)));
+        }
+        update(true);
+      },
+
+      onPresetChange: function (value) {
+        if (value !== 'custom') view.setField('regPct', parseFloat(value));
+        update(true);
+      },
+
+      onIncomeFill: function () {
+        var income = ledger.summary(getMonth()).income / 100;
+        var label = C.Format.month(getMonth());
+        if (income > 0) {
+          view.setField('income', income);
+          update(true);
+          view.setNote('Revenus de ' + label + ' repris : ' + C.Format.euros(income) + '. Ajustez si vos revenus varient.');
+        } else {
+          view.setNote('Aucun revenu enregistré pour ' + label + '. Saisissez-le à la main ou ajoutez un revenu dans « Mes comptes ».');
+        }
+      },
+
+      onScenarioSave: function (name) {
+        if (!name.trim()) { view.focusScenarioName(); return; }
+        var r = readFields();
+        if (r.bad.length) { view.setNote('Corrigez d\'abord : ' + badLabels(r.bad) + '.'); return; }
+        sim.setInputs(r.values, view.readPreset());
+        sim.saveScenario(name);
+        view.clearScenarioName();
+      },
+
+      onScenarioOpen: function (index) {
+        if (!sim.openScenario(index)) return;
+        view.setFields(sim.inputs());
+        view.setPreset(sim.preset());
+        view.markInvalid([]);
+        view.scrollToTop();
+      },
+
+      onScenarioDelete: function (index) { sim.removeScenario(index); }
+    };
+
+    function start() {
+      view.bind(handlers);
+      view.setFields(sim.inputs());
+      view.setPreset(sim.preset());
+      sim.onChange(render);
+      update(false);                         // contrôle les valeurs de départ et fait le premier affichage
+    }
+
+    return { start: start };
+  }
+
+  C.SimulationController = SimulationController;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* ===== js/controller/invest-controller.js ===== */
+/*
+ * CONTRÔLEUR · invest-controller.js  (l'onglet « Placements »)
+ *
+ * Même rôle que les autres contrôleurs : il lit ce que la vue lui signale, transforme le texte en nombres,
+ * vérifie avec les bornes du modèle, demande au modèle de retenir les valeurs, puis donne le résultat à la vue.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var U = C.Util, P = C.Portfolio;
+
+  function InvestController(model, view) {
+
+    function findPlacement(id) {
+      var list = model.placements();
+      for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+      return null;
+    }
+    function labels(keys) { return keys.map(function (k) { return P.FIELDS[k] ? P.FIELDS[k].label : k; }).join(', '); }
+
+    /* Lit durée et inflation : texte -> nombre. Une valeur invalide est signalée et la précédente est conservée. */
+    function readGlobal() {
+      var raw = view.readGlobal();
+      var current = { horizon: model.horizon(), inflation: model.inflation() };
+      var bad = [];
+      var horizon = U.parseNumber(raw.horizon.trim());
+      if (!P.isValidHorizon(horizon, raw.unit)) { bad.push('horizon'); horizon = current.horizon.value; }
+      var inflation = raw.inflation.trim() === '' ? 0 : U.parseNumber(raw.inflation);
+      if (!P.isValidInflation(inflation)) { bad.push('inflation'); inflation = current.inflation; }
+      return { values: { horizon: horizon, unit: raw.unit, inflation: inflation }, bad: bad };
+    }
+
+    /* Lit une carte de placement. */
+    function readPlacement(id) {
+      var raw = view.readPlacement(id);
+      var current = findPlacement(id);
+      var values = { name: raw.name.trim(), mode: raw.mode, freq: parseInt(raw.freq, 10) };
+      var bad = [];
+      P.KEYS.forEach(function (k) {
+        var text = raw[k].trim();
+        var v = text === '' ? (P.FIELDS[k].optional ? 0 : NaN) : U.parseNumber(text);
+        if (P.isValid(k, v)) values[k] = v;
+        else { bad.push(k); values[k] = current ? current[k] : 0; }
+      });
+      return { values: values, bad: bad };
+    }
+
+    function render() {
+      view.render({ horizon: model.horizon(), inflation: model.inflation(), result: model.result() });
+    }
+
+    var handlers = {
+      onGlobalInput: function (key) {
+        var r = readGlobal();
+        view.markInvalidGlobal(r.bad);
+        view.setNote(r.bad.length
+          ? 'Valeur à corriger : ' + r.bad.map(function (k) { return k === 'horizon' ? 'durée (entier, 50 ans au plus)' : 'inflation (0 à 20 %)'; }).join(', ') + '.'
+          : '');
+        model.setGlobal(r.values);
+        /* Changer d'unité peut ramener la durée à son maximum : on remet le champ d'accord avec le modèle. */
+        if (key === 'unit' && !r.bad.length) view.setGlobal({ horizon: model.horizon().value, unit: model.horizon().unit, inflation: model.inflation() });
+      },
+
+      onPlacementInput: function (id, key) {
+        var r = readPlacement(id);
+        view.markInvalid(id, r.bad);
+        view.setNote(r.bad.length ? 'Valeur à corriger : ' + labels(r.bad) + '.' : '');
+        if (key === 'mode') view.setMode(id, r.values.mode);
+        model.updatePlacement(id, r.values);
+      },
+
+      onPlacementAdd: function () {
+        var res = model.addPlacement();
+        if (!res.ok) { view.setNote('Vous ne pouvez pas simuler plus de ' + P.MAX_PLACEMENTS + ' placements à la fois.'); return; }
+        view.setNote('');
+        view.renderPlacements(model.placements(), res.placement.id);
+      },
+
+      onPlacementRemove: function (id) {
+        model.removePlacement(id);
+        view.setNote('');
+        view.renderPlacements(model.placements());
+      }
+    };
+
+    function start() {
+      view.bind(handlers);
+      view.setGlobal({ horizon: model.horizon().value, unit: model.horizon().unit, inflation: model.inflation() });
+      view.renderPlacements(model.placements());
+      model.onChange(render);
+      render();
+    }
+
+    return { start: start };
+  }
+
+  C.InvestController = InvestController;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+/* ===== js/main.js ===== */
+/*
+ * main.js : le point de départ. Il assemble les trois couches, sans rien décider lui-même.
+ *
+ *   MODÈLE       (js/model/*)       les données et les règles
+ *   VUE          (js/view/*)        ce qui s'affiche
+ *   CONTRÔLEUR   (js/controller/*)  le lien entre les deux
+ *
+ * Chaque onglet a son trio : Ledger + BudgetView + BudgetController, et Simulation + SimulationView + SimulationController.
+ */
+(function () {
+  var C = window.Carnet;
+
+  /* 1. Modèles : chacun reçoit l'endroit où conserver ses données. */
+  var ledger = new C.Ledger(C.Storage.local('carnet-depenses-v1'));
+  var simulation = new C.Simulation(C.Storage.local('carnet-simulation-v1'));
+  var portfolio = new C.Portfolio(C.Storage.local('carnet-placements-v1'));
+
+  /* 2. Vues. */
+  var budgetView = new C.BudgetView();
+  var simulationView = new C.SimulationView();
+  var investView = new C.InvestView();
+  new C.TabsView();
+
+  /* 3. Contrôleurs : ils relient chaque vue à son modèle, puis démarrent. */
+  var budgetController = new C.BudgetController(ledger, budgetView);
+  var simulationController = new C.SimulationController(simulation, simulationView, ledger, budgetController.currentMonth);
+
+  var investController = new C.InvestController(portfolio, investView);
+
+  budgetController.start();
+  simulationController.start();
+  investController.start();
+})();
+</script>
+</body>
+</html>

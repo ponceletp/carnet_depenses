@@ -1,0 +1,84 @@
+# Carnet de dépenses (version Modèle-Vue-Contrôleur)
+
+Application web 100 % JavaScript, sans framework et sans serveur. Vos données restent dans votre navigateur.
+
+**Pour l'ouvrir : double-cliquez sur `index.html`.**
+
+## Les trois couches
+
+```
+        l'utilisateur clique, tape
+                  │
+                  ▼
+   VUE  ──────────────►  CONTRÔLEUR  ──────────────►  MODÈLE
+ (js/view/)   « il a      (js/controller/)  « ajoute     (js/model/)
+              cliqué »                       ce compte »
+   ▲                           │                            │
+   │      données prêtes       │       « ça a changé »      │
+   └───────────────────────────┴────────────────────────────┘
+```
+
+| Couche | Rôle | Ce qu'elle ne fait JAMAIS |
+|---|---|---|
+| **Modèle** | Les données et les règles : qu'est-ce qu'un solde, qu'est-ce qui est refusé, comment se calcule un prêt. Il enregistre et prévient quand quelque chose change. | Toucher à la page. Il ne connaît ni la vue ni le contrôleur. |
+| **Vue** | Dessiner la page à partir de données toutes prêtes, et signaler les clics. | Décider quoi que ce soit, ou lire le modèle. |
+| **Contrôleur** | Écouter la vue, transformer le texte tapé en nombres, demander au modèle d'agir, traduire ses refus en phrases, puis redonner des données à la vue. Il garde l'état de l'écran (mois affiché, filtres...). | Fabriquer des morceaux de page ou calculer des soldes. |
+
+## Les fichiers
+
+```
+index.html                       la page (le squelette HTML et l'ordre de chargement)
+css/style.css                    l'apparence
+
+js/util.js                       outils partagés : lire « 12,5 », afficher « 12,50 € », dates
+js/model/storage.js              où les données sont conservées (le navigateur, ou la mémoire pour les tests)
+js/model/ledger.js               comptes, dépenses, revenus, transferts, budget, sauvegarde
+js/model/loan.js                 les mathématiques du prêt (fonctions pures)
+js/model/simulation.js           les paramètres d'une simulation immobilière et les scénarios enregistrés
+js/model/invest.js               les mathématiques des placements (capitalisation, dividendes, taxe, inflation)
+js/model/portfolio.js            la liste des placements simulés (8 au plus), la durée, l'inflation
+
+js/view/dom.js                   petits outils pour fabriquer des éléments de page
+js/view/budget-view.js           l'onglet « Mes comptes »
+js/view/simulation-view.js       l'onglet « Simulation immobilière » (dont le graphique)
+js/view/invest-view.js           l'onglet « Placements »
+js/view/charts.js                le graphique en barres, partagé par les deux simulations
+js/view/tabs-view.js             les trois onglets
+
+js/controller/budget-controller.js
+js/controller/simulation-controller.js
+js/controller/invest-controller.js
+js/main.js                       assemble le tout au démarrage
+
+tests/test-model.js              teste le modèle sans navigateur   →  node tests/test-model.js
+tools/build.js                   assemble tout en un seul fichier  →  node tools/build.js  (écrit dans dist/)
+dist/                            les fichiers uniques produits par build.js
+```
+
+Les scripts sont de simples balises `<script>` dans `index.html`, dans l'ordre : outils, modèle, vue, contrôleur, `main.js`. Tout est rangé dans un objet global `Carnet`.
+
+## Où modifier quoi ?
+
+- **Une nouvelle catégorie de dépense** : `EXPENSE_CATEGORIES` en haut de `js/model/ledger.js`.
+- **Un texte, une couleur, une disposition** : la vue (`js/view/`) et `css/style.css`.
+- **Une nouvelle règle** (par exemple refuser une dépense dans le futur) : dans le modèle, `addItem` de `ledger.js`, qui renvoie un code d'erreur. Ajoutez ensuite la phrase correspondante dans `MESSAGES` en haut de `budget-controller.js`.
+- **Un nouveau calcul** : une fonction dans le modèle. La vue n'a qu'à l'afficher.
+- **Conserver les données autrement** (un serveur, un fichier) : écrivez un stockage avec `read()` et `write()` dans `storage.js`, puis donnez-le aux modèles dans `main.js`.
+
+Règle simple pour s'y retrouver : si le code parle de **données ou de règles**, c'est le modèle ; s'il parle de **balises ou d'affichage**, c'est la vue ; s'il **relie** les deux ou retient **ce que l'écran est en train de montrer**, c'est le contrôleur.
+
+## Vos données
+
+Elles sont enregistrées dans le navigateur (`localStorage`, clés `carnet-depenses-v1`, `carnet-simulation-v1` et `carnet-placements-v1`), exactement comme avant : elles sont retrouvées telles quelles. Elles ne passent pas d'un navigateur ou d'un appareil à l'autre : utilisez « Sauvegarde et restauration » pour les déplacer.
+
+## L'onglet « Placements »
+
+Chaque placement a un type : **capitalisation** (les gains sont réinvestis et produisent eux-mêmes des gains) ou **dividendes** (le capital ne grandit pas ; les dividendes sont versés chaque mois, trimestre, semestre ou année). Hypothèses du calcul, toutes dans `js/model/invest.js` :
+
+- les versements mensuels arrivent en fin de mois ;
+- les frais annuels sont retirés du rendement annuel ;
+- la taxe s'applique à chaque dividende versé ; pour une capitalisation, aux gains « comme si vous vendiez à la fin » ;
+- l'inflation sert seulement à afficher la valeur en euros d'aujourd'hui ;
+- l'exonération annuelle sur les dividendes n'est pas modélisée.
+
+Les rendements sont des hypothèses que vous saisissez : ce n'est ni une prévision ni un conseil en investissement.

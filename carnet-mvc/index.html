@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carnet de dépenses</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Carnet de dépenses</h1>
+    <div class="monthnav" id="monthnav" role="group" aria-label="Choisir le mois">
+      <button class="iconbtn" id="prev" type="button" aria-label="Mois précédent">‹</button>
+      <span class="label" id="month-label" aria-live="polite"></span>
+      <button class="iconbtn" id="next" type="button" aria-label="Mois suivant">›</button>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" type="button" id="tab-budget" aria-controls="view-budget" aria-selected="true">Mes comptes</button>
+    <button class="tab" role="tab" type="button" id="tab-sim" aria-controls="view-sim" aria-selected="false" tabindex="-1">Simulation immobilière</button>
+    <button class="tab" role="tab" type="button" id="tab-invest" aria-controls="view-invest" aria-selected="false" tabindex="-1">Placements</button>
+  </div>
+
+  <div class="view" id="view-budget" role="tabpanel" aria-labelledby="tab-budget">
+  <div class="banner" id="banner" hidden>
+    <span>Les comptes et les lignes marqués « exemple » servent à montrer l'application. Supprimez-les pour partir de zéro.</span>
+    <button class="btn ghost small" id="clear-examples" type="button">Supprimer les exemples</button>
+  </div>
+
+  <section class="panel summary" aria-label="Résumé du mois">
+    <div class="total">
+      <div class="k">Dépenses du mois</div>
+      <div class="v num" id="total">0,00 €</div>
+      <dl class="flow">
+        <div><dt>Revenus du mois</dt><dd class="num" id="income">0,00 €</dd></div>
+        <div><dt>Solde du mois</dt><dd class="num" id="net">0,00 €</dd></div>
+      </dl>
+    </div>
+    <div class="budget">
+      <label for="budget">Budget mensuel (€)
+        <input id="budget" class="num" type="text" inputmode="decimal" placeholder="ex. 2000">
+      </label>
+      <div class="meter" id="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Budget utilisé"><span></span></div>
+      <div class="msg num" id="budget-msg"></div>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Comptes">
+    <div class="panel-head">
+      <h2>Comptes</h2>
+      <span class="sum num" id="acc-total"></span>
+    </div>
+    <ul class="accounts" id="accounts"></ul>
+    <form class="newacc" id="acc-form" novalidate>
+      <label class="field"><span>Nom du compte</span><input id="a-name" type="text" maxlength="40" placeholder="ex. Compte épargne"></label>
+      <label class="field"><span>Solde de départ (€)</span><input id="a-opening" class="num" type="text" inputmode="decimal" placeholder="0,00"></label>
+      <button class="btn" type="submit">Ajouter un compte</button>
+      <p class="err" id="a-err" role="alert"></p>
+    </form>
+  </section>
+
+  <div class="cols">
+    <div class="stack">
+      <section class="panel" aria-label="Ajouter une opération">
+        <h2>Nouvelle opération</h2>
+        <form class="add" id="add-form" novalidate>
+          <fieldset class="seg full">
+            <legend>Type</legend>
+            <div class="opts">
+              <label><input type="radio" name="f-type" value="expense" checked><span>Dépense</span></label>
+              <label><input type="radio" name="f-type" value="income"><span>Revenu</span></label>
+              <label><input type="radio" name="f-type" value="transfer"><span>Transfert</span></label>
+            </div>
+          </fieldset>
+          <label class="field"><span>Date</span><input id="f-date" type="date" required></label>
+          <label class="field"><span>Montant (€)</span><input id="f-amount" class="num" type="text" inputmode="decimal" placeholder="12,50" required></label>
+          <label class="field"><span id="f-acc-label">Compte</span><select id="f-acc"></select></label>
+          <label class="field" id="cat-field"><span>Catégorie</span><select id="f-cat"></select></label>
+          <label class="field" id="to-field" hidden><span>Vers le compte</span><select id="f-to"></select></label>
+          <label class="field full"><span>Description</span><input id="f-label" type="text" maxlength="80" placeholder="ex. Courses au Delhaize"></label>
+          <p class="err full" id="f-err" role="alert"></p>
+          <button class="btn full" type="submit" id="f-submit">Ajouter la dépense</button>
+        </form>
+      </section>
+
+      <section class="panel" aria-label="Répartition des dépenses par catégorie">
+        <h2>Répartition des dépenses</h2>
+        <ul class="bars" id="bars"></ul>
+      </section>
+    </div>
+
+    <section class="panel" aria-label="Opérations">
+      <div class="filters">
+        <h2>Opérations</h2>
+        <div class="filter-group">
+          <select id="filter-acc" aria-label="Filtrer par compte"></select>
+          <select id="filter-cat" aria-label="Filtrer par catégorie"></select>
+        </div>
+      </div>
+      <ul class="list" id="list"></ul>
+    </section>
+  </div>
+
+  <section class="panel">
+    <details class="data">
+      <summary>Sauvegarde et restauration</summary>
+      <div class="body">
+        <p class="note">Vos données restent dans ce navigateur. Copiez le texte ci-dessous pour en garder une sauvegarde, ou collez une sauvegarde pour la restaurer.</p>
+        <textarea id="json" aria-label="Données au format JSON" spellcheck="false"></textarea>
+        <div class="actions">
+          <button class="btn ghost small" id="copy" type="button">Copier la sauvegarde</button>
+          <button class="btn ghost small" id="restore" type="button">Restaurer (remplace tout)</button>
+        </div>
+        <p class="note" id="data-msg" role="status"></p>
+      </div>
+    </details>
+  </section>
+  </div>
+
+  <div class="view" id="view-sim" role="tabpanel" aria-labelledby="tab-sim" hidden>
+    <p class="note">Simulation indicative d'un achat immobilier financé par un prêt à mensualités constantes. Les valeurs de départ sont des exemples à remplacer par les vôtres. Avant de vous engager, demandez une offre à votre banque et un décompte à votre notaire.</p>
+
+    <div class="sim-cols">
+      <section class="panel" aria-label="Paramètres de la simulation">
+        <h2>Le bien et le financement</h2>
+        <div class="sim-form">
+          <div class="grp" role="group" aria-labelledby="g-bien">
+            <h3 class="grp-title" id="g-bien">Le bien</h3>
+            <label class="field"><span>Prix d'achat (€)</span><input id="s-price" class="num" type="text" inputmode="decimal"></label>
+            <label class="field"><span>Travaux prévus (€)</span><input id="s-works" class="num" type="text" inputmode="decimal"></label>
+            <label class="field full"><span>Apport personnel (€)</span><input id="s-deposit" class="num" type="text" inputmode="decimal"></label>
+          </div>
+          <div class="grp" role="group" aria-labelledby="g-frais">
+            <h3 class="grp-title" id="g-frais">Frais d'acquisition</h3>
+            <label class="field full"><span>Type d'achat</span>
+              <select id="s-preset">
+                <option value="3">Habitation propre et unique, Wallonie (3 %)</option>
+                <option value="12.5">Autre bien, Wallonie (12,5 %)</option>
+                <option value="custom">Autre taux</option>
+              </select>
+            </label>
+            <label class="field"><span>Droits d'enregistrement (%)</span><input id="s-reg" class="num" type="text" inputmode="decimal"></label>
+            <label class="field"><span>Notaire, acte, hypothèque (% du prix)</span><input id="s-notary" class="num" type="text" inputmode="decimal"></label>
+            <label class="field full"><span>Frais de dossier bancaire (€)</span><input id="s-bankFee" class="num" type="text" inputmode="decimal"></label>
+          </div>
+          <div class="grp" role="group" aria-labelledby="g-pret">
+            <h3 class="grp-title" id="g-pret">Le prêt</h3>
+            <label class="field"><span>Taux annuel (%)</span><input id="s-rate" class="num" type="text" inputmode="decimal"></label>
+            <label class="field"><span>Durée (années)</span><input id="s-years" class="num" type="text" inputmode="numeric"></label>
+            <label class="field full"><span>Assurance solde restant dû (€ par mois)</span><input id="s-insurance" class="num" type="text" inputmode="decimal"></label>
+          </div>
+          <div class="grp" role="group" aria-labelledby="g-menage">
+            <h3 class="grp-title" id="g-menage">Votre ménage</h3>
+            <label class="field"><span>Revenus nets (€ par mois)</span><input id="s-income" class="num" type="text" inputmode="decimal"></label>
+            <label class="field"><span>Autres crédits et charges (€ par mois)</span><input id="s-otherDebt" class="num" type="text" inputmode="decimal"></label>
+            <label class="field full"><span>Seuil d'endettement visé (% des revenus)</span><input id="s-target" class="num" type="text" inputmode="decimal"></label>
+            <div class="full actions">
+              <button class="btn ghost small" type="button" id="s-income-fill">Reprendre mes revenus du mois</button>
+            </div>
+            <p class="note full" id="s-income-note"></p>
+          </div>
+        </div>
+        <p class="note">Droits d'enregistrement en Wallonie : 12,5 % en général, 3 % pour une habitation propre et unique sous conditions, selon <a href="https://www.notaire.be/immobilier/les-droits-denregistrement-abattements-et-taux-reduits/droits-denregistrement-en-region-wallonne" target="_blank" rel="noopener">notaire.be</a>. Les frais de notaire (2,5 %) et le taux du prêt (3,5 %) sont des estimations de départ : remplacez-les par ceux de votre notaire et de votre banque.</p>
+      </section>
+
+      <section class="panel" aria-label="Résultat de la simulation">
+        <h2>Résultat</h2>
+        <div class="total">
+          <div class="k">Mensualité</div>
+          <div class="v num" id="r-monthly">0,00 €</div>
+          <div class="sub" id="r-sub"></div>
+        </div>
+        <dl class="kv num" id="r-kv"></dl>
+        <div class="callout" id="r-notes" hidden></div>
+        <div class="budget">
+          <div class="msg num" id="dti-text"></div>
+          <div class="meter" id="dti-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Taux d'endettement par rapport au seuil visé"><span></span></div>
+          <div class="msg num" id="dti-sub"></div>
+        </div>
+        <div class="callout" id="r-cap" hidden></div>
+      </section>
+    </div>
+
+    <section class="panel" aria-label="Remboursement année par année">
+      <div class="panel-head">
+        <h2>Remboursement année par année</h2>
+        <span class="sum">Total par année de prêt, hors assurance</span>
+      </div>
+      <div class="chart" id="chart"></div>
+      <div class="legend">
+        <span><i class="sw" style="background: var(--accent)"></i>Capital remboursé</span>
+        <span><i class="sw" style="background: var(--s2)"></i>Intérêts</span>
+      </div>
+      <details class="data">
+        <summary>Tableau d'amortissement</summary>
+        <div class="body"><div class="tablewrap"><table class="t num" id="amort"></table></div></div>
+      </details>
+    </section>
+
+    <section class="panel" aria-label="Variation du taux et de la durée">
+      <h2>Et si le taux ou la durée changent ?</h2>
+      <p class="note">Mensualité, assurance comprise, pour le même montant emprunté. La case colorée correspond à votre simulation.</p>
+      <div class="tablewrap"><table class="t num" id="sens"></table></div>
+    </section>
+
+    <section class="panel" aria-label="Scénarios enregistrés">
+      <h2>Comparer des scénarios</h2>
+      <form class="scform" id="sc-form" novalidate>
+        <label class="field"><span>Nom du scénario</span><input id="sc-name" type="text" maxlength="40" placeholder="ex. Maison avec jardin"></label>
+        <button class="btn" type="submit">Enregistrer cette simulation</button>
+      </form>
+      <div class="tablewrap" id="sc-wrap"></div>
+    </section>
+  </div>
+
+  <div class="view" id="view-invest" role="tabpanel" aria-labelledby="tab-invest" hidden>
+    <p class="note">Simulation de placements, avec ou sans versements réguliers. Les rendements sont des hypothèses que vous saisissez : ce ne sont ni des prévisions ni un conseil en investissement. Les valeurs de départ sont des exemples à remplacer par les vôtres.</p>
+
+    <section class="panel" aria-label="Durée et hypothèses">
+      <h2>Durée de la simulation</h2>
+      <div class="grp">
+        <label class="field"><span>Durée</span><input id="i-horizon" class="num" type="text" inputmode="numeric"></label>
+        <label class="field"><span>Unité</span>
+          <select id="i-unit">
+            <option value="years">années</option>
+            <option value="months">mois</option>
+          </select>
+        </label>
+        <label class="field full"><span>Inflation annuelle (%), pour afficher aussi la valeur en euros d'aujourd'hui</span><input id="i-inflation" class="num" type="text" inputmode="decimal"></label>
+      </div>
+      <p class="note" id="i-note" role="status"></p>
+    </section>
+
+    <section class="panel" aria-label="Vos placements">
+      <div class="panel-head">
+        <h2>Vos placements</h2>
+        <button class="btn small" id="pl-add" type="button">Ajouter un placement</button>
+      </div>
+      <ul class="placements" id="pl-list"></ul>
+      <p class="note"><strong>Capitalisation</strong> : le rendement est réinvesti, le capital grandit (intérêts composés) et la taxe s'applique aux gains comme si vous vendiez à la fin. <strong>Dividendes</strong> : le capital ne grandit pas, il rapporte des dividendes versés à la fréquence choisie, taxés au versement. Les frais annuels sont retirés du rendement et les versements mensuels arrivent en fin de mois.</p>
+    </section>
+
+    <section class="panel" id="i-results" aria-label="Résultat des placements">
+      <h2 id="i-heading">Résultat</h2>
+      <div class="total">
+        <div class="k">Valeur nette à la fin</div>
+        <div class="v num" id="i-total">0 €</div>
+        <div class="sub" id="i-sub"></div>
+      </div>
+      <dl class="kv num" id="i-kv"></dl>
+      <div class="callout" id="i-notes" hidden></div>
+      <div class="tablewrap"><table class="t num" id="i-table"></table></div>
+    </section>
+
+    <section class="panel" id="i-evolution" aria-label="Évolution de la valeur">
+      <div class="panel-head">
+        <h2>Évolution de la valeur nette</h2>
+        <span class="sum" id="i-chart-sub"></span>
+      </div>
+      <div class="chart" id="i-chart"></div>
+      <div class="legend">
+        <span><i class="sw" style="background: var(--accent)"></i>Montant versé</span>
+        <span><i class="sw" style="background: var(--s2)"></i>Gains et revenus nets</span>
+      </div>
+      <details class="data">
+        <summary id="i-periods-title">Tableau par période</summary>
+        <div class="body"><div class="tablewrap"><table class="t num" id="i-periods"></table></div></div>
+      </details>
+    </section>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Annuler</button></div>
+
+<!-- Ordre de chargement : outils, MODÈLE, VUE, CONTRÔLEUR, puis le point de départ. -->
+<script src="js/util.js"></script>
+
+<script src="js/model/storage.js"></script>
+<script src="js/model/ledger.js"></script>
+<script src="js/model/loan.js"></script>
+<script src="js/model/simulation.js"></script>
+<script src="js/model/invest.js"></script>
+<script src="js/model/portfolio.js"></script>
+
+<script src="js/view/dom.js"></script>
+<script src="js/view/charts.js"></script>
+<script src="js/view/budget-view.js"></script>
+<script src="js/view/simulation-view.js"></script>
+<script src="js/view/invest-view.js"></script>
+<script src="js/view/tabs-view.js"></script>
+
+<script src="js/controller/budget-controller.js"></script>
+<script src="js/controller/simulation-controller.js"></script>
+<script src="js/controller/invest-controller.js"></script>
+
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+/* Teste le MODÈLE seul, sans navigateur : lancez  node tests/test-model.js  (Node.js requis). Les fichiers du modèle sont chargés dans un contexte vide, sans document ni page : si un test passe, c'est que le modèle ne dépend pas de l'affichage. */
+var fs = require('fs'), vm = require('vm'), path = require('path');
+var root = path.join(__dirname, '..', 'js') + path.sep;
+var ctx = vm.createContext({ console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
+ctx.globalThis = ctx;
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js'].forEach(function (f) {
+  vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
+});
+var C = ctx.Carnet;
+console.log('couches chargées sans document ni window :', Object.keys(C).join(', '));
+
+var fails = 0;
+function ok(c, m) { if (!c) { fails++; console.log('ÉCHEC', m); } else console.log('ok  ', m); }
+function near(a, b, t) { return Math.abs(a - b) <= (t || 1e-6); }
+
+/* ---------- Ledger ---------- */
+var NOW = new Date(2026, 10, 15);   // novembre 2026
+var store = C.Storage.memory();
+var L = new C.Ledger(store, NOW);
+var changes = 0; L.onChange(function () { changes++; });
+
+ok(L.accounts().length === 2 && L.items().length === 12 && L.hasExamples(), 'première visite : 2 comptes et 12 opérations d\'exemple');
+var cc = L.accounts()[0], cash = L.accounts()[1];
+/* Solde du compte courant : 1000 + salaire 2450 - loyer 780 - courses 86,45 - essence 52,30 - streaming 12,99 - transfert 100 */
+ok(L.balance(cc.id) === 100000 + 245000 + 245000 - 78000 - 78000 - 8645 - 11250 - 5230 - 1299 - 10000, 'solde du compte courant = ' + L.balance(cc.id));
+ok(L.balance(cash.id) === 20000 + 10000 - 4200 - 2290 - 6000, 'solde des espèces (le transfert entre) = ' + L.balance(cash.id));
+var tot = L.balance(cc.id) + L.balance(cash.id);
+var m = '2026-11';
+var s = L.summary(m);
+ok(s.expense === 78000 + 8645 + 5230 + 1299 + 4200 + 2290, 'dépenses de novembre (le transfert est exclu)');
+ok(s.income === 245000 && s.net === s.income - s.expense, 'revenus et solde du mois');
+ok(s.byCategory[0].category === 'Logement' && near(s.byCategory.reduce(function (a, b) { return a + b.share; }, 0), 1), 'répartition triée, parts = 100 %');
+ok(s.budget.status === 'ok' && s.budget.amount === 200000, 'budget 2 000 € : ' + s.budget.status + ' (' + s.budget.percent + ' %)');
+var st = L.accountStats(m);
+ok(st.total === tot && st.list.length === 2, 'total des comptes = somme des soldes');
+
+/* Transfert : le total des comptes ne change pas, les deux soldes bougent. */
+var before = L.balance(cc.id), beforeCash = L.balance(cash.id), beforeTotal = tot;
+var r = L.addItem({ type: 'transfer', date: '2026-11-14', amount: 5000, accountId: cc.id, toAccountId: cash.id, label: 'test' });
+ok(r.ok && L.balance(cc.id) === before - 5000 && L.balance(cash.id) === beforeCash + 5000, 'transfert : -50 € / +50 €');
+ok(L.balance(cc.id) + L.balance(cash.id) === beforeTotal, 'transfert : le total ne change pas');
+ok(L.summary(m).expense === s.expense, 'transfert : pas compté comme dépense');
+ok(changes > 0, 'le modèle prévient (onChange) à chaque modification : ' + changes);
+
+/* Refus */
+ok(L.addItem({ type: 'transfer', date: '2026-11-14', amount: 100, accountId: cc.id, toAccountId: cc.id }).error === 'same-account', 'refus : transfert vers soi-même');
+ok(L.addItem({ type: 'expense', date: '2026-11-14', amount: 100, accountId: 'inconnu' }).error === 'no-account', 'refus : compte inconnu');
+ok(L.addItem({ type: 'expense', date: '', amount: 100, accountId: cc.id }).error === 'invalid-date', 'refus : date vide');
+ok(L.addItem({ type: 'expense', date: '2026-11-14', amount: null, accountId: cc.id }).error === 'invalid-amount', 'refus : montant invalide');
+ok(L.addItem({ type: 'expense', date: '2026-11-14', amount: -5, accountId: cc.id }).error === 'invalid-amount', 'refus : montant négatif');
+ok(L.addAccount('  ', 0).error === 'name-empty', 'refus : nom vide');
+ok(L.addAccount('compte COURANT', 0).error === 'name-duplicate', 'refus : nom déjà pris (sans tenir compte des majuscules)');
+ok(L.addAccount('Épargne', null).error === 'invalid-opening', 'refus : solde de départ invalide');
+
+/* Revenu */
+var balBefore = L.balance(cc.id);
+L.addItem({ type: 'income', date: '2026-11-15', amount: 30000, accountId: cc.id, category: 'Remboursement', label: 'mutuelle' });
+ok(L.balance(cc.id) === balBefore + 30000, 'revenu : le solde augmente');
+ok(L.addItem({ type: 'expense', date: '2026-11-15', amount: 100, accountId: cc.id, category: 'Salaire' }).item.cat === 'Autre', 'catégorie inconnue pour une dépense : « Autre »');
+
+/* Suppression + annulation */
+var nOps = L.items().length;
+var rec = L.removeItem(r.item.id);
+ok(L.items().length === nOps - 1 && L.balance(cash.id) === beforeCash, 'suppression d\'un transfert : soldes rétablis');
+L.undo(rec);
+ok(L.items().length === nOps && L.balance(cash.id) === beforeCash + 5000, 'annulation : l\'opération revient, au même endroit');
+
+/* Suppression d'un compte avec transferts, puis annulation */
+var rc = L.relatedCount(cash.id);
+ok(rc.operations === 5 && rc.transfers === 2, 'le compte Espèces touche ' + rc.operations + ' opérations dont ' + rc.transfers + ' transferts');
+var balCC = L.balance(cc.id);
+var rec2 = L.removeAccount(cash.id);
+ok(L.accounts().length === 1 && L.items().every(function (x) { return x.accountId !== cash.id && x.toAccountId !== cash.id; }), 'compte supprimé avec toutes ses opérations');
+ok(L.balance(cc.id) === balCC + 10000 + 5000, 'les transferts sortis du compte courant disparaissent : son solde remonte');
+L.undo(rec2);
+ok(L.accounts().length === 2 && L.balance(cc.id) === balCC && L.relatedCount(cash.id).operations === 5, 'annulation du compte : tout revient');
+
+/* Solde de départ, budget */
+L.setOpening(cc.id, 0); ok(L.balance(cc.id) === balCC - 100000, 'solde de départ modifié');
+L.setBudget(0); ok(L.summary(m).budget.status === 'none', 'budget à 0 : pas de suivi');
+L.setBudget(50000); ok(L.summary(m).budget.status === 'over' && L.summary(m).budget.overBy > 0, 'budget dépassé détecté');
+
+/* Filtres de liste */
+var all = L.itemsForMonth(m);
+ok(all.every(function (x, i) { return i === 0 || all[i - 1].date >= x.date; }), 'opérations triées, la plus récente d\'abord');
+ok(L.itemsForMonth(m, { accountId: cash.id }).every(function (x) { return x.accountId === cash.id || x.toAccountId === cash.id; }), 'filtre par compte (transferts compris)');
+ok(L.itemsForMonth(m, { category: 'Courses' }).length === 1, 'filtre par catégorie');
+
+/* Exemples */
+var L2 = new C.Ledger(C.Storage.memory(), NOW);
+L2.addItem({ type: 'expense', date: '2026-11-10', amount: 999, accountId: L2.accounts()[1].id, category: 'Autre', label: 'vrai' });
+L2.clearExamples();
+ok(L2.items().length === 1 && L2.accounts().length === 1 && !L2.accounts()[0].ex && !L2.hasExamples(), 'effacer les exemples : un compte d\'exemple contenant une vraie opération est gardé');
+
+/* Sauvegarde / restauration */
+var json = L.exportJSON();
+var L3 = new C.Ledger(C.Storage.memory(), NOW);
+var imp = L3.importJSON(json);
+ok(imp.ok && imp.accounts === 2 && imp.operations === L.items().length, 'restauration d\'une sauvegarde : ' + imp.accounts + ' comptes, ' + imp.operations + ' opérations');
+ok(L3.balance(L3.accounts()[0].id) === L.balance(L.accounts()[0].id), 'après restauration, les soldes sont identiques');
+var snapshot = L3.exportJSON();
+ok(L3.importJSON('pas du json').ok === false && L3.importJSON('{"items":[{"date":"x"}]}').ok === false && L3.exportJSON() === snapshot, 'sauvegarde invalide refusée, rien ne change');
+
+/* Persistance : un nouveau modèle sur le même stockage retrouve les données */
+var persisted = new C.Ledger(store, NOW);
+ok(persisted.items().length === L.items().length && persisted.budget() === 50000, 'les données sont retrouvées après rechargement');
+
+/* Migration d'une ancienne version : opérations sans comptes ni types */
+var old = C.Storage.memory({ budget: 150000, items: [{ id: 'a', date: '2026-11-03', amount: 1234, cat: 'Courses', label: 'ancien' }] });
+var L4 = new C.Ledger(old, NOW);
+ok(L4.accounts().length === 1 && L4.items()[0].type === 'expense' && L4.items()[0].accountId === L4.accounts()[0].id, 'ancienne version : opération rattachée à un « Compte courant »');
+
+/* ---------- Simulation (modèle) ---------- */
+var Sim = C.Simulation;
+var S = new Sim(C.Storage.memory());
+var res = S.result();
+ok(near(res.cost, 317000) && near(res.loan, 257000), 'simulation par défaut : coût 317 000 €, emprunt 257 000 €');
+ok(S.schedule().length === 25 && near(S.schedule().reduce(function (a, r) { return a + r.capital; }, 0), 257000, 0.01), 'amortissement : 25 années, capital total = emprunt');
+var sens = S.sensitivity();
+ok(sens.rows.length === 3 && sens.rates.length === 5 && sens.rows[1].current && near(sens.rows[1].monthly[sens.currentRate], res.monthly, 1e-9), 'tableau de sensibilité : la case centrale = mensualité actuelle');
+S.setInputs({ rate: 4.2 });
+var r42 = S.result();
+ok(r42.dtiStatus === 'over' && r42.extraDeposit > 0, 'taux 4,2 % : seuil dépassé, apport en plus ' + r42.extraDeposit + ' €');
+var inp = S.inputs(); inp.deposit += r42.extraDeposit; S.setInputs(inp);
+ok(S.result().dtiStatus !== 'over', 'avec cet apport, le seuil est respecté');
+S.setInputs({ price: -5, rate: 999 });
+ok(S.inputs().price === 300000 && S.inputs().rate === 4.2, 'valeurs hors bornes ignorées par le modèle');
+S.saveScenario('A'); S.setInputs({ rate: 3 }); S.saveScenario('B'); S.saveScenario('a');
+ok(S.scenarioList().length === 2 && S.scenarioList()[0].name === 'a', 'scénarios : un même nom (sans tenir compte des majuscules) remplace l\'ancien');
+S.openScenario(0); ok(S.inputs().rate === 3, 'rouvrir un scénario recharge ses paramètres');
+S.removeScenario(0); ok(S.scenarioList().length === 1, 'supprimer un scénario');
+ok(Sim.presetFor(3) === '3' && Sim.presetFor(12.5) === '12.5' && Sim.presetFor(7) === 'custom', 'présélections des droits d\'enregistrement');
+
+/* ---------- Placements (modèle) ---------- */
+var I = C.Invest;
+/* capitalisation, sans taxe : comparaison avec la formule fermée de la valeur future */
+var capP = { mode: 'capitalisation', capital: 10000, monthly: 200, rate: 6, fees: 0, tax: 0, freq: 12 };
+var mr = Math.pow(1.06, 1 / 12) - 1, n = 240;
+var fv = 10000 * Math.pow(1 + mr, n) + 200 * (Math.pow(1 + mr, n) - 1) / mr;
+var sc = I.simulate(capP, n);
+ok(near(sc.summary.netValue, fv, 0.01) && near(sc.summary.invested, 10000 + 200 * n, 1e-9), 'capitalisation 20 ans : valeur = formule de la valeur future (' + Math.round(fv) + ' €)');
+ok(near(I.simulate({ mode: 'capitalisation', capital: 1000, monthly: 0, rate: 6, fees: 0, tax: 0, freq: 12 }, 12).summary.netValue, 1060, 1e-6), 'capitalisation : 1 000 € à 6 % pendant 1 an = 1 060 €');
+ok(near(I.simulate({ mode: 'capitalisation', capital: 1000, monthly: 0, rate: 6, fees: 1, tax: 0, freq: 12 }, 12).summary.netValue, 1050, 1e-6), 'les frais sont retirés du rendement (6 % - 1 % = 5 %)');
+ok(near(I.simulate({ mode: 'capitalisation', capital: 1000, monthly: 0, rate: 6, fees: 0, tax: 30, freq: 12 }, 12).summary.netValue, 1000 + 60 * 0.7, 1e-6), 'capitalisation : taxe de 30 % sur le gain (42 € net)');
+ok(I.simulate({ mode: 'capitalisation', capital: 1000, monthly: 0, rate: 0, fees: 2, tax: 30, freq: 12 }, 12).summary.netValue < 1000, 'frais > rendement : la valeur baisse, sans remboursement de taxe');
+/* dividendes */
+var d = I.simulate({ mode: 'dividendes', capital: 12000, monthly: 0, rate: 5, fees: 0, tax: 0, freq: 12 }, 12);
+ok(near(d.summary.incomeNet, 600, 1e-9) && near(d.summary.netValue, 12600, 1e-9) && near(d.summary.capitalEnd, 12000, 1e-9), 'dividendes : 12 000 € à 5 % = 600 € sur un an, capital inchangé');
+var dq = I.simulate({ mode: 'dividendes', capital: 12000, monthly: 0, rate: 5, fees: 0, tax: 30, freq: 3 }, 12);
+ok(near(dq.summary.incomeNet, 420, 1e-9) && near(dq.summary.taxPaid, 180, 1e-9), 'dividendes trimestriels, taxe 30 % : 420 € nets');
+var dp = I.simulate({ mode: 'dividendes', capital: 12000, monthly: 0, rate: 5, fees: 0, tax: 0, freq: 12 }, 6);
+ok(near(dp.summary.incomeNet, 0) && near(dp.summary.accruedUnpaid, 300, 1e-9), 'dividende annuel pas encore versé après 6 mois : 300 € courus, 0 € perçu');
+var dm = I.simulate({ mode: 'dividendes', capital: 0, monthly: 100, rate: 12, fees: 0, tax: 0, freq: 1 }, 3);
+ok(near(dm.summary.incomeNet, 0 + 1 + 2, 1e-9), 'versements en fin de mois : dividendes 0 € + 1 € + 2 €');
+/* portefeuille */
+var pf = I.portfolio([{ id: 'a', name: 'A', mode: 'capitalisation', capital: 1000, monthly: 0, rate: 6, fees: 0, tax: 0, freq: 12 }, { id: 'b', name: 'B', mode: 'dividendes', capital: 12000, monthly: 0, rate: 5, fees: 0, tax: 0, freq: 12 }], 12, 2);
+ok(near(pf.totals.netValue, 1060 + 12600, 1e-6) && near(pf.totals.invested, 13000, 1e-9), 'portefeuille : totaux = somme des placements');
+ok(near(pf.totals.realNetValue, (1060 + 12600) / 1.02, 1e-6), 'inflation 2 % : valeur en euros d\'aujourd\'hui');
+ok(pf.periods.length === 12 && pf.periods[0].unit === 'mois', 'horizon ≤ 36 mois : un point par mois');
+ok(I.portfolio(pf.items.map(function (i) { return i.placement; }), 240, 0).periods.length === 20, 'horizon 20 ans : un point par année');
+/* Portfolio */
+var PF = new C.Portfolio(C.Storage.memory());
+ok(PF.placements().length === 2 && PF.horizon().unit === 'years' && PF.horizon().value === 20, 'placements d\'exemple au départ, 20 ans');
+var added = PF.addPlacement(); ok(added.ok && PF.placements().length === 3, 'ajouter un placement');
+for (var q = 0; q < 10; q++) PF.addPlacement();
+ok(PF.placements().length === 8 && PF.addPlacement().error === 'max', 'maximum de 8 placements');
+PF.updatePlacement(PF.placements()[0].id, { rate: 999 }); ok(PF.placements()[0].rate === 6, 'rendement hors bornes ignoré');
+PF.setGlobal({ horizon: 60, unit: 'years' }); ok(PF.horizon().value === 50 || PF.horizon().value !== 60, 'durée > 50 ans refusée');
+PF.setGlobal({ horizon: 18, unit: 'months', inflation: 3 }); ok(PF.months() === 18 && PF.inflation() === 3, 'durée en mois et inflation');
+PF.removePlacement(PF.placements()[0].id); ok(PF.placements().length === 7, 'retirer un placement');
+var st = C.Storage.memory(); var P1 = new C.Portfolio(st); P1.setGlobal({ horizon: 5, unit: 'years' });
+ok(new C.Portfolio(st).horizon().value === 5, 'les placements sont retrouvés après rechargement');
+
+console.log(fails ? ('\nÉCHECS : ' + fails) : '\nTOUS LES TESTS DU MODÈLE PASSENT');
+process.exit(fails ? 1 : 0);

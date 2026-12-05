@@ -1,0 +1,312 @@
+/*
+ * VUE · budget-view.js  (l'onglet « Mes comptes »)
+ *
+ * Cette couche ne fait que deux choses :
+ *   1. DESSINER : elle reçoit des données toutes prêtes (render, renderForm, renderFilters) et fabrique la page ;
+ *   2. SIGNALER : quand l'utilisateur clique ou tape, elle appelle une fonction du contrôleur (onXxx).
+ *
+ * Elle ne connaît pas le modèle : elle n'en lit rien et n'en modifie rien. Elle ne décide de rien
+ * (« peut-on supprimer ? », « ce montant est-il valide ? ») : ce sont les règles du modèle et du contrôleur.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var D = C.Dom, F = C.Format, U = C.Util;
+  var $ = D.$, el = D.el;
+
+  function BudgetView() {
+    var h = {};           // les fonctions du contrôleur, branchées par bind()
+    var toastTimer = null;
+
+    /* ---------------- Lecture des champs (valeurs brutes, en texte) ---------------- */
+    function currentType() {
+      var r = document.querySelector('input[name="f-type"]:checked');
+      return r && (r.value === 'income' || r.value === 'transfer') ? r.value : 'expense';
+    }
+
+    function readItemForm() {
+      return {
+        type: currentType(),
+        date: $('f-date').value,
+        amount: $('f-amount').value,
+        accountId: $('f-acc').value,
+        toAccountId: $('f-to').value,
+        category: $('f-cat').value,
+        label: $('f-label').value.trim()
+      };
+    }
+
+    /* ---------------- Branchement des événements ---------------- */
+    function bind(handlers) {
+      h = handlers;
+      $('prev').addEventListener('click', function () { h.onMonthShift(-1); });
+      $('next').addEventListener('click', function () { h.onMonthShift(1); });
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="f-type"]'), function (r) {
+        r.addEventListener('change', function () { h.onTypeChange(currentType()); });
+      });
+      $('f-acc').addEventListener('change', function () { h.onFromChange(); });
+      $('add-form').addEventListener('submit', function (ev) { ev.preventDefault(); h.onSubmitItem(readItemForm()); });
+      $('acc-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        h.onSubmitAccount({ name: $('a-name').value, opening: $('a-opening').value });
+      });
+      $('budget').addEventListener('change', function () { h.onBudgetChange(this.value); });
+      $('filter-cat').addEventListener('change', function () { h.onFilterCategory(this.value); });
+      $('filter-acc').addEventListener('change', function () { h.onFilterAccount(this.value); });
+      $('clear-examples').addEventListener('click', function () { h.onClearExamples(); });
+      $('restore').addEventListener('click', function () { h.onRestore($('json').value); });
+      $('toast-undo').addEventListener('click', function () { h.onUndo(); });
+      $('copy').addEventListener('click', copyBackup);
+    }
+
+    /* Copier la sauvegarde : purement visuel (presse-papiers), le contrôleur n'a pas à s'en mêler. */
+    function copyBackup() {
+      var ta = $('json');
+      function fallback() { ta.focus(); ta.select(); setDataMessage('Texte sélectionné : copiez-le avec Ctrl+C (ou Cmd+C).'); }
+      try {
+        navigator.clipboard.writeText(ta.value).then(function () { setDataMessage('Sauvegarde copiée.'); }, fallback);
+      } catch (e) { fallback(); }
+    }
+
+    /* ---------------- Formulaire « Nouvelle opération » ---------------- */
+    /* f : { type, categories: [texte], accounts: [{ id, name }] } */
+    function renderForm(f) {
+      var isTransfer = f.type === 'transfer';
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="f-type"]'), function (r) { r.checked = r.value === f.type; });
+
+      D.setOptions($('f-cat'), f.categories.map(function (c) { return { value: c, label: c }; }), $('f-cat').value);
+      $('cat-field').hidden = isTransfer;
+      $('to-field').hidden = !isTransfer;
+      $('f-acc-label').textContent = isTransfer ? 'Depuis le compte' : 'Compte';
+      $('f-submit').textContent = isTransfer ? 'Faire le transfert' : f.type === 'income' ? 'Ajouter le revenu' : 'Ajouter la dépense';
+      $('f-label').placeholder = isTransfer ? 'ex. Retrait d\'espèces' : f.type === 'income' ? 'ex. Salaire de novembre' : 'ex. Courses au Delhaize';
+
+      var from = $('f-acc'), to = $('f-to');
+      if (!f.accounts.length) {
+        D.setOptions(from, [{ value: '', label: 'Aucun compte' }], '');
+        D.setOptions(to, [{ value: '', label: 'Aucun compte' }], '');
+        from.disabled = true; to.disabled = true; $('f-submit').disabled = true;
+      } else {
+        var options = f.accounts.map(function (a) { return { value: a.id, label: a.name }; });
+        D.setOptions(from, options, from.value);
+        D.setOptions(to, options, to.value);
+        from.disabled = false; to.disabled = false; $('f-submit').disabled = false;
+      }
+    }
+
+    function setTransferTarget(accountId) { $('f-to').value = accountId; }
+    function setItemError(msg) { $('f-err').textContent = msg; }
+    function afterItemAdded() {
+      $('f-amount').value = '';
+      $('f-label').value = '';
+      $('f-amount').focus();
+    }
+    function setAccountError(msg) { $('a-err').textContent = msg; }
+    function afterAccountAdded() {
+      $('a-name').value = '';
+      $('a-opening').value = '';
+      $('a-name').focus();
+    }
+
+    /* ---------------- Filtres de la liste ---------------- */
+    /* f : { groups: [{ label, categories: [texte] }], accounts: [{ id, name }], category, accountId } */
+    function renderFilters(f) {
+      var cat = $('filter-cat');
+      cat.textContent = '';
+      var all = el('option', '', 'Toutes les catégories'); all.value = ''; cat.appendChild(all);
+      f.groups.forEach(function (g) {
+        var og = document.createElement('optgroup'); og.label = g.label;
+        g.categories.forEach(function (c) { var o = el('option', '', c); o.value = c; og.appendChild(o); });
+        cat.appendChild(og);
+      });
+      cat.value = f.category;
+
+      D.setOptions($('filter-acc'),
+        [{ value: '', label: 'Tous les comptes' }].concat(f.accounts.map(function (a) { return { value: a.id, label: a.name }; })),
+        f.accountId);
+    }
+
+    /* ---------------- Page principale ---------------- */
+    /*
+     * vm (« view-model », préparé par le contrôleur) :
+     *   monthLabel, hasExamples, backup (texte JSON), focusEdit,
+     *   summary : { expense, income, net, budget: { amount, percent, status, remaining, overBy } },
+     *   accounts : { total, list: [ { id, name, example, balance, monthIncome, monthExpense, opening,
+     *                                 mode: 'view'|'edit'|'confirm', edit: { raw, error }, confirm: { operations, transfers } } ] },
+     *   bars : [ { category, amount, share } ],
+     *   rows : [ { id, date, label, category, type, amount, example, fromName, toName } ],
+     *   rowsEmpty : null | 'month' | 'filters'
+     */
+    function render(vm) {
+      $('month-label').textContent = vm.monthLabel;
+      renderSummary(vm.summary);
+      renderAccounts(vm.accounts);
+      renderBars(vm.bars);
+      renderRows(vm.rows, vm.rowsEmpty);
+      $('banner').hidden = !vm.hasExamples;
+      $('json').value = vm.backup;
+      if (vm.focusEdit) {
+        var ei = $('edit-opening');
+        if (ei) { ei.focus(); ei.select(); }
+      }
+    }
+
+    function renderSummary(s) {
+      $('total').textContent = F.cents(s.expense);
+      $('income').textContent = F.cents(s.income);
+      $('net').textContent = F.signedCents(s.net);
+      $('net').className = 'num ' + (s.net > 0 ? 'pos' : s.net < 0 ? 'neg' : '');
+
+      var b = s.budget, meter = $('meter'), msg = $('budget-msg');
+      $('budget').value = b.amount ? U.centsText(b.amount) : '';
+      meter.className = 'meter';
+      msg.className = 'msg num';
+      if (b.status === 'none') {
+        meter.firstElementChild.style.width = '0';
+        meter.setAttribute('aria-valuenow', '0');
+        msg.textContent = 'Indiquez un budget pour suivre votre marge.';
+        return;
+      }
+      meter.firstElementChild.style.width = b.percent + '%';
+      meter.setAttribute('aria-valuenow', String(b.percent));
+      if (b.status === 'over') {
+        meter.classList.add('crit'); msg.classList.add('crit');
+        msg.textContent = 'Budget dépassé de ' + F.cents(b.overBy);
+      } else {
+        if (b.status === 'warn') { meter.classList.add('warn'); msg.classList.add('warn'); }
+        msg.textContent = 'Il reste ' + F.cents(b.remaining) + ' (' + b.percent + ' % utilisé)';
+      }
+    }
+
+    function renderAccounts(acc) {
+      var ul = $('accounts');
+      ul.textContent = '';
+      if (!acc.list.length) ul.appendChild(el('li', 'empty', 'Aucun compte. Ajoutez-en un ci-dessous pour enregistrer des dépenses.'));
+      acc.list.forEach(function (a) {
+        var li = el('li', 'acc');
+        var name = el('div', 'name', a.name);
+        if (a.example) name.appendChild(el('span', 'ex', 'exemple'));
+        li.appendChild(name);
+        li.appendChild(el('div', 'bal num' + (a.balance < 0 ? ' neg' : ''), F.cents(a.balance)));
+        li.appendChild(el('div', 'sub num', 'Revenus ce mois-ci : ' + F.cents(a.monthIncome)));
+        li.appendChild(el('div', 'sub num', 'Dépenses ce mois-ci : ' + F.cents(a.monthExpense)));
+        li.appendChild(el('div', 'sub num', 'Solde de départ : ' + F.cents(a.opening)));
+
+        if (a.mode === 'edit') li.appendChild(editForm(a));
+        else if (a.mode === 'confirm') li.appendChild(confirmBox(a));
+        else li.appendChild(actionButtons(a));
+        ul.appendChild(li);
+      });
+      $('acc-total').textContent = acc.list.length ? 'Total des comptes : ' + F.cents(acc.total) : '';
+    }
+
+    function editForm(a) {
+      var f = el('form', 'acc-edit'); f.noValidate = true;
+      var inp = el('input', 'num'); inp.id = 'edit-opening'; inp.type = 'text'; inp.inputMode = 'decimal';
+      inp.value = a.edit.raw;
+      inp.setAttribute('aria-label', 'Solde de départ de ' + a.name);
+      var ok = el('button', 'btn small', 'Enregistrer'); ok.type = 'submit';
+      var no = el('button', 'btn ghost small', 'Annuler'); no.type = 'button';
+      var err = el('p', 'err', a.edit.error); err.setAttribute('role', 'alert');
+      f.appendChild(inp); f.appendChild(ok); f.appendChild(no); f.appendChild(err);
+      f.addEventListener('submit', function (ev) { ev.preventDefault(); h.onAccountEditSave(a.id, inp.value); });
+      no.addEventListener('click', function () { h.onAccountEditCancel(); });
+      return f;
+    }
+
+    function confirmBox(a) {
+      var frag = document.createDocumentFragment();
+      var c = a.confirm;
+      frag.appendChild(el('p', 'confirm', 'Supprimer ce compte et ses ' + c.operations + ' opération(s) ?' +
+        (c.transfers ? ' Cela inclut ' + c.transfers + ' transfert(s) : le solde de l\'autre compte changera.' : '')));
+      var box = el('div', 'actions');
+      var yes = el('button', 'btn danger solid small', 'Supprimer'); yes.type = 'button';
+      var cancel = el('button', 'btn ghost small', 'Annuler'); cancel.type = 'button';
+      yes.addEventListener('click', function () { h.onAccountDeleteConfirm(a.id); });
+      cancel.addEventListener('click', function () { h.onAccountDeleteCancel(); });
+      box.appendChild(yes); box.appendChild(cancel);
+      frag.appendChild(box);
+      return frag;
+    }
+
+    function actionButtons(a) {
+      var acts = el('div', 'actions');
+      var edit = el('button', 'btn ghost small', 'Solde de départ'); edit.type = 'button';
+      edit.setAttribute('aria-label', 'Modifier le solde de départ de ' + a.name);
+      var del = el('button', 'btn danger small', 'Supprimer'); del.type = 'button';
+      del.setAttribute('aria-label', 'Supprimer le compte ' + a.name);
+      edit.addEventListener('click', function () { h.onAccountEdit(a.id); });
+      del.addEventListener('click', function () { h.onAccountDelete(a.id); });
+      acts.appendChild(edit); acts.appendChild(del);
+      return acts;
+    }
+
+    function renderBars(bars) {
+      var ul = $('bars');
+      ul.textContent = '';
+      if (!bars.length) ul.appendChild(el('li', 'empty', 'Aucune dépense ce mois-ci.'));
+      bars.forEach(function (b) {
+        var li = el('li');
+        var val = el('span', 'num', F.cents(b.amount));
+        val.appendChild(el('span', 'pct', Math.round(b.share * 100) + ' %'));
+        var track = el('div', 'track');
+        var fill = el('span'); fill.style.width = Math.max(2, Math.round(b.share * 100)) + '%';
+        track.appendChild(fill);
+        li.appendChild(el('span', '', b.category)); li.appendChild(val); li.appendChild(track);
+        ul.appendChild(li);
+      });
+    }
+
+    function renderRows(rows, emptyReason) {
+      var list = $('list');
+      list.textContent = '';
+      if (!rows.length) {
+        list.appendChild(el('li', 'empty', emptyReason === 'filters' ? 'Aucune opération avec ces filtres.' : 'Rien pour ce mois. Ajoutez une première opération.'));
+      }
+      var lastDay = '';
+      rows.forEach(function (x) {
+        if (x.date !== lastDay) {
+          lastDay = x.date;
+          list.appendChild(el('li', 'day', F.day(x.date)));
+        }
+        var li = el('li', 'row');
+        var what = el('div', 'what');
+        var title = el('span', '', x.label || x.category);
+        if (x.example) title.appendChild(el('span', 'ex', 'exemple'));
+        what.appendChild(title);
+        what.appendChild(el('span', 'cat', x.type === 'transfer'
+          ? 'Transfert · ' + (x.fromName || '?') + ' → ' + (x.toName || '?')
+          : x.category + ' · ' + (x.fromName || 'Compte supprimé')));
+        var income = x.type === 'income';
+        var amt = el('span', 'amt num' + (income ? ' inc' : ''), (income ? '+ ' : '') + F.cents(x.amount));
+        var del = el('button', 'del', '×'); del.type = 'button';
+        del.setAttribute('aria-label', 'Supprimer ' + (x.label || x.category));
+        del.addEventListener('click', function () { h.onDeleteItem(x.id); });
+        li.appendChild(what); li.appendChild(amt); li.appendChild(del);
+        list.appendChild(li);
+      });
+    }
+
+    /* ---------------- Message sous la sauvegarde, et petit bandeau « Annuler » ---------------- */
+    function setDataMessage(msg) { $('data-msg').textContent = msg; }
+
+    function showToast(text) {
+      $('toast-text').textContent = text;
+      $('toast').hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 6000);
+    }
+    function hideToast() { $('toast').hidden = true; }
+
+    /* Date du jour dans le champ de date, au démarrage. */
+    function setDefaultDate(iso) { $('f-date').value = iso; }
+
+    return {
+      bind: bind, render: render, renderForm: renderForm, renderFilters: renderFilters,
+      readItemForm: readItemForm, setTransferTarget: setTransferTarget, setItemError: setItemError, afterItemAdded: afterItemAdded,
+      setAccountError: setAccountError, afterAccountAdded: afterAccountAdded,
+      setDataMessage: setDataMessage, showToast: showToast, hideToast: hideToast, setDefaultDate: setDefaultDate
+    };
+  }
+
+  C.BudgetView = BudgetView;
+})(typeof window !== 'undefined' ? window : globalThis);

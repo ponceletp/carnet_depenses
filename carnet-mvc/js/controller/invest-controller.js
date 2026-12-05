@@ -1,0 +1,97 @@
+/*
+ * CONTRÔLEUR · invest-controller.js  (l'onglet « Placements »)
+ *
+ * Même rôle que les autres contrôleurs : il lit ce que la vue lui signale, transforme le texte en nombres,
+ * vérifie avec les bornes du modèle, demande au modèle de retenir les valeurs, puis donne le résultat à la vue.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var U = C.Util, P = C.Portfolio;
+
+  function InvestController(model, view) {
+
+    function findPlacement(id) {
+      var list = model.placements();
+      for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+      return null;
+    }
+    function labels(keys) { return keys.map(function (k) { return P.FIELDS[k] ? P.FIELDS[k].label : k; }).join(', '); }
+
+    /* Lit durée et inflation : texte -> nombre. Une valeur invalide est signalée et la précédente est conservée. */
+    function readGlobal() {
+      var raw = view.readGlobal();
+      var current = { horizon: model.horizon(), inflation: model.inflation() };
+      var bad = [];
+      var horizon = U.parseNumber(raw.horizon.trim());
+      if (!P.isValidHorizon(horizon, raw.unit)) { bad.push('horizon'); horizon = current.horizon.value; }
+      var inflation = raw.inflation.trim() === '' ? 0 : U.parseNumber(raw.inflation);
+      if (!P.isValidInflation(inflation)) { bad.push('inflation'); inflation = current.inflation; }
+      return { values: { horizon: horizon, unit: raw.unit, inflation: inflation }, bad: bad };
+    }
+
+    /* Lit une carte de placement. */
+    function readPlacement(id) {
+      var raw = view.readPlacement(id);
+      var current = findPlacement(id);
+      var values = { name: raw.name.trim(), mode: raw.mode, freq: parseInt(raw.freq, 10) };
+      var bad = [];
+      P.KEYS.forEach(function (k) {
+        var text = raw[k].trim();
+        var v = text === '' ? (P.FIELDS[k].optional ? 0 : NaN) : U.parseNumber(text);
+        if (P.isValid(k, v)) values[k] = v;
+        else { bad.push(k); values[k] = current ? current[k] : 0; }
+      });
+      return { values: values, bad: bad };
+    }
+
+    function render() {
+      view.render({ horizon: model.horizon(), inflation: model.inflation(), result: model.result() });
+    }
+
+    var handlers = {
+      onGlobalInput: function (key) {
+        var r = readGlobal();
+        view.markInvalidGlobal(r.bad);
+        view.setNote(r.bad.length
+          ? 'Valeur à corriger : ' + r.bad.map(function (k) { return k === 'horizon' ? 'durée (entier, 50 ans au plus)' : 'inflation (0 à 20 %)'; }).join(', ') + '.'
+          : '');
+        model.setGlobal(r.values);
+        /* Changer d'unité peut ramener la durée à son maximum : on remet le champ d'accord avec le modèle. */
+        if (key === 'unit' && !r.bad.length) view.setGlobal({ horizon: model.horizon().value, unit: model.horizon().unit, inflation: model.inflation() });
+      },
+
+      onPlacementInput: function (id, key) {
+        var r = readPlacement(id);
+        view.markInvalid(id, r.bad);
+        view.setNote(r.bad.length ? 'Valeur à corriger : ' + labels(r.bad) + '.' : '');
+        if (key === 'mode') view.setMode(id, r.values.mode);
+        model.updatePlacement(id, r.values);
+      },
+
+      onPlacementAdd: function () {
+        var res = model.addPlacement();
+        if (!res.ok) { view.setNote('Vous ne pouvez pas simuler plus de ' + P.MAX_PLACEMENTS + ' placements à la fois.'); return; }
+        view.setNote('');
+        view.renderPlacements(model.placements(), res.placement.id);
+      },
+
+      onPlacementRemove: function (id) {
+        model.removePlacement(id);
+        view.setNote('');
+        view.renderPlacements(model.placements());
+      }
+    };
+
+    function start() {
+      view.bind(handlers);
+      view.setGlobal({ horizon: model.horizon().value, unit: model.horizon().unit, inflation: model.inflation() });
+      view.renderPlacements(model.placements());
+      model.onChange(render);
+      render();
+    }
+
+    return { start: start };
+  }
+
+  C.InvestController = InvestController;
+})(typeof window !== 'undefined' ? window : globalThis);

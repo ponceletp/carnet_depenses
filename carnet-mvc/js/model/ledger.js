@@ -1,0 +1,362 @@
+/*
+ * MODÈLE · ledger.js  (le « grand livre » : comptes, opérations, budget)
+ *
+ * Ce fichier contient toutes les règles de l'application de dépenses :
+ *   - ce qu'est un compte, une dépense, un revenu, un transfert ;
+ *   - comment se calcule un solde ;
+ *   - ce qu'on a le droit de faire (pas deux comptes du même nom, pas de transfert vers soi-même...).
+ *
+ * Il ne touche JAMAIS à la page (pas de document, pas de balises) et ne connaît ni la vue ni
+ * le contrôleur. Quand quelque chose change, il enregistre puis « prévient » ceux qui écoutent
+ * (ledger.onChange(fonction)). C'est ce qui permet de le tester sans navigateur.
+ *
+ * Montants : toujours en centimes entiers (1250 = 12,50 €) pour éviter les erreurs d'arrondi.
+ * Les méthodes qui modifient les données renvoient { ok: true, ... } ou { ok: false, error: 'code' }.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var U = C.Util;
+
+  var EXPENSE_CATEGORIES = ['Logement', 'Courses', 'Transport', 'Loisirs', 'Santé', 'Abonnements', 'Autre'];
+  var INCOME_CATEGORIES = ['Salaire', 'Allocations', 'Remboursement', 'Autre revenu'];
+  var TRANSFER_CATEGORY = 'Transfert';
+
+  /* ---------- Règles sur le type d'une opération ---------- */
+  function isIncome(x) { return x.type === 'income'; }
+  function isTransfer(x) { return x.type === 'transfer'; }
+  function isExpense(x) { return x.type !== 'income' && x.type !== 'transfer'; }
+  function touches(x, accountId) { return x.accountId === accountId || x.toAccountId === accountId; }
+  function categoriesFor(type) {
+    return type === 'income' ? INCOME_CATEGORIES : type === 'transfer' ? [TRANSFER_CATEGORY] : EXPENSE_CATEGORIES;
+  }
+  function findAccount(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  /* ---------- Données d'exemple (première visite) ---------- */
+  function seed(now) {
+    now = now || new Date();
+    var cur = U.ym(now);
+    var prev = U.ym(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+    var cc = { id: U.uid(), name: 'Compte courant', opening: 100000, ex: true };
+    var cash = { id: U.uid(), name: 'Espèces', opening: 20000, ex: true };
+    function op(type, m, day, amount, cat, label, acc, toAcc) {
+      var x = { id: U.uid(), type: type, date: m + '-' + U.pad(day), amount: amount, cat: cat, label: label, accountId: acc.id, ex: true };
+      if (toAcc) x.toAccountId = toAcc.id;
+      return x;
+    }
+    return {
+      budget: 200000,
+      accounts: [cc, cash],
+      items: [
+        op('expense', cur, 1, 78000, 'Logement', 'Loyer', cc),
+        op('expense', cur, 3, 8645, 'Courses', 'Courses de la semaine', cc),
+        op('expense', cur, 5, 5230, 'Transport', 'Plein d\'essence', cc),
+        op('expense', cur, 8, 1299, 'Abonnements', 'Streaming', cc),
+        op('expense', cur, 10, 4200, 'Loisirs', 'Restaurant', cash),
+        op('expense', cur, 12, 2290, 'Santé', 'Pharmacie', cash),
+        op('expense', prev, 2, 78000, 'Logement', 'Loyer', cc),
+        op('expense', prev, 9, 11250, 'Courses', 'Courses du mois', cc),
+        op('expense', prev, 21, 6000, 'Loisirs', 'Cinéma et sortie', cash),
+        op('income', cur, 2, 245000, 'Salaire', 'Salaire', cc),
+        op('income', prev, 2, 245000, 'Salaire', 'Salaire', cc),
+        op('transfer', cur, 6, 10000, TRANSFER_CATEGORY, 'Retrait d\'espèces', cc, cash)
+      ]
+    };
+  }
+
+  /* ---------- Remise en ordre de données venant du stockage ou d'une sauvegarde ----------
+   * Met à niveau les anciennes versions (sans comptes, sans type d'opération) et rattache toute
+   * opération orpheline à un compte. */
+  function normalize(s, now) {
+    if (!Array.isArray(s.accounts)) {
+      if (s.items.length && s.items.every(function (x) { return x.ex; })) return seed(now);
+      s.accounts = [];
+    }
+    s.accounts = s.accounts.filter(function (a) {
+      return a && typeof a.id === 'string' && typeof a.name === 'string' && Number.isInteger(a.opening);
+    });
+    /* Exemples d'une version d'avant les revenus : on les remplace par de nouveaux exemples, budget conservé. */
+    if (s.items.length && s.items.every(function (x) { return x.ex; }) &&
+        s.accounts.every(function (a) { return a.ex; }) && !s.items.some(function (x) { return x.type; })) {
+      var fresh = seed(now);
+      if (s.budget > 0) fresh.budget = s.budget;
+      return fresh;
+    }
+    s.items = s.items.filter(function (x) {
+      return x.type !== 'transfer' ||
+        (findAccount(s.accounts, x.accountId) && findAccount(s.accounts, x.toAccountId) && x.accountId !== x.toAccountId);
+    });
+    s.items.forEach(function (x) {
+      x.type = x.type === 'income' || x.type === 'transfer' ? x.type : 'expense';
+      if (!findAccount(s.accounts, x.accountId)) {
+        var a = s.accounts[0];
+        if (!a) { a = { id: U.uid(), name: 'Compte courant', opening: 0 }; s.accounts.push(a); }
+        x.accountId = a.id;
+      }
+    });
+    return s;
+  }
+
+  /* ====================================================================== */
+  function Ledger(storage, now) {
+    var bus = U.emitter();
+    var state = load();
+
+    function load() {
+      var raw = storage.read();
+      if (raw && Array.isArray(raw.items)) return normalize(raw, now);
+      return seed(now);
+    }
+    /* Toute modification passe par là : on enregistre, puis on prévient les écouteurs. */
+    function commit() {
+      storage.write(state);
+      bus.emit();
+    }
+    function account(id) { return findAccount(state.accounts, id); }
+
+    /* ---------------- Lecture (ne rien modifier dans ce qui est renvoyé) ---------------- */
+    function accounts() { return state.accounts.slice(); }
+    function items() { return state.items.slice(); }
+    function budget() { return state.budget || 0; }
+    function hasExamples() {
+      return state.items.some(function (x) { return x.ex; }) || state.accounts.some(function (a) { return a.ex; });
+    }
+
+    /* Solde actuel d'un compte : solde de départ + tout ce qui est entré - tout ce qui est sorti. */
+    function balance(id) {
+      var a = account(id);
+      if (!a) return 0;
+      return a.opening + state.items.reduce(function (s, x) {
+        if (isTransfer(x)) return s + (x.toAccountId === id ? x.amount : 0) - (x.accountId === id ? x.amount : 0);
+        return x.accountId === id ? s + (isIncome(x) ? x.amount : -x.amount) : s;
+      }, 0);
+    }
+
+    function itemsInMonth(month) {
+      return state.items.filter(function (x) { return x.date.slice(0, 7) === month; });
+    }
+
+    /* Opérations d'un mois, les plus récentes d'abord, filtrées par catégorie et/ou compte (vides = tout). */
+    function itemsForMonth(month, filter) {
+      filter = filter || {};
+      return itemsInMonth(month).filter(function (x) {
+        return (!filter.category || x.cat === filter.category) && (!filter.accountId || touches(x, filter.accountId));
+      }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    }
+
+    /* État du budget par rapport aux dépenses du mois : 'none' (pas de budget), 'ok', 'warn' (>= 80 %), 'over'. */
+    function budgetStatus(spent) {
+      var b = budget();
+      if (b <= 0) return { amount: 0, percent: 0, status: 'none', remaining: 0, overBy: 0 };
+      var status = spent > b ? 'over' : spent >= b * 0.8 ? 'warn' : 'ok';
+      return { amount: b, percent: Math.min(100, Math.round(spent / b * 100)), status: status, remaining: b - spent, overBy: spent - b };
+    }
+
+    /* Résumé d'un mois. Les transferts ne comptent ni comme dépense ni comme revenu. */
+    function summary(month) {
+      var inMonth = itemsInMonth(month);
+      var expenses = inMonth.filter(isExpense);
+      var expense = expenses.reduce(function (s, x) { return s + x.amount; }, 0);
+      var income = inMonth.filter(isIncome).reduce(function (s, x) { return s + x.amount; }, 0);
+      var byCat = {};
+      expenses.forEach(function (x) { byCat[x.cat] = (byCat[x.cat] || 0) + x.amount; });
+      var byCategory = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; }).map(function (cat) {
+        return { category: cat, amount: byCat[cat], share: expense ? byCat[cat] / expense : 0 };
+      });
+      return { expense: expense, income: income, net: income - expense, byCategory: byCategory, budget: budgetStatus(expense) };
+    }
+
+    /* Une ligne par compte : solde actuel, revenus et dépenses du mois (transferts exclus). */
+    function accountStats(month) {
+      var inMonth = itemsInMonth(month);
+      var total = 0;
+      var list = state.accounts.map(function (a) {
+        var bal = balance(a.id);
+        total += bal;
+        return {
+          account: a,
+          balance: bal,
+          monthExpense: inMonth.reduce(function (s, x) { return x.accountId === a.id && isExpense(x) ? s + x.amount : s; }, 0),
+          monthIncome: inMonth.reduce(function (s, x) { return x.accountId === a.id && isIncome(x) ? s + x.amount : s; }, 0)
+        };
+      });
+      return { list: list, total: total };
+    }
+
+    /* Combien d'opérations (dont combien de transferts) seraient supprimées avec ce compte. */
+    function relatedCount(accountId) {
+      var related = state.items.filter(function (x) { return touches(x, accountId); });
+      return { operations: related.length, transfers: related.filter(isTransfer).length };
+    }
+
+    /* ---------------- Comptes ---------------- */
+    function addAccount(name, opening) {
+      name = String(name || '').trim();
+      if (!name) return { ok: false, error: 'name-empty' };
+      if (state.accounts.some(function (a) { return a.name.toLowerCase() === name.toLowerCase(); })) return { ok: false, error: 'name-duplicate' };
+      if (opening === null || !Number.isInteger(opening)) return { ok: false, error: 'invalid-opening' };
+      var a = { id: U.uid(), name: name.slice(0, 40), opening: opening };
+      state.accounts.push(a);
+      commit();
+      return { ok: true, account: a };
+    }
+
+    function setOpening(id, cents) {
+      var a = account(id);
+      if (!a || !Number.isInteger(cents)) return { ok: false, error: 'invalid-opening' };
+      a.opening = cents;
+      commit();
+      return { ok: true };
+    }
+
+    /* Supprime le compte ET toutes les opérations qui le touchent (transferts compris).
+     * Renvoie un « reçu » à donner à undo() pour tout rétablir. */
+    function removeAccount(id) {
+      var i = state.accounts.findIndex(function (a) { return a.id === id; });
+      if (i < 0) return null;
+      var removed = [];
+      state.items.forEach(function (x, idx) { if (touches(x, id)) removed.push({ item: x, index: idx }); });
+      var receipt = { kind: 'account', account: state.accounts[i], index: i, items: removed };
+      state.accounts.splice(i, 1);
+      state.items = state.items.filter(function (x) { return !touches(x, id); });
+      commit();
+      return receipt;
+    }
+
+    /* ---------------- Opérations ---------------- */
+    /* fields : { type, date, amount (centimes ou null), accountId, toAccountId, category, label } */
+    function addItem(fields) {
+      var type = fields.type === 'income' || fields.type === 'transfer' ? fields.type : 'expense';
+      if (!account(fields.accountId)) return { ok: false, error: 'no-account' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.date || '')) return { ok: false, error: 'invalid-date' };
+      if (!Number.isInteger(fields.amount) || fields.amount <= 0) return { ok: false, error: 'invalid-amount' };
+      var label = String(fields.label || '').trim().slice(0, 80);
+      var item;
+      if (type === 'transfer') {
+        if (state.accounts.length < 2) return { ok: false, error: 'need-two-accounts' };
+        if (!account(fields.toAccountId) || fields.toAccountId === fields.accountId) return { ok: false, error: 'same-account' };
+        item = { id: U.uid(), type: 'transfer', date: fields.date, amount: fields.amount, cat: TRANSFER_CATEGORY, label: label, accountId: fields.accountId, toAccountId: fields.toAccountId };
+      } else {
+        var list = categoriesFor(type);
+        var cat = list.indexOf(fields.category) >= 0 ? fields.category : list[list.length - 1];
+        item = { id: U.uid(), type: type, date: fields.date, amount: fields.amount, cat: cat, label: label, accountId: fields.accountId };
+      }
+      state.items.push(item);
+      commit();
+      return { ok: true, item: item };
+    }
+
+    /* Supprime une opération. Renvoie un reçu pour undo(), ou null si elle n'existe pas. */
+    function removeItem(id) {
+      var i = state.items.findIndex(function (x) { return x.id === id; });
+      if (i < 0) return null;
+      var receipt = { kind: 'item', item: state.items[i], index: i };
+      state.items.splice(i, 1);
+      commit();
+      return receipt;
+    }
+
+    /* Annule une suppression à partir de son reçu (opération seule, ou compte avec ses opérations). */
+    function undo(receipt) {
+      if (!receipt) return false;
+      if (receipt.kind === 'account') {
+        state.accounts.splice(Math.min(receipt.index, state.accounts.length), 0, receipt.account);
+        receipt.items.forEach(function (r) { state.items.splice(Math.min(r.index, state.items.length), 0, r.item); });
+      } else {
+        state.items.splice(Math.min(receipt.index, state.items.length), 0, receipt.item);
+      }
+      commit();
+      return true;
+    }
+
+    /* ---------------- Budget et exemples ---------------- */
+    function setBudget(cents) {
+      state.budget = Number.isInteger(cents) && cents > 0 ? cents : 0;
+      commit();
+    }
+
+    /* Retire les exemples. Un compte d'exemple qui contient une vraie opération est conservé. */
+    function clearExamples() {
+      state.items = state.items.filter(function (x) { return !x.ex; });
+      state.accounts = state.accounts.filter(function (a) {
+        if (!a.ex) return true;
+        if (state.items.some(function (x) { return touches(x, a.id); })) { delete a.ex; return true; }
+        return false;
+      });
+      commit();
+    }
+
+    /* ---------------- Sauvegarde / restauration (texte JSON) ---------------- */
+    function exportJSON() {
+      return JSON.stringify({
+        budget: budget(),
+        accounts: state.accounts.map(function (a) { return { id: a.id, name: a.name, opening: a.opening }; }),
+        items: state.items.map(function (x) {
+          return { type: x.type, date: x.date, amount: x.amount, accountId: x.accountId, toAccountId: x.toAccountId, cat: x.cat, label: x.label };
+        })
+      }, null, 2);
+    }
+
+    /* Remplace TOUT par le contenu d'une sauvegarde. Si le texte est invalide, rien ne change. */
+    function importJSON(text) {
+      try {
+        var data = JSON.parse(text);
+        if (!data || !Array.isArray(data.items)) throw new Error('format');
+        var accs = [];
+        if (Array.isArray(data.accounts)) {
+          data.accounts.forEach(function (a) {
+            if (!(a && typeof a.id === 'string' && typeof a.name === 'string' && Number.isInteger(a.opening))) throw new Error('comptes');
+            accs.push({ id: a.id, name: a.name.slice(0, 40), opening: a.opening });
+          });
+        }
+        var valid = data.items.every(function (x) {
+          return x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && Number.isInteger(x.amount) && x.amount > 0 &&
+            typeof x.cat === 'string' && typeof x.label === 'string';
+        });
+        if (!valid) throw new Error('lignes');
+        state = normalize({
+          budget: Number.isInteger(data.budget) && data.budget > 0 ? data.budget : 0,
+          accounts: accs,
+          items: data.items.map(function (x) {
+            var type = x.type === 'income' || x.type === 'transfer' ? x.type : 'expense';
+            var list = categoriesFor(type);
+            var item = {
+              id: U.uid(), type: type, date: x.date, amount: x.amount,
+              cat: list.indexOf(x.cat) >= 0 ? x.cat : list[list.length - 1],
+              label: x.label.slice(0, 80), accountId: x.accountId
+            };
+            if (type === 'transfer') item.toAccountId = x.toAccountId;
+            return item;
+          })
+        }, now);
+        commit();
+        return { ok: true, accounts: state.accounts.length, operations: state.items.length };
+      } catch (e) {
+        return { ok: false };
+      }
+    }
+
+    return {
+      onChange: bus.on,
+      accounts: accounts, account: account, items: items, budget: budget, hasExamples: hasExamples,
+      balance: balance, itemsForMonth: itemsForMonth, summary: summary, accountStats: accountStats, relatedCount: relatedCount,
+      addAccount: addAccount, setOpening: setOpening, removeAccount: removeAccount,
+      addItem: addItem, removeItem: removeItem, undo: undo,
+      setBudget: setBudget, clearExamples: clearExamples,
+      exportJSON: exportJSON, importJSON: importJSON
+    };
+  }
+
+  /* Règles et listes utiles aussi à la vue et au contrôleur (lecture seule). */
+  Ledger.EXPENSE_CATEGORIES = EXPENSE_CATEGORIES;
+  Ledger.INCOME_CATEGORIES = INCOME_CATEGORIES;
+  Ledger.TRANSFER_CATEGORY = TRANSFER_CATEGORY;
+  Ledger.categoriesFor = categoriesFor;
+  Ledger.isIncome = isIncome;
+  Ledger.isTransfer = isTransfer;
+  Ledger.isExpense = isExpense;
+
+  C.Ledger = Ledger;
+})(typeof window !== 'undefined' ? window : globalThis);
