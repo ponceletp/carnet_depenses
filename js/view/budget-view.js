@@ -276,7 +276,7 @@
         what.appendChild(el('span', 'cat', x.type === 'transfer'
           ? 'Transfert · ' + (x.fromName || '?') + ' → ' + (x.toName || '?')
           : x.category + ' · ' + (x.fromName || 'Compte supprimé')));
-        var income = x.type === 'income';
+        var income = x.type === 'income' || x.type === 'divest';   // l'argent entre sur le compte
         var amt = el('span', 'amt num' + (income ? ' inc' : ''), (income ? '+ ' : '') + F.cents(x.amount));
         var del = el('button', 'del', '×'); del.type = 'button';
         del.setAttribute('aria-label', 'Supprimer ' + (x.label || x.category));

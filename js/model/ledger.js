@@ -2,7 +2,7 @@
  * MODÈLE · ledger.js  (le « grand livre » : comptes, opérations, budget)
  *
  * Ce fichier contient toutes les règles de l'application de dépenses :
- *   - ce qu'est un compte, une dépense, un revenu, un transfert ;
+ *   - ce qu'est un compte, une dépense, un revenu, un transfert, un versement vers un placement ;
  *   - comment se calcule un solde ;
  *   - ce qu'on a le droit de faire (pas deux comptes du même nom, pas de transfert vers soi-même...).
  *
@@ -20,14 +20,27 @@
   var EXPENSE_CATEGORIES = ['Logement', 'Courses', 'Transport', 'Loisirs', 'Santé', 'Abonnements', 'Autre'];
   var INCOME_CATEGORIES = ['Salaire', 'Allocations', 'Remboursement', 'Autre revenu'];
   var TRANSFER_CATEGORY = 'Transfert';
+  var INVEST_CATEGORY = 'Placement';
 
-  /* ---------- Règles sur le type d'une opération ---------- */
+  /* ---------- Règles sur le type d'une opération ----------
+   * expense  dépense              income   revenu
+   * transfer transfert entre deux de vos comptes
+   * invest   versement vers un placement (l'argent SORT du compte)
+   * divest   retrait d'un placement      (l'argent ENTRE sur le compte)
+   * Comme les transferts, invest et divest ne comptent ni comme dépense ni comme revenu : l'argent ne fait que
+   * changer de poche. Ils sont créés depuis l'onglet « Placements » (suivi réel). */
+  var TYPES = ['expense', 'income', 'transfer', 'invest', 'divest'];
+  function typeOf(t) { return TYPES.indexOf(t) >= 0 ? t : 'expense'; }
   function isIncome(x) { return x.type === 'income'; }
   function isTransfer(x) { return x.type === 'transfer'; }
-  function isExpense(x) { return x.type !== 'income' && x.type !== 'transfer'; }
+  function isInvestment(x) { return x.type === 'invest' || x.type === 'divest'; }
+  function isExpense(x) { return typeOf(x.type) === 'expense'; }
+  /* L'opération fait-elle ENTRER de l'argent sur son compte (accountId) ? */
+  function isInflow(x) { return x.type === 'income' || x.type === 'divest'; }
   function touches(x, accountId) { return x.accountId === accountId || x.toAccountId === accountId; }
   function categoriesFor(type) {
-    return type === 'income' ? INCOME_CATEGORIES : type === 'transfer' ? [TRANSFER_CATEGORY] : EXPENSE_CATEGORIES;
+    return type === 'income' ? INCOME_CATEGORIES : type === 'transfer' ? [TRANSFER_CATEGORY]
+      : type === 'invest' || type === 'divest' ? [INVEST_CATEGORY] : EXPENSE_CATEGORIES;
   }
   function findAccount(list, id) {
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
@@ -89,7 +102,7 @@
         (findAccount(s.accounts, x.accountId) && findAccount(s.accounts, x.toAccountId) && x.accountId !== x.toAccountId);
     });
     s.items.forEach(function (x) {
-      x.type = x.type === 'income' || x.type === 'transfer' ? x.type : 'expense';
+      x.type = typeOf(x.type);
       if (!findAccount(s.accounts, x.accountId)) {
         var a = s.accounts[0];
         if (!a) { a = { id: U.uid(), name: 'Compte courant', opening: 0 }; s.accounts.push(a); }
@@ -115,10 +128,12 @@
       bus.emit();
     }
     function account(id) { return findAccount(state.accounts, id); }
+    function findItem(id) { for (var i = 0; i < state.items.length; i++) if (state.items[i].id === id) return state.items[i]; return null; }
 
     /* ---------------- Lecture (ne rien modifier dans ce qui est renvoyé) ---------------- */
     function accounts() { return state.accounts.slice(); }
     function items() { return state.items.slice(); }
+    function item(id) { return findItem(id); }
     function budget() { return state.budget || 0; }
     function hasExamples() {
       return state.items.some(function (x) { return x.ex; }) || state.accounts.some(function (a) { return a.ex; });
@@ -130,7 +145,7 @@
       if (!a) return 0;
       return a.opening + state.items.reduce(function (s, x) {
         if (isTransfer(x)) return s + (x.toAccountId === id ? x.amount : 0) - (x.accountId === id ? x.amount : 0);
-        return x.accountId === id ? s + (isIncome(x) ? x.amount : -x.amount) : s;
+        return x.accountId === id ? s + (isInflow(x) ? x.amount : -x.amount) : s;
       }, 0);
     }
 
@@ -154,7 +169,7 @@
       return { amount: b, percent: Math.min(100, Math.round(spent / b * 100)), status: status, remaining: b - spent, overBy: spent - b };
     }
 
-    /* Résumé d'un mois. Les transferts ne comptent ni comme dépense ni comme revenu. */
+    /* Résumé d'un mois. Les transferts et les mouvements vers ou depuis un placement ne comptent ni comme dépense ni comme revenu. */
     function summary(month) {
       var inMonth = itemsInMonth(month);
       var expenses = inMonth.filter(isExpense);
@@ -228,7 +243,7 @@
     /* ---------------- Opérations ---------------- */
     /* fields : { type, date, amount (centimes ou null), accountId, toAccountId, category, label } */
     function addItem(fields) {
-      var type = fields.type === 'income' || fields.type === 'transfer' ? fields.type : 'expense';
+      var type = typeOf(fields.type);
       if (!account(fields.accountId)) return { ok: false, error: 'no-account' };
       if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.date || '')) return { ok: false, error: 'invalid-date' };
       if (!Number.isInteger(fields.amount) || fields.amount <= 0) return { ok: false, error: 'invalid-amount' };
@@ -320,7 +335,7 @@
           budget: Number.isInteger(data.budget) && data.budget > 0 ? data.budget : 0,
           accounts: accs,
           items: data.items.map(function (x) {
-            var type = x.type === 'income' || x.type === 'transfer' ? x.type : 'expense';
+            var type = typeOf(x.type);
             var list = categoriesFor(type);
             var item = {
               id: U.uid(), type: type, date: x.date, amount: x.amount,
@@ -340,7 +355,7 @@
 
     return {
       onChange: bus.on,
-      accounts: accounts, account: account, items: items, budget: budget, hasExamples: hasExamples,
+      accounts: accounts, account: account, items: items, item: item, budget: budget, hasExamples: hasExamples,
       balance: balance, itemsForMonth: itemsForMonth, summary: summary, accountStats: accountStats, relatedCount: relatedCount,
       addAccount: addAccount, setOpening: setOpening, removeAccount: removeAccount,
       addItem: addItem, removeItem: removeItem, undo: undo,
@@ -353,10 +368,13 @@
   Ledger.EXPENSE_CATEGORIES = EXPENSE_CATEGORIES;
   Ledger.INCOME_CATEGORIES = INCOME_CATEGORIES;
   Ledger.TRANSFER_CATEGORY = TRANSFER_CATEGORY;
+  Ledger.INVEST_CATEGORY = INVEST_CATEGORY;
   Ledger.categoriesFor = categoriesFor;
   Ledger.isIncome = isIncome;
   Ledger.isTransfer = isTransfer;
   Ledger.isExpense = isExpense;
+  Ledger.isInvestment = isInvestment;
+  Ledger.isInflow = isInflow;
 
   C.Ledger = Ledger;
 })(typeof window !== 'undefined' ? window : globalThis);

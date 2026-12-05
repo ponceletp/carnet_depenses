@@ -3,7 +3,7 @@ var fs = require('fs'), vm = require('vm'), path = require('path');
 var root = path.join(__dirname, '..', 'js') + path.sep;
 var ctx = vm.createContext({ console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -170,6 +170,72 @@ PF.setGlobal({ horizon: 18, unit: 'months', inflation: 3 }); ok(PF.months() === 
 PF.removePlacement(PF.placements()[0].id); ok(PF.placements().length === 7, 'retirer un placement');
 var st = C.Storage.memory(); var P1 = new C.Portfolio(st); P1.setGlobal({ horizon: 5, unit: 'years' });
 ok(new C.Portfolio(st).horizon().value === 5, 'les placements sont retrouvés après rechargement');
+
+
+/* ---------- Grand livre : versements vers un placement (invest) et retraits (divest) ---------- */
+var LI = new C.Ledger(C.Storage.memory(), NOW);
+var acc = LI.accounts()[0], b0 = LI.balance(acc.id), exp0 = LI.summary(m).expense, inc0 = LI.summary(m).income;
+var inv = LI.addItem({ type: 'invest', date: '2026-11-10', amount: 50000, accountId: acc.id, label: 'Versement · ETF' });
+ok(inv.ok && inv.item.cat === 'Placement' && LI.balance(acc.id) === b0 - 50000, 'versement vers un placement : le compte baisse de 500 €');
+LI.addItem({ type: 'divest', date: '2026-11-11', amount: 20000, accountId: acc.id, label: 'Retrait · ETF' });
+ok(LI.balance(acc.id) === b0 - 30000, 'retrait d\'un placement : le compte remonte de 200 €');
+ok(LI.summary(m).expense === exp0 && LI.summary(m).income === inc0, 'ni dépense ni revenu : le budget du mois ne change pas');
+ok(LI.item(inv.item.id).type === 'invest', 'item(id) retrouve une opération');
+var LI2 = new C.Ledger(C.Storage.memory(), NOW); LI2.importJSON(LI.exportJSON());
+ok(LI2.balance(LI2.accounts()[0].id) === LI.balance(acc.id), 'sauvegarde / restauration : les mouvements de placement sont conservés');
+
+/* ---------- Suivi réel : calculs (tracking.js) ---------- */
+var TR = C.Tracking;
+var es = [
+  { type: 'deposit', date: '2025-01-01', amount: 100000 },
+  { type: 'value', date: '2025-06-30', amount: 104000 },
+  { type: 'deposit', date: '2025-07-01', amount: 50000 },
+  { type: 'value', date: '2026-01-01', amount: 160000 }
+];
+var p1 = TR.position(es, '2025-07-15');
+ok(p1.value === 154000 && p1.estimated && p1.lastValueDate === '2025-06-30', 'valeur estimée = dernier relevé + versements faits depuis');
+ok(p1.netInvested === 150000 && p1.gain === 4000, 'gain = valeur - versé net');
+var p2 = TR.position(es, '2026-01-01');
+ok(p2.value === 160000 && !p2.estimated && p2.gain === 10000 && near(p2.gainPct, 10000 / 150000), 'jour du relevé : valeur exacte, gain 100 € (6,7 %)');
+ok(TR.position(es, '2024-12-31').value === 0 && !TR.position(es, '2024-12-31').estimated, 'avant la première ligne : rien');
+var noVal = TR.position([{ type: 'deposit', date: '2025-01-01', amount: 5000 }, { type: 'withdrawal', date: '2025-02-01', amount: 1000 }], '2025-03-01');
+ok(noVal.value === 4000 && noVal.gain === 0 && !noVal.hasValue, 'sans relevé : valeur = versé - retiré, gain nul');
+var simple = TR.annualized([[{ type: 'deposit', date: '2025-01-01', amount: 100000 }, { type: 'value', date: '2026-01-01', amount: 105000 }]], '2026-01-01');
+ok(near(simple.rate, 0.05, 1e-6) && simple.days === 365, '1 000 € devenus 1 050 € en un an : 5 % par an');
+var two = TR.annualized([[{ type: 'deposit', date: '2024-01-01', amount: 100000 }, { type: 'value', date: '2026-01-01', amount: 121000 }]], '2026-01-01');
+ok(near(two.rate, 0.1, 1e-3), '1 000 € devenus 1 210 € en deux ans : 10 % par an');
+ok(TR.annualized([[{ type: 'deposit', date: '2026-11-01', amount: 100 }]], '2026-11-15').rate === null, 'moins de 30 jours : pas de rendement annualisé');
+var loss = TR.annualized([[{ type: 'deposit', date: '2025-01-01', amount: 100000 }, { type: 'value', date: '2026-01-01', amount: 90000 }]], '2026-01-01');
+ok(near(loss.rate, -0.1, 1e-6), 'perte : -10 % par an');
+var ser = TR.series([es], '2025-03-10');
+ok(ser.length === 3 && ser[0].date === '2025-01-31' && ser[2].date === '2025-03-10' && ser[2].value === 100000, 'évolution : un point par fin de mois, le dernier à la date choisie');
+
+/* ---------- Suivi réel : le modèle (holdings.js) ---------- */
+var hs = C.Storage.memory();
+var H = new C.Holdings(hs, NOW);
+ok(H.holdings().length === 0, 'aucun placement réel au départ');
+var etf = H.addHolding('ETF Monde').holding, av = H.addHolding('Assurance-vie').holding;
+ok(H.addHolding(' etf monde ').error === 'name-duplicate' && H.addHolding('').error === 'name-empty', 'refus : nom vide ou déjà pris');
+ok(H.checkEntry({ holdingId: etf.id, type: 'deposit', date: '2026-12-01', amount: 100 }) === 'future-date', 'refus : date dans le futur');
+ok(H.checkEntry({ holdingId: etf.id, type: 'deposit', date: '2026-11-01', amount: 0 }) === 'invalid-amount', 'refus : versement de 0 €');
+ok(H.checkEntry({ holdingId: etf.id, type: 'value', date: '2026-11-01', amount: 0 }) === null, 'un relevé à 0 € est accepté');
+ok(H.checkEntry({ holdingId: 'x', type: 'deposit', date: '2026-11-01', amount: 100 }) === 'no-holding', 'refus : placement inconnu');
+H.addEntry({ holdingId: etf.id, type: 'deposit', date: '2025-11-15', amount: 300000, ledgerItemId: 'abc' });
+H.addEntry({ holdingId: etf.id, type: 'value', date: '2026-11-15', amount: 330000 });
+H.addEntry({ holdingId: av.id, type: 'deposit', date: '2025-11-15', amount: 100000 });
+H.addEntry({ holdingId: av.id, type: 'value', date: '2026-11-15', amount: 102000 });
+var sm = H.summary('2026-11-15');
+ok(sm.total.value === 432000 && sm.total.netInvested === 400000 && sm.total.gain === 32000, 'total : 4 320 € pour 4 000 € versés');
+ok(near(sm.list[0].share, 330000 / 432000) && near(sm.list[0].annual.rate, 0.1, 1e-6), 'répartition et rendement de l\'ETF (10 %)');
+ok(near(sm.annual.rate, 0.08, 1e-6), 'rendement annualisé du total : 8 %');
+ok(H.entries()[0].type === 'value' && H.entries(etf.id).length === 2, 'historique : plus récent d\'abord, filtre par placement');
+ok(new C.Holdings(hs, NOW).entries(etf.id)[1].ledgerItemId === 'abc', 'le lien vers le compte est retrouvé après rechargement');
+var rc = H.removeHolding(etf.id);
+ok(H.holdings().length === 1 && H.entries().length === 2 && rc.entries.length === 2, 'supprimer un placement supprime son historique');
+H.undo(rc);
+ok(H.holdings().length === 2 && H.entries().length === 4, 'annuler la suppression rétablit tout');
+var re = H.removeEntry(H.entries(av.id)[0].id); H.undo(re);
+ok(H.entries().length === 4, 'supprimer puis rétablir une ligne');
 
 console.log(fails ? ('\nÉCHECS : ' + fails) : '\nTOUS LES TESTS DU MODÈLE PASSENT');
 process.exit(fails ? 1 : 0);

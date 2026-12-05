@@ -242,3 +242,15 @@ form.scform .field { flex: 1 1 200px; }
 .pl .field input, .pl .field select { background: var(--surface); }
 .tag { display: inline-block; font-size: 0.7rem; background: var(--surface-2); color: var(--muted); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; font-weight: 400; }
 table.t tr.total-row td { font-weight: 600; border-top: 2px solid var(--line); }
+
+/* ---------- Onglet « Placements » : suivi réel ---------- */
+.subnav { display: inline-flex; align-self: flex-start; gap: 4px; padding: 4px; background: var(--surface-2); border-radius: 10px; }
+.subtab { border: 0; background: transparent; padding: 7px 14px; border-radius: 7px; cursor: pointer; color: var(--muted); font-weight: 500; }
+.subtab:hover { color: var(--fg); }
+.subtab[aria-pressed="true"] { background: var(--surface); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.summary .kv { margin-top: 10px; font-size: 0.9rem; }
+.kv dd.pos, .acc .pos { color: var(--ok); }
+.kv dd.neg, .acc .neg { color: var(--crit); }
+.acc .gain { font-weight: 600; font-size: 0.9rem; }
+.acc .bal.est::after { content: " (estimée)"; font-family: var(--font-body); font-size: 0.75rem; font-weight: 400; color: var(--muted); }
+.row .amt.val { color: var(--muted); font-weight: 500; }

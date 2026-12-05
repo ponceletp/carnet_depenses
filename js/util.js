@@ -64,6 +64,9 @@
   var pctFmt = new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 1 });
   var monthFmt = new Intl.DateTimeFormat('fr-BE', { month: 'long', year: 'numeric' });
   var dayFmt = new Intl.DateTimeFormat('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' });
+  var dateFmt = new Intl.DateTimeFormat('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' });
+  var shortMonthFmt = new Intl.DateTimeFormat('fr-BE', { month: 'short', year: '2-digit' });
+  function isoDate(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 
   C.Format = {
     cents: function (c) { return eurFmt.format(c / 100); },            // 1250 -> « 12,50 € »
@@ -72,6 +75,8 @@
     percent: function (v) { return pctFmt.format(v); },                // 3.55 -> « 3,6 »
     signedCents: function (c) { return (c > 0 ? '+ ' : c < 0 ? '− ' : '') + eurFmt.format(Math.abs(c) / 100); },
     month: function (m) { return monthFmt.format(U.monthDate(m)); },
-    day: function (iso) { var p = iso.split('-'); return dayFmt.format(new Date(+p[0], +p[1] - 1, +p[2])); }
+    day: function (iso) { return dayFmt.format(isoDate(iso)); },
+    date: function (iso) { return dateFmt.format(isoDate(iso)); },              // « 5 déc. 2026 »
+    shortMonth: function (iso) { return shortMonthFmt.format(isoDate(iso)); }   // « déc. 26 »
   };
 })(typeof window !== 'undefined' ? window : globalThis);

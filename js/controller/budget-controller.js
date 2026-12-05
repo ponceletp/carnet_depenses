@@ -90,7 +90,8 @@
         groups: [
           { label: 'Dépenses', categories: Ledger.EXPENSE_CATEGORIES },
           { label: 'Revenus', categories: Ledger.INCOME_CATEGORIES },
-          { label: 'Transferts', categories: [Ledger.TRANSFER_CATEGORY] }
+          { label: 'Transferts', categories: [Ledger.TRANSFER_CATEGORY] },
+          { label: 'Placements', categories: [Ledger.INVEST_CATEGORY] }
         ],
         accounts: accountOptions(),
         category: ui.filterCategory,
@@ -123,7 +124,9 @@
       if (receipt.kind === 'account') {
         return receipt.items.length ? 'Compte supprimé avec ses ' + receipt.items.length + ' opération(s)' : 'Compte supprimé';
       }
-      return receipt.item.type === 'income' ? 'Revenu supprimé' : receipt.item.type === 'transfer' ? 'Transfert supprimé' : 'Dépense supprimée';
+      var t = receipt.item.type;
+      return t === 'income' ? 'Revenu supprimé' : t === 'transfer' ? 'Transfert supprimé'
+        : t === 'invest' || t === 'divest' ? 'Mouvement de placement supprimé (le placement garde sa ligne)' : 'Dépense supprimée';
     }
 
     function deleteAccount(id) {

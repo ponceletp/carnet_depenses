@@ -44,17 +44,21 @@ js/model/loan.js                 les mathématiques du prêt (fonctions pures)
 js/model/simulation.js           les paramètres d'une simulation immobilière et les scénarios enregistrés
 js/model/invest.js               les mathématiques des placements (capitalisation, dividendes, taxe, inflation)
 js/model/portfolio.js            la liste des placements simulés (8 au plus), la durée, l'inflation
+js/model/tracking.js             les mathématiques du suivi RÉEL (valeur à une date, gain, rendement annualisé, évolution)
+js/model/holdings.js             vos placements réels et leur historique (versements, retraits, relevés)
 
 js/view/dom.js                   petits outils pour fabriquer des éléments de page
 js/view/budget-view.js           l'onglet « Mes comptes »
 js/view/simulation-view.js       l'onglet « Simulation immobilière » (dont le graphique)
-js/view/invest-view.js           l'onglet « Placements »
+js/view/invest-view.js           l'onglet « Placements », partie « Simulation »
+js/view/tracking-view.js         l'onglet « Placements », partie « Mes placements réels »
 js/view/charts.js                le graphique en barres, partagé par les deux simulations
 js/view/tabs-view.js             les trois onglets
 
 js/controller/budget-controller.js
 js/controller/simulation-controller.js
 js/controller/invest-controller.js
+js/controller/tracking-controller.js   relie le suivi réel à ses données ET aux comptes (versements débités)
 js/main.js                       assemble le tout au démarrage
 
 package.json                     les commandes du projet (npm test, npm run build)
@@ -77,9 +81,21 @@ Règle simple pour s'y retrouver : si le code parle de **données ou de règles*
 
 ## Vos données
 
-Elles sont enregistrées dans le navigateur (`localStorage`, clés `carnet-depenses-v1`, `carnet-simulation-v1` et `carnet-placements-v1`), exactement comme avant : elles sont retrouvées telles quelles. Elles ne passent pas d'un navigateur ou d'un appareil à l'autre : utilisez « Sauvegarde et restauration » pour les déplacer.
+Elles sont enregistrées dans le navigateur (`localStorage`, clés `carnet-depenses-v1`, `carnet-simulation-v1`, `carnet-placements-v1` et `carnet-suivi-placements-v1`), exactement comme avant : elles sont retrouvées telles quelles. Elles ne passent pas d'un navigateur ou d'un appareil à l'autre : utilisez « Sauvegarde et restauration » pour les déplacer.
 
-## L'onglet « Placements »
+## L'onglet « Placements » : mes placements réels
+
+Pour suivre l'argent que vous avez vraiment placé. Trois sortes d'opérations :
+
+- **Versement** : vous ajoutez de l'argent. Il est retiré du compte choisi dans « Mes comptes » (opération « Placement », qui ne compte ni comme dépense ni dans le budget). Choisissez « Aucun » pour un versement ancien déjà compté ailleurs.
+- **Retrait** : vous reprenez de l'argent. Il est ajouté au compte choisi.
+- **Relevé** : la valeur totale du placement à une date, lue sur votre relevé ou votre application. Rien ne bouge dans vos comptes.
+
+Le résumé se calcule à la date de votre choix : valeur, versé net (versements moins retraits), gain ou perte, rendement annualisé (qui tient compte de la date de chaque versement, comme la fonction XIRR des tableurs), répartition et évolution mois par mois. Entre deux relevés, la valeur est **estimée** : dernier relevé, plus les versements et moins les retraits faits depuis.
+
+Supprimer un versement ou un placement retire aussi les mouvements correspondants de vos comptes (bouton « Annuler » pendant quelques secondes). La « Sauvegarde et restauration » de « Mes comptes » ne contient pas encore cet historique.
+
+## L'onglet « Placements » : simulation
 
 Chaque placement a un type : **capitalisation** (les gains sont réinvestis et produisent eux-mêmes des gains) ou **dividendes** (le capital ne grandit pas ; les dividendes sont versés chaque mois, trimestre, semestre ou année). Hypothèses du calcul, toutes dans `js/model/invest.js` :
 

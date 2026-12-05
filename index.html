@@ -219,6 +219,97 @@
   </div>
 
   <div class="view" id="view-invest" role="tabpanel" aria-labelledby="tab-invest" hidden>
+    <div class="subnav" role="group" aria-label="Partie de l'onglet Placements">
+      <button class="subtab" type="button" id="sub-real" aria-pressed="true">Mes placements réels</button>
+      <button class="subtab" type="button" id="sub-sim" aria-pressed="false">Simulation</button>
+    </div>
+
+    <!-- ===== Suivi réel ===== -->
+    <div class="view" id="invest-real">
+    <section class="panel summary" aria-label="Résumé de mes placements">
+      <div class="total">
+        <div class="k">Valeur de mes placements</div>
+        <div class="v num" id="t-total">0,00 €</div>
+        <div class="sub" id="t-sub"></div>
+      </div>
+      <div class="budget">
+        <label for="t-date">À la date du
+          <input id="t-date" type="date">
+        </label>
+        <dl class="kv num" id="t-kv"></dl>
+      </div>
+    </section>
+    <div class="callout" id="t-notes" hidden></div>
+
+    <section class="panel" id="t-evolution" aria-label="Évolution de mes placements">
+      <div class="panel-head">
+        <h2>Évolution</h2>
+        <span class="sum">Fin de chaque mois, jusqu'à la date choisie</span>
+      </div>
+      <div class="chart" id="t-chart"></div>
+      <div class="legend">
+        <span><i class="sw" style="background: var(--accent)"></i>Valeur des placements</span>
+        <span><i class="sw" style="background: var(--s2)"></i>Montant versé (moins les retraits)</span>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Mes placements">
+      <div class="panel-head">
+        <h2>Mes placements</h2>
+        <span class="sum">Situation à la date choisie</span>
+      </div>
+      <ul class="accounts" id="t-holdings"></ul>
+      <form class="newacc" id="t-holding-form" novalidate>
+        <label class="field"><span>Nom du placement</span><input id="t-holding-name" type="text" maxlength="40" placeholder="ex. ETF Monde, assurance-vie, compte-titres"></label>
+        <button class="btn" type="submit">Ajouter un placement</button>
+        <p class="err" id="t-holding-err" role="alert"></p>
+      </form>
+    </section>
+
+    <div class="cols">
+      <div class="stack">
+        <section class="panel" aria-label="Ajouter une opération sur un placement">
+          <h2>Nouvelle opération</h2>
+          <form class="add" id="t-form" novalidate>
+            <fieldset class="seg full">
+              <legend>Type</legend>
+              <div class="opts">
+                <label><input type="radio" name="t-type" value="deposit" checked><span>Versement</span></label>
+                <label><input type="radio" name="t-type" value="withdrawal"><span>Retrait</span></label>
+                <label><input type="radio" name="t-type" value="value"><span>Relevé</span></label>
+              </div>
+            </fieldset>
+            <label class="field full"><span>Placement</span><select id="t-holding"></select></label>
+            <label class="field"><span>Date</span><input id="t-entry-date" type="date"></label>
+            <label class="field"><span id="t-amount-label">Montant versé (€)</span><input id="t-amount" class="num" type="text" inputmode="decimal" placeholder="100,00"></label>
+            <label class="field full" id="t-account-field"><span id="t-account-label">Débiter le compte</span><select id="t-account"></select></label>
+            <p class="note full" id="t-form-help"></p>
+            <p class="err full" id="t-err" role="alert"></p>
+            <button class="btn full" type="submit" id="t-submit">Ajouter le versement</button>
+          </form>
+        </section>
+
+        <section class="panel" aria-label="Répartition de mes placements">
+          <h2>Répartition</h2>
+          <ul class="bars" id="t-bars"></ul>
+        </section>
+      </div>
+
+      <section class="panel" aria-label="Historique des placements">
+        <div class="filters">
+          <h2>Historique</h2>
+          <div class="filter-group">
+            <select id="t-filter" aria-label="Filtrer par placement"></select>
+          </div>
+        </div>
+        <ul class="list" id="t-list"></ul>
+      </section>
+    </div>
+    <p class="note">La valeur n'est connue exactement qu'aux dates de vos relevés. Entre deux relevés, elle est estimée : dernier relevé, plus les versements et moins les retraits faits depuis. Le rendement annualisé tient compte de la date de chaque versement (méthode XIRR).</p>
+    </div>
+
+    <!-- ===== Simulation ===== -->
+    <div class="view" id="invest-sim" hidden>
     <p class="note">Simulation de placements, avec ou sans versements réguliers. Les rendements sont des hypothèses que vous saisissez : ce ne sont ni des prévisions ni un conseil en investissement. Les valeurs de départ sont des exemples à remplacer par les vôtres.</p>
 
     <section class="panel" aria-label="Durée et hypothèses">
@@ -272,10 +363,12 @@
         <div class="body"><div class="tablewrap"><table class="t num" id="i-periods"></table></div></div>
       </details>
     </section>
+    </div>
   </div>
 </div>
 
 <div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Annuler</button></div>
+<div class="toast" id="t-toast" role="status" hidden><span id="t-toast-text"></span><button type="button" id="t-toast-undo">Annuler</button></div>
 
 <!-- Ordre de chargement : outils, MODÈLE, VUE, CONTRÔLEUR, puis le point de départ. -->
 <script src="js/util.js"></script>
@@ -286,17 +379,21 @@
 <script src="js/model/simulation.js"></script>
 <script src="js/model/invest.js"></script>
 <script src="js/model/portfolio.js"></script>
+<script src="js/model/tracking.js"></script>
+<script src="js/model/holdings.js"></script>
 
 <script src="js/view/dom.js"></script>
 <script src="js/view/charts.js"></script>
 <script src="js/view/budget-view.js"></script>
 <script src="js/view/simulation-view.js"></script>
 <script src="js/view/invest-view.js"></script>
+<script src="js/view/tracking-view.js"></script>
 <script src="js/view/tabs-view.js"></script>
 
 <script src="js/controller/budget-controller.js"></script>
 <script src="js/controller/simulation-controller.js"></script>
 <script src="js/controller/invest-controller.js"></script>
+<script src="js/controller/tracking-controller.js"></script>
 
 <script src="js/main.js"></script>
 </body>

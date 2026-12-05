@@ -5,7 +5,9 @@
  *   VUE          (js/view/*)        ce qui s'affiche
  *   CONTRÔLEUR   (js/controller/*)  le lien entre les deux
  *
- * Chaque onglet a son trio : Ledger + BudgetView + BudgetController, et Simulation + SimulationView + SimulationController.
+ * Chaque partie a son trio : Ledger + BudgetView + BudgetController, Simulation + SimulationView + SimulationController,
+ * Portfolio + InvestView + InvestController (simulation de placements), Holdings + TrackingView + TrackingController
+ * (placements réels ; ce contrôleur utilise aussi le Ledger pour débiter ou créditer les comptes).
  */
 (function () {
   var C = window.Carnet;
@@ -14,11 +16,13 @@
   var ledger = new C.Ledger(C.Storage.local('carnet-depenses-v1'));
   var simulation = new C.Simulation(C.Storage.local('carnet-simulation-v1'));
   var portfolio = new C.Portfolio(C.Storage.local('carnet-placements-v1'));
+  var holdings = new C.Holdings(C.Storage.local('carnet-suivi-placements-v1'));
 
   /* 2. Vues. */
   var budgetView = new C.BudgetView();
   var simulationView = new C.SimulationView();
   var investView = new C.InvestView();
+  var trackingView = new C.TrackingView();
   new C.TabsView();
 
   /* 3. Contrôleurs : ils relient chaque vue à son modèle, puis démarrent. */
@@ -26,8 +30,10 @@
   var simulationController = new C.SimulationController(simulation, simulationView, ledger, budgetController.currentMonth);
 
   var investController = new C.InvestController(portfolio, investView);
+  var trackingController = new C.TrackingController(holdings, ledger, trackingView);   // relie placements réels ET comptes
 
   budgetController.start();
   simulationController.start();
   investController.start();
+  trackingController.start();
 })();

@@ -1,0 +1,204 @@
+/*
+ * CONTRÔLEUR · tracking-controller.js  (onglet « Placements », partie « Mes placements réels »)
+ *
+ * Il relie la vue (tracking-view.js) à DEUX modèles :
+ *   - holdings : vos placements et leur historique (versements, retraits, relevés) ;
+ *   - ledger   : vos comptes. Un versement DÉBITE le compte choisi, un retrait le CRÉDITE.
+ * C'est lui, et lui seul, qui fait le lien entre les deux : les modèles ne se connaissent pas.
+ *
+ * Pour qu'un versement ne soit jamais enregistré à moitié, il vérifie d'abord la ligne (holdings.checkEntry),
+ * crée ensuite l'opération dans le compte, puis la ligne du placement avec l'identifiant de cette opération.
+ *
+ * État de l'écran gardé ici : date du résumé, type et placement choisis dans le formulaire, filtre de l'historique,
+ * placement en attente de confirmation de suppression, dernière suppression annulable.
+ */
+(function (root) {
+  var C = root.Carnet = root.Carnet || {};
+  var U = C.Util;
+
+  var MESSAGES = {
+    'no-holding': 'Ajoutez d\'abord un placement, puis choisissez-le.',
+    'invalid-type': 'Choisissez le type d\'opération.',
+    'invalid-date': 'Choisissez une date.',
+    'future-date': 'La date ne peut pas être dans le futur.',
+    'invalid-amount': 'Entrez un montant valide, par exemple 100,00.',
+    'invalid-value': 'Entrez la valeur du placement, par exemple 5250,00 (0 est accepté).',
+    'no-account': 'Ce compte n\'existe plus. Choisissez-en un autre.',
+    'name-empty': 'Donnez un nom au placement.',
+    'name-duplicate': 'Un placement porte déjà ce nom.',
+    'max': 'Vous avez atteint le nombre maximum de placements (' + C.Holdings.MAX_HOLDINGS + ').'
+  };
+
+  function TrackingController(holdings, ledger, view) {
+    var ui = {
+      date: holdings.today(),          // date du résumé
+      formType: 'deposit',
+      formHolding: '',
+      formAccount: null,               // null = le premier compte
+      filter: '',
+      confirmId: null,
+      lastUndo: null
+    };
+
+    /* ---------------- Préparer les données pour la vue ---------------- */
+    function renderForm() {
+      var list = holdings.holdings();
+      if (!list.some(function (x) { return x.id === ui.formHolding; })) ui.formHolding = list.length ? list[0].id : '';
+      var accounts = ledger.accounts();
+      var accountId = ui.formAccount === '' ? '' : ledger.account(ui.formAccount) ? ui.formAccount : (accounts[0] ? accounts[0].id : '');
+      view.renderForm({
+        type: ui.formType,
+        holdings: list.map(function (x) { return { id: x.id, name: x.name }; }), holdingId: ui.formHolding,
+        accounts: accounts.map(function (a) { return { id: a.id, name: a.name }; }), accountId: accountId
+      });
+    }
+
+    /* Combien de lignes d'un placement sont reliées à une opération encore présente dans les comptes. */
+    function linkedItems(holdingId) {
+      return holdings.entries(holdingId).filter(function (e) { return e.ledgerItemId && ledger.item(e.ledgerItemId); });
+    }
+
+    function buildViewModel() {
+      var s = holdings.summary(ui.date);
+      if (ui.filter && !holdings.holding(ui.filter)) ui.filter = '';
+      var rows = holdings.entries(ui.filter);
+      return {
+        date: s.date,
+        hasHoldings: s.list.length > 0,
+        total: s.total,
+        annual: s.annual,
+        cards: s.list.map(function (x) {
+          return {
+            id: x.holding.id, name: x.holding.name, position: x.position, annual: x.annual, share: x.share, count: x.count,
+            confirm: ui.confirmId === x.holding.id, linked: ui.confirmId === x.holding.id ? linkedItems(x.holding.id).length : 0
+          };
+        }),
+        points: holdings.series(ui.date),
+        filter: { holdings: holdings.holdings(), selected: ui.filter },
+        rows: rows.map(function (e) {
+          var item = e.ledgerItemId ? ledger.item(e.ledgerItemId) : null;
+          var acc = item ? ledger.account(item.accountId) : null;
+          var h = holdings.holding(e.holdingId);
+          return {
+            id: e.id, date: e.date, type: e.type, amount: e.amount, holdingName: h ? h.name : '?',
+            accountName: acc ? acc.name : null, linkLost: !!e.ledgerItemId && !item
+          };
+        }),
+        rowsEmpty: rows.length ? null : ui.filter ? 'filter' : 'none'
+      };
+    }
+
+    function render() {
+      renderForm();
+      view.render(buildViewModel());
+    }
+
+    /* ---------------- Suppressions (avec « Annuler ») ----------------
+     * Un reçu combiné : celui du modèle des placements, plus ceux des opérations retirées des comptes. */
+    function removeLinked(entries) {
+      var receipts = [];
+      entries.forEach(function (e) {
+        if (e.ledgerItemId && ledger.item(e.ledgerItemId)) {
+          var r = ledger.removeItem(e.ledgerItemId);
+          if (r) receipts.push(r);
+        }
+      });
+      return receipts;
+    }
+
+    var handlers = {
+      onTypeChange: function (type) {
+        ui.formType = type;
+        view.setEntryError('');
+        renderForm();
+      },
+
+      onPickHolding: function (id) { ui.formHolding = id; renderForm(); },
+
+      onSubmitEntry: function (raw) {
+        ui.formType = raw.type; ui.formHolding = raw.holdingId; ui.formAccount = raw.accountId;
+        var isValue = raw.type === 'value';
+        var amount = U.parseCents(raw.amount, { allowZero: isValue });
+        var fields = { holdingId: raw.holdingId, type: raw.type, date: raw.date, amount: amount };
+        var err = holdings.checkEntry(fields);
+        if (err) { view.setEntryError(MESSAGES[err === 'invalid-amount' && isValue ? 'invalid-value' : err]); return; }
+
+        if (!isValue && raw.accountId) {
+          var h = holdings.holding(raw.holdingId);
+          var res = ledger.addItem({
+            type: raw.type === 'deposit' ? 'invest' : 'divest', date: raw.date, amount: amount, accountId: raw.accountId,
+            label: (raw.type === 'deposit' ? 'Versement' : 'Retrait') + ' · ' + h.name
+          });
+          if (!res.ok) { view.setEntryError(MESSAGES[res.error] || MESSAGES['invalid-amount']); return; }
+          fields.ledgerItemId = res.item.id;
+        }
+        holdings.addEntry(fields);
+        view.setEntryError('');
+        view.afterEntryAdded();
+      },
+
+      onAddHolding: function (name) {
+        var res = holdings.addHolding(name);
+        if (!res.ok) { view.setHoldingError(MESSAGES[res.error]); return; }
+        view.setHoldingError('');
+        ui.formHolding = res.holding.id;     // le nouveau placement est prêt dans le formulaire
+        view.afterHoldingAdded();
+        render();
+      },
+
+      onRemoveHolding: function (id) {
+        if (holdings.entries(id).length) { ui.confirmId = id; render(); return; }
+        handlers.onRemoveHoldingConfirm(id);
+      },
+      onRemoveHoldingCancel: function () { ui.confirmId = null; render(); },
+      onRemoveHoldingConfirm: function (id) {
+        ui.confirmId = null;
+        var entries = holdings.entries(id);
+        var ledgerReceipts = removeLinked(entries);
+        var receipt = holdings.removeHolding(id);
+        if (!receipt) return;
+        ui.lastUndo = { holdings: receipt, ledger: ledgerReceipts };
+        view.showToast('Placement supprimé' + (ledgerReceipts.length ? ', avec ' + ledgerReceipts.length + ' mouvement(s) de compte' : ''));
+      },
+
+      onDeleteEntry: function (id) {
+        var e = holdings.entry(id);
+        if (!e) return;
+        var ledgerReceipts = removeLinked([e]);
+        var receipt = holdings.removeEntry(id);
+        ui.lastUndo = { holdings: receipt, ledger: ledgerReceipts };
+        view.showToast(e.type === 'value' ? 'Relevé supprimé' : (e.type === 'deposit' ? 'Versement supprimé' : 'Retrait supprimé') +
+          (ledgerReceipts.length ? ' (et retiré de vos comptes)' : ''));
+      },
+
+      onUndo: function () {
+        var u = ui.lastUndo;
+        if (!u) return;
+        ui.lastUndo = null;
+        u.ledger.slice().reverse().forEach(function (r) { ledger.undo(r); });
+        holdings.undo(u.holdings);
+        view.hideToast();
+      },
+
+      onDateChange: function (iso) {
+        ui.date = /^\d{4}-\d{2}-\d{2}$/.test(iso) && iso <= holdings.today() ? iso : holdings.today();
+        view.setDates(ui.date, null, holdings.today());
+        render();
+      },
+
+      onFilter: function (id) { ui.filter = id; render(); }
+    };
+
+    function start() {
+      view.bind(handlers);
+      view.setDates(ui.date, holdings.today(), holdings.today());
+      holdings.onChange(render);
+      ledger.onChange(render);       // un compte renommé, supprimé, ou une opération retirée dans « Mes comptes »
+      render();
+    }
+
+    return { start: start };
+  }
+
+  C.TrackingController = TrackingController;
+})(typeof window !== 'undefined' ? window : globalThis);
