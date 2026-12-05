@@ -4,6 +4,13 @@ Application web 100 % JavaScript, sans framework et sans serveur. Vos données r
 
 **Pour l'ouvrir : double-cliquez sur `index.html`.**
 
+## Commandes (Node.js requis)
+
+```
+npm test          vérifie le modèle (comptes, prêt, placements)
+npm run build     fabrique le fichier unique dans dist/ (pour la page publiée en ligne)
+```
+
 ## Les trois couches
 
 ```
@@ -50,9 +57,10 @@ js/controller/simulation-controller.js
 js/controller/invest-controller.js
 js/main.js                       assemble le tout au démarrage
 
-tests/test-model.js              teste le modèle sans navigateur   →  node tests/test-model.js
-tools/build.js                   assemble tout en un seul fichier  →  node tools/build.js  (écrit dans dist/)
-dist/                            les fichiers uniques produits par build.js
+package.json                     les commandes du projet (npm test, npm run build)
+tests/test-model.js              teste le modèle sans navigateur   →  npm test
+tools/build.js                   assemble tout en un seul fichier  →  npm run build  (écrit dans dist/)
+dist/                            les fichiers uniques produits par build.js (non enregistrés dans git : recréez-les avec npm run build)
 ```
 
 Les scripts sont de simples balises `<script>` dans `index.html`, dans l'ordre : outils, modèle, vue, contrôleur, `main.js`. Tout est rangé dans un objet global `Carnet`.
