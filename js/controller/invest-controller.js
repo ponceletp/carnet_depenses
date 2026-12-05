@@ -44,6 +44,12 @@
       return { values: values, bad: bad };
     }
 
+    /* Redessine la liste ; le contrôleur décide si l'on peut encore ajouter un placement. */
+    function showPlacements(focusId) {
+      var list = model.placements();
+      view.renderPlacements(list, list.length < P.MAX_PLACEMENTS, focusId);
+    }
+
     function render() {
       view.render({ horizon: model.horizon(), inflation: model.inflation(), result: model.result() });
     }
@@ -72,20 +78,20 @@
         var res = model.addPlacement();
         if (!res.ok) { view.setNote('Vous ne pouvez pas simuler plus de ' + P.MAX_PLACEMENTS + ' placements à la fois.'); return; }
         view.setNote('');
-        view.renderPlacements(model.placements(), res.placement.id);
+        showPlacements(res.placement.id);
       },
 
       onPlacementRemove: function (id) {
         model.removePlacement(id);
         view.setNote('');
-        view.renderPlacements(model.placements());
+        showPlacements();
       }
     };
 
     function start() {
       view.bind(handlers);
       view.setGlobal({ horizon: model.horizon().value, unit: model.horizon().unit, inflation: model.inflation() });
-      view.renderPlacements(model.placements());
+      showPlacements();
       model.onChange(render);
       render();
     }

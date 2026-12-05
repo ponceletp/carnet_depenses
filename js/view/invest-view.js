@@ -99,11 +99,12 @@
       return li;
     }
 
-    /* list : placements du modèle ; focusId : placement dont on met le champ « nom » au premier plan. */
-    function renderPlacements(list, focusId) {
+    /* list : placements du modèle ; canAdd : le bouton « Ajouter » est-il permis (décidé par le contrôleur) ;
+       focusId : placement dont on met le champ « nom » au premier plan. */
+    function renderPlacements(list, canAdd, focusId) {
       var ul = $('pl-list');
       ul.textContent = '';
-      $('pl-add').disabled = list.length >= (C.Portfolio ? C.Portfolio.MAX_PLACEMENTS : 8);
+      $('pl-add').disabled = !canAdd;
       if (!list.length) {
         ul.appendChild(el('li', 'empty', 'Aucun placement. Ajoutez-en un pour lancer la simulation.'));
         return;
