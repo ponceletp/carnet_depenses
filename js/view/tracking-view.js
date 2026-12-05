@@ -13,13 +13,15 @@
   var $ = D.$, el = D.el;
 
   var TYPE_TEXT = {
-    deposit:    { amount: 'Montant versé (€)',          account: 'Débiter le compte',  submit: 'Ajouter le versement', row: 'Versement' },
-    withdrawal: { amount: 'Montant retiré (€)',         account: 'Créditer le compte', submit: 'Ajouter le retrait',   row: 'Retrait' },
-    value:      { amount: 'Valeur du placement (€)',    account: '',                   submit: 'Enregistrer le relevé', row: 'Relevé de valeur' }
+    deposit:    { amount: 'Montant versé (€)',       shares: 'Nombre de parts achetées (facultatif)', account: 'Débiter le compte',  submit: 'Ajouter le versement',  row: 'Versement' },
+    withdrawal: { amount: 'Montant retiré (€)',      shares: 'Nombre de parts vendues (facultatif)',  account: 'Créditer le compte', submit: 'Ajouter le retrait',    row: 'Retrait' },
+    value:      { amount: 'Valeur du placement (€)', shares: '',                                      account: '',                   submit: 'Enregistrer le relevé', row: 'Relevé de valeur' }
   };
   var HELP = {
-    deposit: 'L\'argent versé est retiré du compte choisi dans « Mes comptes ». Choisissez « Aucun » pour un versement ancien déjà compté ailleurs.',
-    withdrawal: 'L\'argent retiré est ajouté au compte choisi dans « Mes comptes ». Choisissez « Aucun » pour ne toucher à aucun compte.',
+    deposit: 'L\'argent versé est retiré du compte choisi dans « Mes comptes ». Choisissez « Aucun » pour un versement ancien déjà compté ailleurs. ' +
+      'Avec le nombre de parts, la valeur du placement est calculée automatiquement ce jour-là.',
+    withdrawal: 'L\'argent retiré est ajouté au compte choisi dans « Mes comptes ». Choisissez « Aucun » pour ne toucher à aucun compte. ' +
+      'Avec le nombre de parts vendues, la valeur restante est calculée automatiquement.',
     value: 'Indiquez la valeur TOTALE du placement ce jour-là, telle qu\'elle figure sur votre relevé ou votre application. Ce n\'est pas un mouvement d\'argent : vos comptes ne changent pas.'
   };
 
@@ -45,7 +47,7 @@
     function readEntryForm() {
       return {
         type: currentType(), holdingId: $('t-holding').value, date: $('t-entry-date').value,
-        amount: $('t-amount').value, accountId: $('t-account').value
+        amount: $('t-amount').value, shares: $('t-shares').value, accountId: $('t-account').value
       };
     }
 
@@ -69,6 +71,8 @@
       $('t-amount-label').textContent = txt.amount;
       $('t-account-label').textContent = txt.account;
       $('t-account-field').hidden = f.type === 'value';
+      $('t-shares-field').hidden = f.type === 'value';
+      $('t-shares-label').textContent = txt.shares;
       $('t-submit').textContent = txt.submit;
       $('t-form-help').textContent = HELP[f.type];
 
@@ -85,7 +89,7 @@
         f.accountId);
     }
     function setEntryError(msg) { $('t-err').textContent = msg; }
-    function afterEntryAdded() { $('t-amount').value = ''; $('t-amount').focus(); }
+    function afterEntryAdded() { $('t-amount').value = ''; $('t-shares').value = ''; $('t-amount').focus(); }
     function setHoldingError(msg) { $('t-holding-err').textContent = msg; }
     function afterHoldingAdded() { $('t-holding-name').value = ''; }
     function setDates(summaryDate, entryDate, maxDate) {
@@ -180,7 +184,14 @@
         li.appendChild(el('div', 'gain num ' + cls(p.gain), signed(p.gain) + (p.gainPct === null ? '' : ' (' + pct(p.gainPct) + ')')));
         li.appendChild(el('div', 'sub num', 'Versé net : ' + F.cents(p.netInvested)));
         li.appendChild(el('div', 'sub num', 'Rendement annualisé : ' + annualText(c.annual, p.hasValue)));
-        li.appendChild(el('div', 'sub', p.lastValueDate ? 'Dernier relevé : ' + F.date(p.lastValueDate) : 'Pas encore de relevé de valeur'));
+        if (p.shares !== null) {
+          li.appendChild(el('div', 'sub num', 'Parts détenues : ' + F.shares(p.shares) +
+            (p.lastPrice !== null ? ' · ' + F.cents(Math.round(p.lastPrice)) + ' la part (' + F.date(p.lastPriceDate) + ')' : '')));
+        } else if (c.usesShares && p.missingShares) {
+          li.appendChild(el('div', 'warn', p.missingShares + ' versement(s) ou retrait(s) sans nombre de parts : complétez-les dans l\'historique (bouton « Parts ») pour calculer la valeur automatiquement.'));
+        }
+        li.appendChild(el('div', 'sub', !p.lastValueDate ? 'Pas encore de valeur connue'
+          : 'Dernière valeur connue : ' + F.date(p.lastValueDate) + (p.lastValueSource === 'shares' ? ' (calculée avec les parts)' : ' (relevé)')));
 
         if (c.confirm) {
           li.appendChild(el('p', 'confirm', 'Supprimer ce placement et ses ' + c.count + ' opération(s) ?' +
@@ -245,6 +256,7 @@
           where += x.accountName ? ' · ' + (x.type === 'deposit' ? 'débité de ' : 'crédité sur ') + x.accountName
             : x.linkLost ? ' · mouvement retiré de vos comptes' : ' · sans compte';
         }
+        if (x.shares) where += ' · ' + F.shares(x.shares) + ' part(s) à ' + F.cents(Math.round(x.price));
         what.appendChild(el('span', 'cat', where));
         /* Signe vu du placement : un versement l'augmente (+), un retrait le diminue (−), un relevé fixe sa valeur (=). */
         var amt = el('span', 'amt num' + (x.type === 'value' ? ' val' : ''),
@@ -252,9 +264,34 @@
         var del = el('button', 'del', '×'); del.type = 'button';
         del.setAttribute('aria-label', 'Supprimer ' + TYPE_TEXT[x.type].row.toLowerCase() + ' du ' + F.date(x.date));
         del.addEventListener('click', function () { h.onDeleteEntry(x.id); });
-        li.appendChild(what); li.appendChild(amt); li.appendChild(del);
+        var tools = el('span', 'tools');
+        if (x.type !== 'value') {
+          var ed = el('button', 'btn ghost small', 'Parts'); ed.type = 'button';
+          ed.setAttribute('aria-label', (x.shares ? 'Modifier' : 'Ajouter') + ' le nombre de parts du ' + TYPE_TEXT[x.type].row.toLowerCase() + ' du ' + F.date(x.date));
+          ed.addEventListener('click', function () { h.onSharesEdit(x.id); });
+          tools.appendChild(ed);
+        }
+        tools.appendChild(del);
+        li.appendChild(what); li.appendChild(amt); li.appendChild(tools);
+        if (x.sharesEdit) li.appendChild(sharesForm(x));
         list.appendChild(li);
       });
+    }
+
+    /* Petit formulaire sous une ligne de l'historique : nombre de parts (vide = aucune). */
+    function sharesForm(x) {
+      var f = el('form', 'shares-edit'); f.noValidate = true;
+      var inp = el('input', 'num'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.value = x.sharesEdit.raw; inp.placeholder = 'ex. 4,25';
+      inp.setAttribute('aria-label', 'Nombre de parts');
+      var ok = el('button', 'btn small', 'Enregistrer'); ok.type = 'submit';
+      var no = el('button', 'btn ghost small', 'Annuler'); no.type = 'button';
+      var err = el('p', 'err', x.sharesEdit.error); err.setAttribute('role', 'alert');
+      f.appendChild(el('span', 'note', 'Parts ' + (x.type === 'deposit' ? 'achetées' : 'vendues') + ' :'));
+      f.appendChild(inp); f.appendChild(ok); f.appendChild(no); f.appendChild(err);
+      f.addEventListener('submit', function (ev) { ev.preventDefault(); h.onSharesSave(x.id, inp.value); });
+      no.addEventListener('click', function () { h.onSharesCancel(); });
+      if (x.sharesEdit.focus) setTimeout(function () { inp.focus(); inp.select(); }, 0);
+      return f;
     }
 
     /* ---------------- Bandeau « Annuler » ---------------- */

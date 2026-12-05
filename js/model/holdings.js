@@ -11,13 +11,22 @@
  * Le lien avec « Mes comptes » : quand un versement débite un compte, le CONTRÔLEUR crée l'opération dans le
  * grand livre (ledger.js) et note son identifiant ici (ledgerItemId). Ce modèle ne connaît pas le grand livre.
  *
- * Montants en centimes. Dates « AAAA-MM-JJ ».
+ * Montants en centimes. Dates « AAAA-MM-JJ ». Parts (shares) : nombre décimal > 0, facultatif, seulement pour
+ * les versements et les retraits. Les anciennes lignes, sans parts, restent valables telles quelles.
  */
 (function (root) {
   var C = root.Carnet = root.Carnet || {};
   var U = C.Util, T = C.Tracking;
 
   var MAX_HOLDINGS = 30;
+  var MAX_SHARE_DECIMALS = 6;
+
+  /* Un nombre de parts acceptable : > 0, fini, au plus 6 décimales (arrondi au millionième). null = pas de parts. */
+  function cleanShares(v) {
+    if (v === null || v === undefined) return null;
+    if (typeof v !== 'number' || !isFinite(v) || v <= 0) return undefined;     // undefined = invalide
+    return Math.round(v * 1e6) / 1e6 || undefined;
+  }
 
   function isoOf(d) { return d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()); }
 
@@ -33,6 +42,7 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date) || !Number.isInteger(e.amount) || e.amount < 0) return;
       var x = { id: e.id, holdingId: e.holdingId, type: e.type, date: e.date, amount: e.amount };
       if (typeof e.ledgerItemId === 'string') x.ledgerItemId = e.ledgerItemId;
+      if (e.type !== 'value' && cleanShares(e.shares)) x.shares = cleanShares(e.shares);
       s.entries.push(x);
     });
     return s;
@@ -123,18 +133,37 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) return 'invalid-date';
       if (f.date > today()) return 'future-date';
       if (!Number.isInteger(f.amount) || f.amount < 0 || (f.amount === 0 && f.type !== 'value')) return 'invalid-amount';
+      if (f.shares !== undefined && f.shares !== null) {
+        if (f.type === 'value') return 'shares-not-allowed';
+        if (cleanShares(f.shares) === undefined) return 'invalid-shares';
+      }
       return null;
     }
 
-    /* f : { holdingId, type, date, amount (centimes), ledgerItemId (facultatif) } */
+    /* f : { holdingId, type, date, amount (centimes), shares (facultatif), ledgerItemId (facultatif) } */
     function addEntry(f) {
       var err = checkEntry(f);
       if (err) return { ok: false, error: err };
       var e = { id: U.uid(), holdingId: f.holdingId, type: f.type, date: f.date, amount: f.amount };
       if (typeof f.ledgerItemId === 'string') e.ledgerItemId = f.ledgerItemId;
+      if (cleanShares(f.shares)) e.shares = cleanShares(f.shares);
       state.entries.push(e);
       commit();
       return { ok: true, entry: copy(e) };
+    }
+
+    /* Ajoute, change ou efface (shares = null) le nombre de parts d'un versement ou d'un retrait déjà enregistré.
+     * Utile pour compléter les anciennes lignes. */
+    function setShares(id, shares) {
+      var e = null;
+      for (var i = 0; i < state.entries.length; i++) if (state.entries[i].id === id) e = state.entries[i];
+      if (!e) return { ok: false, error: 'no-entry' };
+      if (e.type === 'value') return { ok: false, error: 'shares-not-allowed' };
+      var v = cleanShares(shares);
+      if (v === undefined) return { ok: false, error: 'invalid-shares' };
+      if (v === null) delete e.shares; else e.shares = v;
+      commit();
+      return { ok: true };
     }
 
     function removeEntry(id) {
@@ -162,10 +191,11 @@
       onChange: bus.on, today: today,
       holdings: holdings, holding: holding, entries: entries, entry: entry, summary: summary, series: series,
       addHolding: addHolding, removeHolding: removeHolding,
-      checkEntry: checkEntry, addEntry: addEntry, removeEntry: removeEntry, undo: undo
+      checkEntry: checkEntry, addEntry: addEntry, setShares: setShares, removeEntry: removeEntry, undo: undo
     };
   }
 
   Holdings.MAX_HOLDINGS = MAX_HOLDINGS;
+  Holdings.MAX_SHARE_DECIMALS = MAX_SHARE_DECIMALS;
   C.Holdings = Holdings;
 })(typeof window !== 'undefined' ? window : globalThis);

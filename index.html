@@ -282,6 +282,7 @@
             <label class="field full"><span>Placement</span><select id="t-holding"></select></label>
             <label class="field"><span>Date</span><input id="t-entry-date" type="date"></label>
             <label class="field"><span id="t-amount-label">Montant versé (€)</span><input id="t-amount" class="num" type="text" inputmode="decimal" placeholder="100,00"></label>
+            <label class="field full" id="t-shares-field"><span id="t-shares-label">Nombre de parts achetées (facultatif)</span><input id="t-shares" class="num" type="text" inputmode="decimal" placeholder="ex. 4,25"></label>
             <label class="field full" id="t-account-field"><span id="t-account-label">Débiter le compte</span><select id="t-account"></select></label>
             <p class="note full" id="t-form-help"></p>
             <p class="err full" id="t-err" role="alert"></p>
@@ -305,7 +306,7 @@
         <ul class="list" id="t-list"></ul>
       </section>
     </div>
-    <p class="note">La valeur n'est connue exactement qu'aux dates de vos relevés. Entre deux relevés, elle est estimée : dernier relevé, plus les versements et moins les retraits faits depuis. Le rendement annualisé tient compte de la date de chaque versement (méthode XIRR).</p>
+    <p class="note">La valeur n'est connue exactement qu'aux dates de vos relevés. Entre deux relevés, elle est estimée : dernier relevé, plus les versements et moins les retraits faits depuis. Si vous indiquez le nombre de parts de chaque versement et de chaque retrait, la valeur est aussi calculée automatiquement à chacun d'eux : parts détenues × prix d'une part ce jour-là. Le rendement annualisé tient compte de la date de chaque versement (méthode XIRR).</p>
     </div>
 
     <!-- ===== Simulation ===== -->

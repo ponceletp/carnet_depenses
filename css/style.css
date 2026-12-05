@@ -254,3 +254,8 @@ table.t tr.total-row td { font-weight: 600; border-top: 2px solid var(--line); }
 .acc .gain { font-weight: 600; font-size: 0.9rem; }
 .acc .bal.est::after { content: " (estimée)"; font-family: var(--font-body); font-size: 0.75rem; font-weight: 400; color: var(--muted); }
 .row .amt.val { color: var(--muted); font-weight: 500; }
+.row .shares-edit { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.row .shares-edit input { width: 9em; height: 34px; }
+.row .shares-edit .err { flex: 1 1 100%; }
+.row .tools { display: flex; align-items: center; gap: 2px; }
+.acc .warn { color: var(--warn); font-size: 0.8rem; }

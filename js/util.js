@@ -62,6 +62,7 @@
   var eurFmt = new Intl.NumberFormat('fr-BE', { style: 'currency', currency: 'EUR' });
   var eur0Fmt = new Intl.NumberFormat('fr-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
   var pctFmt = new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 1 });
+  var sharesFmt = new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 6 });
   var monthFmt = new Intl.DateTimeFormat('fr-BE', { month: 'long', year: 'numeric' });
   var dayFmt = new Intl.DateTimeFormat('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' });
   var dateFmt = new Intl.DateTimeFormat('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -73,6 +74,7 @@
     euros: function (v) { return eurFmt.format(v); },                  // 12.5 -> « 12,50 € »
     eurosRound: function (v) { return eur0Fmt.format(v); },            // 12.5 -> « 13 € »
     percent: function (v) { return pctFmt.format(v); },                // 3.55 -> « 3,6 »
+    shares: function (v) { return sharesFmt.format(v); },              // 4.25 -> « 4,25 » (jusqu'à 6 décimales)
     signedCents: function (c) { return (c > 0 ? '+ ' : c < 0 ? '− ' : '') + eurFmt.format(Math.abs(c) / 100); },
     month: function (m) { return monthFmt.format(U.monthDate(m)); },
     day: function (iso) { return dayFmt.format(isoDate(iso)); },

@@ -4,13 +4,21 @@
  * Fonctions pures, comme loan.js et invest.js : des données en entrée, des nombres en sortie,
  * aucune page, aucun stockage. Montants en CENTIMES, dates en texte « AAAA-MM-JJ ».
  *
- * Une ligne de suivi (« entry ») : { type, date, amount }
+ * Une ligne de suivi (« entry ») : { type, date, amount, shares }
  *   deposit     versement : vous ajoutez de l'argent au placement
  *   withdrawal  retrait   : vous en reprenez
  *   value       relevé    : la valeur TOTALE du placement ce jour-là (lue sur votre relevé ou votre appli bancaire)
+ *   shares      (facultatif, versements et retraits) nombre de parts achetées ou vendues
+ *
+ * Les parts donnent des relevés « automatiques » : un versement de 500 € pour 4 parts dit que la part vaut 125 €
+ * ce jour-là. Si l'on connaît le nombre de parts de TOUS les versements et retraits jusqu'à ce jour, on connaît
+ * le nombre de parts détenues, donc la valeur du placement : parts détenues × 125 €.
+ * Dès qu'un versement ou un retrait n'a pas de parts, le nombre détenu est inconnu : plus de relevé automatique
+ * à partir de cette date (jusqu'à ce qu'on complète les parts manquantes).
  *
  * Valeur d'un placement à une date D :
- *   - on part du dernier relevé fait au plus tard le jour D ;
+ *   - on part du dernier relevé (saisi, ou automatique grâce aux parts) fait au plus tard le jour D ;
+ *     un même jour, le relevé saisi l'emporte sur le relevé automatique ;
  *   - on ajoute les versements et on retire les retraits faits APRÈS ce relevé (jusqu'au jour D inclus) ;
  *   - sans aucun relevé, la valeur est ce que vous avez versé moins ce que vous avez retiré.
  *   Les deux derniers cas sont des ESTIMATIONS (estimated: true) : la vraie valeur n'est connue qu'aux dates des relevés.
@@ -27,6 +35,29 @@
   var MIN_DAYS_FOR_ANNUAL = 30;      // en dessous, un rendement « par an » n'a pas de sens
 
   function isFlow(e) { return e.type === 'deposit' || e.type === 'withdrawal'; }
+  function hasShares(e) { return typeof e.shares === 'number' && e.shares > 0; }
+
+  /*
+   * Parts détenues et relevés automatiques jusqu'à la date D.
+   * Renvoie { shares (null si inconnu), missing (versements/retraits sans parts), valuations: [{ date, amount, price, shares }] }
+   */
+  function shareInfo(entries, date) {
+    var flows = entries.filter(function (e) { return isFlow(e) && e.date <= date; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    var held = 0, known = true, missing = 0, valuations = [];
+    for (var i = 0; i < flows.length; i++) {
+      var e = flows[i];
+      if (!hasShares(e)) { known = false; missing++; continue; }
+      held += e.type === 'deposit' ? e.shares : -e.shares;
+      var lastOfDay = i === flows.length - 1 || flows[i + 1].date !== e.date;
+      if (known && lastOfDay) {
+        var price = e.amount / e.shares;            // prix d'une part ce jour-là, en centimes
+        var h = Math.max(0, held);
+        valuations.push({ date: e.date, amount: Math.round(h * price), price: price, shares: h });
+      }
+    }
+    return { shares: known && flows.length ? Math.max(0, held) : null, missing: missing, valuations: valuations };
+  }
 
   /* Jour numéro N (pour compter les jours entre deux dates, sans souci de fuseau horaire). */
   function dayNumber(iso) {
@@ -49,7 +80,9 @@
 
   /*
    * Situation d'UN placement à la date D.
-   * Renvoie { value, deposited, withdrawn, netInvested, gain, gainPct, estimated, lastValueDate, hasValue, firstDate }
+   * Renvoie { value, deposited, withdrawn, netInvested, gain, gainPct, estimated, lastValueDate, lastValueSource, hasValue,
+   *           firstDate, shares, missingShares, lastPrice, lastPriceDate }
+   *   lastValueSource : 'statement' (relevé saisi) ou 'shares' (calculé avec les parts) ; lastPrice : prix d'une part (centimes).
    *   netInvested = versé - retiré ; gain = valeur - versé net ; gainPct = gain / versé net (null si versé net <= 0).
    */
   function position(entries, date) {
@@ -59,8 +92,11 @@
       if (!firstDate || e.date < firstDate) firstDate = e.date;
       if (e.type === 'deposit') deposited += e.amount;
       else if (e.type === 'withdrawal') withdrawn += e.amount;
-      else if (e.type === 'value' && (!last || e.date >= last.date)) last = e;
+      else if (e.type === 'value' && (!last || e.date >= last.date)) last = { date: e.date, amount: e.amount, source: 'statement' };
     });
+    var si = shareInfo(entries, date);
+    var auto = si.valuations[si.valuations.length - 1];
+    if (auto && (!last || auto.date > last.date)) last = { date: auto.date, amount: auto.amount, source: 'shares' };
     var value, estimated;
     if (last) {
       value = last.amount;
@@ -76,7 +112,9 @@
     return {
       value: value, deposited: deposited, withdrawn: withdrawn, netInvested: netInvested,
       gain: gain, gainPct: netInvested > 0 ? gain / netInvested : null,
-      estimated: estimated, hasValue: !!last, lastValueDate: last ? last.date : null, firstDate: firstDate
+      estimated: estimated, hasValue: !!last, lastValueDate: last ? last.date : null, lastValueSource: last ? last.source : null,
+      firstDate: firstDate, shares: si.shares, missingShares: si.missing,
+      lastPrice: auto ? auto.price : null, lastPriceDate: auto ? auto.date : null
     };
   }
 
@@ -155,6 +193,6 @@
 
   C.Tracking = {
     TYPES: TYPES, MIN_DAYS_FOR_ANNUAL: MIN_DAYS_FOR_ANNUAL,
-    position: position, xirr: xirr, annualized: annualized, series: series, daysBetween: daysBetween
+    position: position, shareInfo: shareInfo, xirr: xirr, annualized: annualized, series: series, daysBetween: daysBetween
   };
 })(typeof window !== 'undefined' ? window : globalThis);

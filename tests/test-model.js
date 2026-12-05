@@ -237,5 +237,34 @@ ok(H.holdings().length === 2 && H.entries().length === 4, 'annuler la suppressio
 var re = H.removeEntry(H.entries(av.id)[0].id); H.undo(re);
 ok(H.entries().length === 4, 'supprimer puis rétablir une ligne');
 
+/* ---------- Nombre de parts : valeur calculée à chaque versement ---------- */
+var sh = [
+  { type: 'deposit', date: '2025-01-10', amount: 100000, shares: 10 },     // 100 € la part
+  { type: 'deposit', date: '2025-06-10', amount: 55000, shares: 5 },       // 110 € la part -> 15 parts = 1 650 €
+  { type: 'value', date: '2025-08-01', amount: 170000 },
+  { type: 'withdrawal', date: '2025-09-10', amount: 60000, shares: 5 }     // 120 € la part -> 10 parts = 1 200 €
+];
+var ps = TR.position(sh, '2025-06-30');
+ok(ps.value === 165000 && ps.lastValueSource === 'shares' && !ps.estimated && ps.shares === 15, 'versement avec parts : 15 parts × 110 € = 1 650 €');
+ok(ps.gain === 10000 && Math.round(ps.lastPrice) === 11000, 'gain de 100 € grâce au prix de la part');
+ok(TR.position(sh, '2025-08-15').value === 170000 && TR.position(sh, '2025-08-15').lastValueSource === 'statement', 'un relevé plus récent l\'emporte');
+var pw = TR.position(sh, '2025-09-10');
+ok(pw.value === 120000 && pw.shares === 10, 'retrait de 5 parts à 120 € : il reste 10 parts = 1 200 €');
+var sameDay = TR.position([{ type: 'deposit', date: '2025-01-10', amount: 100000, shares: 10 }, { type: 'value', date: '2025-01-10', amount: 99000 }], '2025-01-10');
+ok(sameDay.value === 99000 && sameDay.lastValueSource === 'statement', 'même jour : le relevé saisi l\'emporte');
+var mixed = [{ type: 'deposit', date: '2025-01-10', amount: 100000 }, { type: 'deposit', date: '2025-06-10', amount: 55000, shares: 5 }];
+var pm = TR.position(mixed, '2025-06-30');
+ok(pm.shares === null && pm.missingShares === 1 && !pm.hasValue && pm.value === 155000, 'un versement sans parts : pas de calcul automatique, rien d\'inventé');
+var old = new C.Holdings(C.Storage.memory({ holdings: [{ id: 'h', name: 'ETF' }], entries: [
+  { id: 'e1', holdingId: 'h', type: 'deposit', date: '2025-01-10', amount: 100000, ledgerItemId: 'L1' },
+  { id: 'e2', holdingId: 'h', type: 'value', date: '2025-03-01', amount: 102000 }] }), NOW);
+ok(old.entries().length === 2 && old.summary('2025-03-01').total.value === 102000, 'anciennes données sans parts : retrouvées et inchangées');
+ok(old.setShares('e1', 8).ok && old.entry('e1').shares === 8 && old.entry('e1').ledgerItemId === 'L1', 'compléter les parts d\'un ancien versement (le lien au compte est gardé)');
+old.addEntry({ holdingId: 'h', type: 'deposit', date: '2025-04-01', amount: 26000, shares: 2 });
+ok(old.summary('2025-04-01').total.value === 130000, 'ensuite : 10 parts × 130 € = 1 300 €');
+ok(old.setShares('e2', 3).error === 'shares-not-allowed' && old.setShares('e1', -1).error === 'invalid-shares', 'refus : parts sur un relevé, parts négatives');
+ok(old.checkEntry({ holdingId: 'h', type: 'deposit', date: '2025-04-01', amount: 100, shares: NaN }) === 'invalid-shares', 'refus : parts illisibles');
+ok(old.setShares('e1', null).ok && old.entry('e1').shares === undefined, 'effacer les parts d\'un versement');
+
 console.log(fails ? ('\nÉCHECS : ' + fails) : '\nTOUS LES TESTS DU MODÈLE PASSENT');
 process.exit(fails ? 1 : 0);

@@ -91,6 +91,8 @@ Pour suivre l'argent que vous avez vraiment placé. Trois sortes d'opérations :
 - **Retrait** : vous reprenez de l'argent. Il est ajouté au compte choisi.
 - **Relevé** : la valeur totale du placement à une date, lue sur votre relevé ou votre application. Rien ne bouge dans vos comptes.
 
+**Nombre de parts (facultatif)** : indiquez-le à chaque versement (parts achetées) et à chaque retrait (parts vendues). Le prix d'une part ce jour-là est montant ÷ parts, et la valeur du placement est calculée automatiquement : parts détenues × ce prix. Il faut les parts de TOUS les versements et retraits d'un placement ; pour les anciennes lignes, utilisez le bouton « Parts » de l'historique. Un relevé saisi le même jour l'emporte sur ce calcul.
+
 Le résumé se calcule à la date de votre choix : valeur, versé net (versements moins retraits), gain ou perte, rendement annualisé (qui tient compte de la date de chaque versement, comme la fonction XIRR des tableurs), répartition et évolution mois par mois. Entre deux relevés, la valeur est **estimée** : dernier relevé, plus les versements et moins les retraits faits depuis.
 
 Supprimer un versement ou un placement retire aussi les mouvements correspondants de vos comptes (bouton « Annuler » pendant quelques secondes). La « Sauvegarde et restauration » de « Mes comptes » ne contient pas encore cet historique.

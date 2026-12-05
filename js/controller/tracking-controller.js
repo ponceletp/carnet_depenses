@@ -23,6 +23,9 @@
     'future-date': 'La date ne peut pas être dans le futur.',
     'invalid-amount': 'Entrez un montant valide, par exemple 100,00.',
     'invalid-value': 'Entrez la valeur du placement, par exemple 5250,00 (0 est accepté).',
+    'invalid-shares': 'Nombre de parts invalide : un nombre positif, par exemple 4,25, ou laissez vide.',
+    'shares-not-allowed': 'Un relevé de valeur n\'a pas de nombre de parts.',
+    'no-entry': 'Cette opération n\'existe plus.',
     'no-account': 'Ce compte n\'existe plus. Choisissez-en un autre.',
     'name-empty': 'Donnez un nom au placement.',
     'name-duplicate': 'Un placement porte déjà ce nom.',
@@ -37,8 +40,15 @@
       formAccount: null,               // null = le premier compte
       filter: '',
       confirmId: null,
+      sharesEdit: null,                // { id, raw, error } : ligne dont on modifie le nombre de parts
       lastUndo: null
     };
+
+    /* « 4,25 » -> 4.25 ; vide -> null ; texte invalide -> NaN (refusé ensuite par le modèle). */
+    function readShares(text) {
+      var t = String(text || '').trim();
+      return t === '' ? null : U.parseNumber(t);
+    }
 
     /* ---------------- Préparer les données pour la vue ---------------- */
     function renderForm() {
@@ -68,8 +78,10 @@
         total: s.total,
         annual: s.annual,
         cards: s.list.map(function (x) {
+          var flows = holdings.entries(x.holding.id).filter(function (e) { return e.type !== 'value'; });
           return {
             id: x.holding.id, name: x.holding.name, position: x.position, annual: x.annual, share: x.share, count: x.count,
+            usesShares: flows.some(function (e) { return e.shares; }),
             confirm: ui.confirmId === x.holding.id, linked: ui.confirmId === x.holding.id ? linkedItems(x.holding.id).length : 0
           };
         }),
@@ -81,7 +93,9 @@
           var h = holdings.holding(e.holdingId);
           return {
             id: e.id, date: e.date, type: e.type, amount: e.amount, holdingName: h ? h.name : '?',
-            accountName: acc ? acc.name : null, linkLost: !!e.ledgerItemId && !item
+            accountName: acc ? acc.name : null, linkLost: !!e.ledgerItemId && !item,
+            shares: e.shares || null, price: e.shares ? e.amount / e.shares : null,
+            sharesEdit: ui.sharesEdit && ui.sharesEdit.id === e.id ? ui.sharesEdit : null
           };
         }),
         rowsEmpty: rows.length ? null : ui.filter ? 'filter' : 'none'
@@ -120,6 +134,7 @@
         var isValue = raw.type === 'value';
         var amount = U.parseCents(raw.amount, { allowZero: isValue });
         var fields = { holdingId: raw.holdingId, type: raw.type, date: raw.date, amount: amount };
+        if (!isValue) fields.shares = readShares(raw.shares);
         var err = holdings.checkEntry(fields);
         if (err) { view.setEntryError(MESSAGES[err === 'invalid-amount' && isValue ? 'invalid-value' : err]); return; }
 
@@ -186,7 +201,23 @@
         render();
       },
 
-      onFilter: function (id) { ui.filter = id; render(); }
+      onFilter: function (id) { ui.filter = id; render(); },
+
+      /* Compléter ou corriger le nombre de parts d'une ligne déjà enregistrée. */
+      onSharesEdit: function (id) {
+        var e = holdings.entry(id);
+        if (!e) return;
+        ui.sharesEdit = { id: id, raw: e.shares ? String(e.shares).replace('.', ',') : '', error: '', focus: true };
+        render();
+        ui.sharesEdit.focus = false;
+      },
+      onSharesSave: function (id, raw) {
+        var res = holdings.setShares(id, readShares(raw));
+        if (!res.ok) { ui.sharesEdit = { id: id, raw: raw, error: MESSAGES[res.error], focus: true }; render(); ui.sharesEdit.focus = false; return; }
+        ui.sharesEdit = null;
+        render();
+      },
+      onSharesCancel: function () { ui.sharesEdit = null; render(); }
     };
 
     function start() {
