@@ -1,0 +1,10 @@
+{
+  "name": "carnet-depenses",
+  "version": "1.0.0",
+  "description": "Application web pour gérer ses dépenses, ses comptes, une simulation immobilière et des placements.",
+  "private": true,
+  "scripts": {
+    "test": "node tests/test-model.js",
+    "build": "node tools/build.js"
+  }
+}
