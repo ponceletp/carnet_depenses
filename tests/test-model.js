@@ -266,5 +266,23 @@ ok(old.setShares('e2', 3).error === 'shares-not-allowed' && old.setShares('e1', 
 ok(old.checkEntry({ holdingId: 'h', type: 'deposit', date: '2025-04-01', amount: 100, shares: NaN }) === 'invalid-shares', 'refus : parts illisibles');
 ok(old.setShares('e1', null).ok && old.entry('e1').shares === undefined, 'effacer les parts d\'un versement');
 
+/* ---------- Type de placement, blocage, masquage dans le graphique ---------- */
+var oldH = C.Storage.memory({ holdings: [{ id: 'a', name: 'ETF' }, { id: 'b', name: 'Épargne-pension' }], entries: [
+  { id: 'e1', holdingId: 'a', type: 'deposit', date: '2025-01-10', amount: 100000 },
+  { id: 'e2', holdingId: 'b', type: 'deposit', date: '2025-01-10', amount: 100000 }] });
+var K = new C.Holdings(oldH, NOW);
+ok(K.holdings().length === 2 && K.holding('a').kind === undefined && K.series('2025-03-10').length === 3, 'anciens placements sans type : retrouvés, graphique complet');
+var totalAvant = K.summary('2025-03-10').total.value;
+ok(K.updateHolding('b', { kind: 'pension', lockedUntil: '2045-01-01' }).ok && K.holding('b').kind === 'pension' && K.holding('b').lockedUntil === '2045-01-01', 'type et date de blocage enregistrés');
+ok(K.updateHolding('b', { kind: 'nimporte' }).error === 'invalid-kind' && K.updateHolding('b', { lockedUntil: 'demain' }).error === 'invalid-lock', 'refus : type ou date invalides');
+K.setChartHidden('b', true);
+ok(K.series('2025-03-10')[2].value === 100000, 'placement masqué : absent du graphique');
+ok(K.summary('2025-03-10').total.value === totalAvant && K.holding('b').chartHidden === true, 'mais toujours compté dans le total');
+ok(new C.Holdings(oldH, NOW).holding('b').chartHidden === true, 'le masquage est conservé après rechargement');
+K.setChartHidden('b', false);
+ok(K.series('2025-03-10')[2].value === 200000 && K.holding('b').chartHidden === undefined, 'on peut le remettre dans le graphique');
+ok(K.updateHolding('b', { kind: '', lockedUntil: '' }).ok && K.holding('b').kind === undefined && K.holding('b').lockedUntil === undefined, 'effacer type et blocage');
+ok(K.addHolding('Nouveau', { kind: 'life' }).holding.kind === 'life' && K.addHolding('X', { kind: 'zzz' }).error === 'invalid-kind', 'création avec un type');
+
 console.log(fails ? ('\nÉCHECS : ' + fails) : '\nTOUS LES TESTS DU MODÈLE PASSENT');
 process.exit(fails ? 1 : 0);

@@ -11,6 +11,11 @@
  * Le lien avec « Mes comptes » : quand un versement débite un compte, le CONTRÔLEUR crée l'opération dans le
  * grand livre (ledger.js) et note son identifiant ici (ledgerItemId). Ce modèle ne connaît pas le grand livre.
  *
+ * Un placement peut aussi avoir (tout est facultatif, les anciens placements restent valables sans) :
+ *   kind         son type : actions/ETF, épargne-pension, assurance-vie, compte d'épargne, obligations, autre ;
+ *   lockedUntil  la date jusqu'à laquelle l'argent est bloqué (ex. épargne-pension) ;
+ *   chartHidden  vrai = le placement n'est pas dessiné dans le graphique d'évolution (il reste compté partout ailleurs).
+ *
  * Montants en centimes. Dates « AAAA-MM-JJ ». Parts (shares) : nombre décimal > 0, facultatif, seulement pour
  * les versements et les retraits. Les anciennes lignes, sans parts, restent valables telles quelles.
  */
@@ -19,6 +24,10 @@
   var U = C.Util, T = C.Tracking;
 
   var MAX_HOLDINGS = 30;
+  var KINDS = ['equity', 'pension', 'life', 'savings', 'bonds', 'other'];
+
+  function cleanKind(k) { return KINDS.indexOf(k) >= 0 ? k : ''; }
+  function cleanLock(d) { return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : ''; }
   var MAX_SHARE_DECIMALS = 6;
 
   /* Un nombre de parts acceptable : > 0, fini, au plus 6 décimales (arrondi au millionième). null = pas de parts. */
@@ -34,7 +43,12 @@
     var s = { holdings: [], entries: [] };
     if (!raw || !Array.isArray(raw.holdings) || !Array.isArray(raw.entries)) return s;
     raw.holdings.forEach(function (h) {
-      if (h && typeof h.id === 'string' && typeof h.name === 'string') s.holdings.push({ id: h.id, name: h.name.slice(0, 40) });
+      if (!h || typeof h.id !== 'string' || typeof h.name !== 'string') return;
+      var x = { id: h.id, name: h.name.slice(0, 40) };
+      if (cleanKind(h.kind)) x.kind = h.kind;
+      if (cleanLock(h.lockedUntil)) x.lockedUntil = h.lockedUntil;
+      if (h.chartHidden === true) x.chartHidden = true;
+      s.holdings.push(x);
     });
     raw.entries.forEach(function (e) {
       if (!e || typeof e.id !== 'string' || T.TYPES.indexOf(e.type) < 0) return;
@@ -96,19 +110,56 @@
 
     /* Évolution de la valeur totale et du montant versé net, mois par mois, jusqu'à la date donnée. */
     function series(date) {
-      return T.series(state.holdings.map(function (h) { return entriesOf(h.id); }), date || today());
+      return T.series(state.holdings.filter(function (h) { return !h.chartHidden; })
+        .map(function (h) { return entriesOf(h.id); }), date || today());
     }
 
     /* ---------------- Placements ---------------- */
-    function addHolding(name) {
+    /* Vérifie type et date de blocage (facultatifs : '' ou absent = non précisé). Renvoie un code d'erreur ou null. */
+    function checkTraits(o) {
+      if (o.kind && cleanKind(o.kind) === '') return 'invalid-kind';
+      if (o.lockedUntil && cleanLock(o.lockedUntil) === '') return 'invalid-lock';
+      return null;
+    }
+    function applyTraits(h, o) {
+      if (cleanKind(o.kind)) h.kind = o.kind; else delete h.kind;
+      if (cleanLock(o.lockedUntil)) h.lockedUntil = o.lockedUntil; else delete h.lockedUntil;
+    }
+
+    /* opts : { kind, lockedUntil } facultatifs */
+    function addHolding(name, opts) {
+      opts = opts || {};
+      var bad = checkTraits(opts);
+      if (bad) return { ok: false, error: bad };
       name = String(name || '').trim();
       if (!name) return { ok: false, error: 'name-empty' };
       if (state.holdings.some(function (h) { return h.name.toLowerCase() === name.toLowerCase(); })) return { ok: false, error: 'name-duplicate' };
       if (state.holdings.length >= MAX_HOLDINGS) return { ok: false, error: 'max' };
       var h = { id: U.uid(), name: name.slice(0, 40) };
+      applyTraits(h, opts);
       state.holdings.push(h);
       commit();
       return { ok: true, holding: copy(h) };
+    }
+
+    /* Change le type et la date de blocage d'un placement ('' pour les effacer). */
+    function updateHolding(id, opts) {
+      var h = findHolding(id);
+      if (!h) return { ok: false, error: 'no-holding' };
+      var bad = checkTraits(opts || {});
+      if (bad) return { ok: false, error: bad };
+      applyTraits(h, opts || {});
+      commit();
+      return { ok: true, holding: copy(h) };
+    }
+
+    /* Montre ou cache un placement dans le graphique d'évolution. */
+    function setChartHidden(id, hidden) {
+      var h = findHolding(id);
+      if (!h) return { ok: false, error: 'no-holding' };
+      if (hidden) h.chartHidden = true; else delete h.chartHidden;
+      commit();
+      return { ok: true };
     }
 
     /* Supprime le placement et tout son historique. Renvoie un reçu pour undo() (avec les lignes supprimées). */
@@ -190,12 +241,13 @@
     return {
       onChange: bus.on, today: today,
       holdings: holdings, holding: holding, entries: entries, entry: entry, summary: summary, series: series,
-      addHolding: addHolding, removeHolding: removeHolding,
+      addHolding: addHolding, updateHolding: updateHolding, setChartHidden: setChartHidden, removeHolding: removeHolding,
       checkEntry: checkEntry, addEntry: addEntry, setShares: setShares, removeEntry: removeEntry, undo: undo
     };
   }
 
   Holdings.MAX_HOLDINGS = MAX_HOLDINGS;
+  Holdings.KINDS = KINDS;
   Holdings.MAX_SHARE_DECIMALS = MAX_SHARE_DECIMALS;
   C.Holdings = Holdings;
 })(typeof window !== 'undefined' ? window : globalThis);

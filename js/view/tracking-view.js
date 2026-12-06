@@ -17,6 +17,14 @@
     withdrawal: { amount: 'Montant retiré (€)',      shares: 'Nombre de parts vendues (facultatif)',  account: 'Créditer le compte', submit: 'Ajouter le retrait',    row: 'Retrait' },
     value:      { amount: 'Valeur du placement (€)', shares: '',                                      account: '',                   submit: 'Enregistrer le relevé', row: 'Relevé de valeur' }
   };
+  var KIND_LABELS = {
+    equity: 'Actions / ETF', pension: 'Épargne-pension', life: 'Assurance-vie',
+    savings: 'Compte d\'épargne / à terme', bonds: 'Obligations', other: 'Autre'
+  };
+  function kindOptions(kinds) {
+    return [{ value: '', label: 'Non précisé' }].concat(kinds.map(function (k) { return { value: k, label: KIND_LABELS[k] || k }; }));
+  }
+
   var HELP = {
     deposit: 'L\'argent versé est retiré du compte choisi dans « Mes comptes ». Choisissez « Aucun » pour un versement ancien déjà compté ailleurs. ' +
       'Avec le nombre de parts, la valeur du placement est calculée automatiquement ce jour-là.',
@@ -57,7 +65,7 @@
         r.addEventListener('change', function () { h.onTypeChange(currentType()); });
       });
       $('t-form').addEventListener('submit', function (ev) { ev.preventDefault(); h.onSubmitEntry(readEntryForm()); });
-      $('t-holding-form').addEventListener('submit', function (ev) { ev.preventDefault(); h.onAddHolding($('t-holding-name').value); });
+      $('t-holding-form').addEventListener('submit', function (ev) { ev.preventDefault(); h.onAddHolding({ name: $('t-holding-name').value, kind: $('t-holding-kind').value, lockedUntil: $('t-holding-lock').value }); });
       $('t-date').addEventListener('change', function () { h.onDateChange(this.value); });
       $('t-filter').addEventListener('change', function () { h.onFilter(this.value); });
       $('t-toast-undo').addEventListener('click', function () { h.onUndo(); });
@@ -91,7 +99,7 @@
     function setEntryError(msg) { $('t-err').textContent = msg; }
     function afterEntryAdded() { $('t-amount').value = ''; $('t-shares').value = ''; $('t-amount').focus(); }
     function setHoldingError(msg) { $('t-holding-err').textContent = msg; }
-    function afterHoldingAdded() { $('t-holding-name').value = ''; }
+    function afterHoldingAdded() { $('t-holding-name').value = ''; $('t-holding-kind').value = ''; $('t-holding-lock').value = ''; }
     function setDates(summaryDate, entryDate, maxDate) {
       $('t-date').value = summaryDate; $('t-date').max = maxDate;
       if (entryDate) $('t-entry-date').value = entryDate;
@@ -127,8 +135,13 @@
      */
     function render(vm) {
       renderSummary(vm);
-      renderChart(vm.points);
-      renderCards(vm.cards);
+      D.setOptions($('t-holding-kind'), kindOptions(vm.kinds), $('t-holding-kind').value);
+      renderChart(vm.points, vm.chartHiddenNames.length > 0);
+      var note = $('t-chart-note');
+      note.hidden = !vm.chartHiddenNames.length;
+      note.textContent = vm.chartHiddenNames.length ? 'Masqué du graphique (mais compté dans le total) : ' + vm.chartHiddenNames.join(', ') +
+        '. Cochez « Afficher dans le graphique » sur sa carte pour le remettre.' : '';
+      renderCards(vm.cards, vm.kinds);
       renderBars(vm.cards);
       renderFilter(vm.filter);
       renderRows(vm.rows, vm.rowsEmpty);
@@ -157,7 +170,7 @@
       notes.hidden = !notes.childNodes.length;
     }
 
-    function renderChart(points) {
+    function renderChart(points, someHidden) {
       C.Charts.lines($('t-chart'), {
         labels: points.map(function (p) { return F.shortMonth(p.date); }),
         series: [
@@ -168,11 +181,33 @@
           return F.date(p.date) + ' : valeur ' + F.cents(p.value) + ', versé net ' + F.cents(p.invested) + ', gain ' + signed(p.value - p.invested);
         }),
         ariaLabel: 'Évolution de la valeur des placements et du montant versé',
-        emptyText: 'Aucune opération avant cette date.'
+        emptyText: someHidden ? 'Tous les placements concernés sont masqués du graphique.' : 'Aucune opération avant cette date.'
       });
     }
 
-    function renderCards(cards) {
+    function lockText(c) {
+      return c.locked ? 'Bloqué jusqu\'au ' + F.date(c.lockedUntil) : 'Disponible (blocage terminé le ' + F.date(c.lockedUntil) + ')';
+    }
+
+    /* Petit formulaire sous une carte : type et date de blocage. */
+    function holdingForm(c, kinds) {
+      var f = el('form', 'hold-edit'); f.noValidate = true;
+      var sel = el('select'); sel.setAttribute('aria-label', 'Type du placement');
+      D.setOptions(sel, kindOptions(kinds), c.edit.kind);
+      var lock = el('input'); lock.type = 'date'; lock.value = c.edit.lockedUntil; lock.setAttribute('aria-label', 'Bloqué jusqu\'au');
+      var ok = el('button', 'btn small', 'Enregistrer'); ok.type = 'submit';
+      var no = el('button', 'btn ghost small', 'Annuler'); no.type = 'button';
+      var err = el('p', 'err', c.edit.error); err.setAttribute('role', 'alert');
+      var box = el('div', 'actions'); box.appendChild(ok); box.appendChild(no);
+      f.appendChild(el('span', 'note', 'Type')); f.appendChild(sel);
+      f.appendChild(el('span', 'note', 'Bloqué jusqu\'au (vide = pas de blocage)')); f.appendChild(lock);
+      f.appendChild(box); f.appendChild(err);
+      f.addEventListener('submit', function (ev) { ev.preventDefault(); h.onHoldingSave(c.id, { kind: sel.value, lockedUntil: lock.value }); });
+      no.addEventListener('click', function () { h.onHoldingEditCancel(); });
+      return f;
+    }
+
+    function renderCards(cards, kinds) {
       var ul = $('t-holdings');
       ul.textContent = '';
       if (!cards.length) ul.appendChild(el('li', 'empty', 'Aucun placement. Ajoutez-en un ci-dessous, puis enregistrez vos versements et vos relevés.'));
@@ -180,6 +215,9 @@
         var p = c.position;
         var li = el('li', 'acc');
         li.appendChild(el('div', 'name', c.name));
+        if (c.kind || c.lockedUntil) {
+          li.appendChild(el('div', 'sub', [c.kind ? KIND_LABELS[c.kind] : '', c.lockedUntil ? lockText(c) : ''].filter(Boolean).join(' · ')));
+        }
         li.appendChild(el('div', 'bal num' + (p.estimated ? ' est' : ''), F.cents(p.value)));
         li.appendChild(el('div', 'gain num ' + cls(p.gain), signed(p.gain) + (p.gainPct === null ? '' : ' (' + pct(p.gainPct) + ')')));
         li.appendChild(el('div', 'sub num', 'Versé net : ' + F.cents(p.netInvested)));
@@ -204,15 +242,23 @@
           box.appendChild(yes); box.appendChild(no);
           li.appendChild(box);
         } else {
+          var chk = el('label', 'chk'); var cb = el('input'); cb.type = 'checkbox'; cb.checked = !c.chartHidden;
+          cb.addEventListener('change', function () { h.onToggleChart(c.id, cb.checked); });
+          chk.appendChild(cb); chk.appendChild(document.createTextNode('Afficher dans le graphique'));
+          li.appendChild(chk);
           var acts = el('div', 'actions');
+          var edit = el('button', 'btn ghost small', 'Modifier'); edit.type = 'button';
+          edit.setAttribute('aria-label', 'Modifier le type et le blocage de ' + c.name);
+          edit.addEventListener('click', function () { h.onHoldingEdit(c.id); });
           var add = el('button', 'btn ghost small', 'Nouvelle opération'); add.type = 'button';
           add.setAttribute('aria-label', 'Nouvelle opération sur ' + c.name);
           add.addEventListener('click', function () { h.onPickHolding(c.id); $('t-amount').focus(); });
           var del = el('button', 'btn danger small', 'Supprimer'); del.type = 'button';
           del.setAttribute('aria-label', 'Supprimer le placement ' + c.name);
           del.addEventListener('click', function () { h.onRemoveHolding(c.id); });
-          acts.appendChild(add); acts.appendChild(del);
+          acts.appendChild(add); acts.appendChild(edit); acts.appendChild(del);
           li.appendChild(acts);
+          if (c.edit) li.appendChild(holdingForm(c, kinds));
         }
         ul.appendChild(li);
       });

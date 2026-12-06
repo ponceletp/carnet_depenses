@@ -259,3 +259,6 @@ table.t tr.total-row td { font-weight: 600; border-top: 2px solid var(--line); }
 .row .shares-edit .err { flex: 1 1 100%; }
 .row .tools { display: flex; align-items: center; gap: 2px; }
 .acc .warn { color: var(--warn); font-size: 0.8rem; }
+.acc .chk { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); cursor: pointer; margin-top: 4px; }
+.acc form.hold-edit { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.acc form.hold-edit .actions { display: flex; gap: 6px; }

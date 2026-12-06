@@ -27,6 +27,8 @@
     'shares-not-allowed': 'Un relevé de valeur n\'a pas de nombre de parts.',
     'no-entry': 'Cette opération n\'existe plus.',
     'no-account': 'Ce compte n\'existe plus. Choisissez-en un autre.',
+    'invalid-kind': 'Type de placement inconnu.',
+    'invalid-lock': 'Date de blocage invalide.',
     'name-empty': 'Donnez un nom au placement.',
     'name-duplicate': 'Un placement porte déjà ce nom.',
     'max': 'Vous avez atteint le nombre maximum de placements (' + C.Holdings.MAX_HOLDINGS + ').'
@@ -40,6 +42,7 @@
       formAccount: null,               // null = le premier compte
       filter: '',
       confirmId: null,
+      holdingEdit: null,               // { id, kind, lockedUntil, error } : placement dont on modifie le type
       sharesEdit: null,                // { id, raw, error } : ligne dont on modifie le nombre de parts
       lastUndo: null
     };
@@ -75,6 +78,8 @@
       return {
         date: s.date,
         hasHoldings: s.list.length > 0,
+        kinds: C.Holdings.KINDS,
+        chartHiddenNames: holdings.holdings().filter(function (x) { return x.chartHidden; }).map(function (x) { return x.name; }),
         total: s.total,
         annual: s.annual,
         cards: s.list.map(function (x) {
@@ -82,6 +87,10 @@
           return {
             id: x.holding.id, name: x.holding.name, position: x.position, annual: x.annual, share: x.share, count: x.count,
             usesShares: flows.some(function (e) { return e.shares; }),
+            kind: x.holding.kind || '', lockedUntil: x.holding.lockedUntil || '',
+            locked: !!x.holding.lockedUntil && x.holding.lockedUntil > holdings.today(),
+            chartHidden: !!x.holding.chartHidden,
+            edit: ui.holdingEdit && ui.holdingEdit.id === x.holding.id ? ui.holdingEdit : null,
             confirm: ui.confirmId === x.holding.id, linked: ui.confirmId === x.holding.id ? linkedItems(x.holding.id).length : 0
           };
         }),
@@ -152,14 +161,30 @@
         view.afterEntryAdded();
       },
 
-      onAddHolding: function (name) {
-        var res = holdings.addHolding(name);
+      onAddHolding: function (raw) {
+        var res = holdings.addHolding(raw.name, { kind: raw.kind, lockedUntil: raw.lockedUntil });
         if (!res.ok) { view.setHoldingError(MESSAGES[res.error]); return; }
         view.setHoldingError('');
         ui.formHolding = res.holding.id;     // le nouveau placement est prêt dans le formulaire
         view.afterHoldingAdded();
         render();
       },
+
+      onToggleChart: function (id, shown) { holdings.setChartHidden(id, !shown); },
+
+      onHoldingEdit: function (id) {
+        var x = holdings.holding(id);
+        if (!x) return;
+        ui.holdingEdit = { id: id, kind: x.kind || '', lockedUntil: x.lockedUntil || '', error: '' };
+        render();
+      },
+      onHoldingSave: function (id, raw) {
+        var res = holdings.updateHolding(id, raw);
+        if (!res.ok) { ui.holdingEdit = { id: id, kind: raw.kind, lockedUntil: raw.lockedUntil, error: MESSAGES[res.error] || '' }; render(); return; }
+        ui.holdingEdit = null;
+        render();
+      },
+      onHoldingEditCancel: function () { ui.holdingEdit = null; render(); },
 
       onRemoveHolding: function (id) {
         if (holdings.entries(id).length) { ui.confirmId = id; render(); return; }

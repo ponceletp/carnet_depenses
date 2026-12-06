@@ -247,6 +247,7 @@
         <span class="sum">Fin de chaque mois, jusqu'à la date choisie</span>
       </div>
       <div class="chart" id="t-chart"></div>
+      <p class="note" id="t-chart-note" hidden></p>
       <div class="legend">
         <span><i class="sw" style="background: var(--accent)"></i>Valeur des placements</span>
         <span><i class="sw" style="background: var(--s2)"></i>Montant versé (moins les retraits)</span>
@@ -261,6 +262,8 @@
       <ul class="accounts" id="t-holdings"></ul>
       <form class="newacc" id="t-holding-form" novalidate>
         <label class="field"><span>Nom du placement</span><input id="t-holding-name" type="text" maxlength="40" placeholder="ex. ETF Monde, assurance-vie, compte-titres"></label>
+        <label class="field"><span>Type (facultatif)</span><select id="t-holding-kind"></select></label>
+        <label class="field"><span>Bloqué jusqu'au (facultatif)</span><input id="t-holding-lock" type="date"></label>
         <button class="btn" type="submit">Ajouter un placement</button>
         <p class="err" id="t-holding-err" role="alert"></p>
       </form>
