@@ -259,6 +259,18 @@ table.t tr.total-row td { font-weight: 600; border-top: 2px solid var(--line); }
 .row .shares-edit .err { flex: 1 1 100%; }
 .row .tools { display: flex; align-items: center; gap: 2px; }
 .acc .warn { color: var(--warn); font-size: 0.8rem; }
-.acc .chk { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); cursor: pointer; margin-top: 4px; }
+details.pick { position: relative; }
+details.pick > summary { list-style: none; cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); font-size: 0.85rem; }
+details.pick > summary::-webkit-details-marker { display: none; }
+details.pick > summary::after { content: " ▾"; }
+details.pick[open] > summary { border-color: var(--accent); }
+details.pick .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; min-width: 290px; padding: 10px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); }
+details.pick .menu label { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; cursor: pointer; white-space: nowrap; }
+details.pick .menu input[type=checkbox] { width: 16px; height: 16px; min-height: 0; padding: 0; flex: none; }
+details.pick .menu .kind { margin-left: auto; padding-left: 12px; }
+details.pick .menu button { white-space: nowrap; }
+details.pick .menu .kind { color: var(--muted); font-size: 0.78rem; }
+details.pick .menu .quick { display: flex; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 2px; }
 .acc form.hold-edit { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .acc form.hold-edit .actions { display: flex; gap: 6px; }

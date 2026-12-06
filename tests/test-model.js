@@ -281,6 +281,10 @@ ok(K.summary('2025-03-10').total.value === totalAvant && K.holding('b').chartHid
 ok(new C.Holdings(oldH, NOW).holding('b').chartHidden === true, 'le masquage est conservé après rechargement');
 K.setChartHidden('b', false);
 ok(K.series('2025-03-10')[2].value === 200000 && K.holding('b').chartHidden === undefined, 'on peut le remettre dans le graphique');
+K.setChartVisible(['a']);
+ok(K.holding('b').chartHidden === true && K.holding('a').chartHidden === undefined && K.series('2025-03-10')[2].value === 100000, 'liste déroulante : seuls les placements choisis sont dessinés');
+K.setChartVisible(['a', 'b']);
+ok(K.series('2025-03-10')[2].value === 200000, 'tout réafficher');
 ok(K.updateHolding('b', { kind: '', lockedUntil: '' }).ok && K.holding('b').kind === undefined && K.holding('b').lockedUntil === undefined, 'effacer type et blocage');
 ok(K.addHolding('Nouveau', { kind: 'life' }).holding.kind === 'life' && K.addHolding('X', { kind: 'zzz' }).error === 'invalid-kind', 'création avec un type');
 

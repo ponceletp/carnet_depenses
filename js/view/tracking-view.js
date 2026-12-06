@@ -69,6 +69,9 @@
       $('t-date').addEventListener('change', function () { h.onDateChange(this.value); });
       $('t-filter').addEventListener('change', function () { h.onFilter(this.value); });
       $('t-toast-undo').addEventListener('click', function () { h.onUndo(); });
+      /* La liste déroulante du graphique se ferme au clic ailleurs ou avec Échap. */
+      document.addEventListener('click', function (ev) { var d = $('t-pick'); if (d.open && ev.composedPath().indexOf(d) < 0) d.open = false; });   // composedPath : le menu a pu être redessiné pendant le clic
+      document.addEventListener('keydown', function (ev) { var d = $('t-pick'); if (ev.key === 'Escape' && d.open) { d.open = false; $('t-pick-sum').focus(); } });
     }
 
     /* ---------------- Formulaire « Nouvelle opération » ----------------
@@ -137,10 +140,7 @@
       renderSummary(vm);
       D.setOptions($('t-holding-kind'), kindOptions(vm.kinds), $('t-holding-kind').value);
       renderChart(vm.points, vm.chartHiddenNames.length > 0);
-      var note = $('t-chart-note');
-      note.hidden = !vm.chartHiddenNames.length;
-      note.textContent = vm.chartHiddenNames.length ? 'Masqué du graphique (mais compté dans le total) : ' + vm.chartHiddenNames.join(', ') +
-        '. Cochez « Afficher dans le graphique » sur sa carte pour le remettre.' : '';
+      renderPick(vm.pick);
       renderCards(vm.cards, vm.kinds);
       renderBars(vm.cards);
       renderFilter(vm.filter);
@@ -183,6 +183,34 @@
         ariaLabel: 'Évolution de la valeur des placements et du montant versé',
         emptyText: someHidden ? 'Tous les placements concernés sont masqués du graphique.' : 'Aucune opération avant cette date.'
       });
+    }
+
+    /* Liste déroulante du graphique : une case par placement + « Tout afficher / Tout masquer ». */
+    function renderPick(items) {
+      var menu = $('t-pick-menu');
+      var active = document.activeElement && menu.contains(document.activeElement) ? document.activeElement.getAttribute('data-id') : null;
+      menu.textContent = '';
+      $('t-pick').hidden = !items.length;
+      var shown = items.filter(function (x) { return x.shown; }).length;
+      $('t-pick-sum').textContent = 'Placements affichés (' + shown + '/' + items.length + ')';
+      function collect() {
+        return Array.prototype.filter.call(menu.querySelectorAll('input[type=checkbox]'), function (i) { return i.checked; })
+          .map(function (i) { return i.getAttribute('data-id'); });
+      }
+      items.forEach(function (x) {
+        var lab = el('label'); var cb = el('input'); cb.type = 'checkbox'; cb.checked = x.shown; cb.setAttribute('data-id', x.id);
+        cb.addEventListener('change', function () { h.onChartPick(collect()); });
+        lab.appendChild(cb); lab.appendChild(el('span', '', x.name));
+        if (x.kind) lab.appendChild(el('span', 'kind', KIND_LABELS[x.kind] || ''));
+        menu.appendChild(lab);
+        if (x.id === active) setTimeout(function () { cb.focus(); }, 0);
+      });
+      var quick = el('div', 'quick');
+      var all = el('button', 'btn ghost small', 'Tout afficher'); all.type = 'button';
+      var none = el('button', 'btn ghost small', 'Tout masquer'); none.type = 'button';
+      all.addEventListener('click', function () { h.onChartPick(items.map(function (x) { return x.id; })); });
+      none.addEventListener('click', function () { h.onChartPick([]); });
+      quick.appendChild(all); quick.appendChild(none); menu.appendChild(quick);
     }
 
     function lockText(c) {
@@ -242,10 +270,6 @@
           box.appendChild(yes); box.appendChild(no);
           li.appendChild(box);
         } else {
-          var chk = el('label', 'chk'); var cb = el('input'); cb.type = 'checkbox'; cb.checked = !c.chartHidden;
-          cb.addEventListener('change', function () { h.onToggleChart(c.id, cb.checked); });
-          chk.appendChild(cb); chk.appendChild(document.createTextNode('Afficher dans le graphique'));
-          li.appendChild(chk);
           var acts = el('div', 'actions');
           var edit = el('button', 'btn ghost small', 'Modifier'); edit.type = 'button';
           edit.setAttribute('aria-label', 'Modifier le type et le blocage de ' + c.name);

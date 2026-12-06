@@ -79,6 +79,7 @@
         date: s.date,
         hasHoldings: s.list.length > 0,
         kinds: C.Holdings.KINDS,
+        pick: holdings.holdings().map(function (x) { return { id: x.id, name: x.name, kind: x.kind || '', shown: !x.chartHidden }; }),
         chartHiddenNames: holdings.holdings().filter(function (x) { return x.chartHidden; }).map(function (x) { return x.name; }),
         total: s.total,
         annual: s.annual,
@@ -170,7 +171,7 @@
         render();
       },
 
-      onToggleChart: function (id, shown) { holdings.setChartHidden(id, !shown); },
+      onChartPick: function (ids) { holdings.setChartVisible(ids); },
 
       onHoldingEdit: function (id) {
         var x = holdings.holding(id);

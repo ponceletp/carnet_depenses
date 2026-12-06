@@ -162,6 +162,15 @@
       return { ok: true };
     }
 
+    /* Choisit en une fois les placements dessinés dans le graphique : tous les autres sont masqués. */
+    function setChartVisible(ids) {
+      state.holdings.forEach(function (h) {
+        if (ids.indexOf(h.id) >= 0) delete h.chartHidden; else h.chartHidden = true;
+      });
+      commit();
+      return { ok: true };
+    }
+
     /* Supprime le placement et tout son historique. Renvoie un reçu pour undo() (avec les lignes supprimées). */
     function removeHolding(id) {
       var i = state.holdings.findIndex(function (h) { return h.id === id; });
@@ -241,7 +250,7 @@
     return {
       onChange: bus.on, today: today,
       holdings: holdings, holding: holding, entries: entries, entry: entry, summary: summary, series: series,
-      addHolding: addHolding, updateHolding: updateHolding, setChartHidden: setChartHidden, removeHolding: removeHolding,
+      addHolding: addHolding, updateHolding: updateHolding, setChartHidden: setChartHidden, setChartVisible: setChartVisible, removeHolding: removeHolding,
       checkEntry: checkEntry, addEntry: addEntry, setShares: setShares, removeEntry: removeEntry, undo: undo
     };
   }
