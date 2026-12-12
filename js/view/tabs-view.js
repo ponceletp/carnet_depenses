@@ -12,7 +12,8 @@
   var TABS = [
     { key: 'budget', tab: 'tab-budget', panel: 'view-budget' },
     { key: 'sim',    tab: 'tab-sim',    panel: 'view-sim' },
-    { key: 'invest', tab: 'tab-invest', panel: 'view-invest' }
+    { key: 'invest', tab: 'tab-invest', panel: 'view-invest' },
+    { key: 'shared', tab: 'tab-shared', panel: 'view-shared' }
   ];
 
   function TabsView() {

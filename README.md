@@ -46,6 +46,8 @@ js/model/invest.js               les mathématiques des placements (capitalisati
 js/model/portfolio.js            la liste des placements simulés (8 au plus), la durée, l'inflation
 js/model/tracking.js             les mathématiques du suivi RÉEL (valeur à une date, gain, rendement annualisé, évolution)
 js/model/holdings.js             vos placements réels et leur historique (versements, retraits, relevés)
+js/model/settlement.js           les mathématiques du décompte « Entre nous » (qui doit combien)
+js/model/shared.js               les personnes et leurs lignes (dépenses, remboursements)
 
 js/view/dom.js                   petits outils pour fabriquer des éléments de page
 js/view/budget-view.js           l'onglet « Mes comptes »
@@ -81,7 +83,13 @@ Règle simple pour s'y retrouver : si le code parle de **données ou de règles*
 
 ## Vos données
 
-Elles sont enregistrées dans le navigateur (`localStorage`, clés `carnet-depenses-v1`, `carnet-simulation-v1`, `carnet-placements-v1` et `carnet-suivi-placements-v1`), exactement comme avant : elles sont retrouvées telles quelles. Elles ne passent pas d'un navigateur ou d'un appareil à l'autre : utilisez « Sauvegarde et restauration » pour les déplacer.
+Elles sont enregistrées dans le navigateur (`localStorage`, clés `carnet-depenses-v1`, `carnet-simulation-v1`, `carnet-placements-v1` et `carnet-suivi-placements-v1` et `carnet-entre-nous-v1`), exactement comme avant : elles sont retrouvées telles quelles. Elles ne passent pas d'un navigateur ou d'un appareil à l'autre : utilisez « Sauvegarde et restauration » pour les déplacer.
+
+## L'onglet « Entre nous » : régler ses comptes
+
+Un décompte par personne (conjoint, ami, voyage…). Pour chaque **dépense**, indiquez qui a payé et le montant **total** ; puis, s'il y a lieu, la part qui ne concerne **qu'une personne** (achat pour soi seul, tarif préférentiel sur une entrée…) : elle n'est pas remboursée. Le reste (la partie commune) est partagé 50/50 par défaut, ou selon le pourcentage choisi pour cette dépense. L'application indique en haut qui doit combien ; un **remboursement** fait baisser la dette (le bouton « Enregistrer le remboursement » préremplit le solde).
+
+Lien avec « Mes comptes » : une dépense payée par vous crée une dépense du montant total dans le compte choisi ; un remboursement que vous faites est une dépense (catégorie « Autre »), un remboursement reçu est un revenu (catégorie « Remboursement »). Choisissez « Aucun » pour ne rien enregistrer dans vos comptes. Supprimer une ligne retire aussi l'opération liée (et « Annuler » remet les deux).
 
 ## L'onglet « Placements » : mes placements réels
 

@@ -24,6 +24,7 @@
     <button class="tab" role="tab" type="button" id="tab-budget" aria-controls="view-budget" aria-selected="true">Mes comptes</button>
     <button class="tab" role="tab" type="button" id="tab-sim" aria-controls="view-sim" aria-selected="false" tabindex="-1">Simulation immobilière</button>
     <button class="tab" role="tab" type="button" id="tab-invest" aria-controls="view-invest" aria-selected="false" tabindex="-1">Placements</button>
+    <button class="tab" role="tab" type="button" id="tab-shared" aria-controls="view-shared" aria-selected="false" tabindex="-1">Entre nous</button>
   </div>
 
   <div class="view" id="view-budget" role="tabpanel" aria-labelledby="tab-budget">
@@ -218,6 +219,84 @@
     </section>
   </div>
 
+  <div class="view" id="view-shared" role="tabpanel" aria-labelledby="tab-shared" hidden>
+    <section class="panel" aria-label="Personnes">
+      <div class="panel-head">
+        <h2>Régler mes comptes avec…</h2>
+        <span class="sum">Un décompte séparé par personne</span>
+      </div>
+      <div class="people" id="s-people" role="group" aria-label="Choisir la personne"></div>
+      <form class="newacc" id="s-person-form" novalidate>
+        <label class="field"><span>Ajouter une personne</span><input id="s-person-name" type="text" maxlength="30" placeholder="ex. Anna, voyage à Rome"></label>
+        <button class="btn" type="submit">Ajouter</button>
+        <p class="err" id="s-person-err" role="alert"></p>
+      </form>
+    </section>
+
+    <div id="s-main">
+      <section class="panel summary" aria-label="Situation">
+        <div class="total">
+          <div class="k" id="s-name"></div>
+          <div class="v" id="s-sentence"></div>
+          <div class="sub" id="s-sub"></div>
+          <button class="btn ghost small" type="button" id="s-settle" hidden>Enregistrer le remboursement</button>
+        </div>
+        <div class="budget">
+          <dl class="kv num" id="s-kv"></dl>
+        </div>
+      </section>
+
+      <div class="cols">
+        <section class="panel" aria-label="Ajouter une ligne">
+          <h2>Nouvelle ligne</h2>
+          <form class="add" id="s-form" novalidate>
+            <fieldset class="seg two full">
+              <legend>Type</legend>
+              <div class="opts">
+                <label><input type="radio" name="s-type" value="expense" checked><span>Dépense</span></label>
+                <label><input type="radio" name="s-type" value="payment"><span>Remboursement</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="seg two full">
+              <legend id="s-payer-legend">Qui a payé ?</legend>
+              <div class="opts">
+                <label><input type="radio" name="s-payer" value="me" checked><span>Moi</span></label>
+                <label><input type="radio" name="s-payer" value="other"><span id="s-payer-other">L'autre</span></label>
+              </div>
+            </fieldset>
+            <label class="field"><span>Date</span><input id="s-date" type="date"></label>
+            <label class="field"><span id="s-amount-label">Montant total payé (€)</span><input id="s-amount" class="num" type="text" inputmode="decimal" placeholder="60,00"></label>
+            <label class="field full"><span>Description (facultatif)</span><input id="s-label" type="text" maxlength="60" placeholder="ex. Restaurant, entrées au musée"></label>
+            <div class="full sfields" id="s-expense-fields">
+              <label class="field"><span>Dont pour moi seul (€)</span><input id="s-pme" class="num" type="text" inputmode="decimal" placeholder="0,00"></label>
+              <label class="field"><span id="s-pother-label">Dont pour l'autre seul (€)</span><input id="s-pother" class="num" type="text" inputmode="decimal" placeholder="0,00"></label>
+              <label class="field"><span>Ma part du reste (%)</span><input id="s-pct" class="num" type="text" inputmode="numeric" value="50"></label>
+            </div>
+            <label class="field" id="s-account-field"><span id="s-account-label">Compte concerné</span><select id="s-account"></select></label>
+            <label class="field" id="s-cat-field"><span>Catégorie dans « Mes comptes »</span><select id="s-cat"></select></label>
+            <p class="callout full" id="s-preview"></p>
+            <p class="note full" id="s-help"></p>
+            <p class="err full" id="s-err" role="alert"></p>
+            <button class="btn full" type="submit" id="s-submit">Ajouter la dépense</button>
+          </form>
+        </section>
+
+        <section class="panel" aria-label="Historique du décompte">
+          <div class="panel-head">
+            <h2>Historique</h2>
+            <button class="btn ghost small" type="button" id="s-del-person">Supprimer cette personne</button>
+          </div>
+          <div class="callout" id="s-confirm" hidden>
+            <p id="s-confirm-text"></p>
+            <div class="actions"><button class="btn small" type="button" id="s-confirm-yes">Oui, supprimer</button><button class="btn ghost small" type="button" id="s-confirm-no">Non</button></div>
+          </div>
+          <ul class="list" id="s-list"></ul>
+          <p class="note">Pour une dépense, indiquez le montant TOTAL payé, puis ce qui ne concerne qu'une personne (achat pour soi seul, tarif préférentiel…) : cette partie n'est pas remboursée. Le reste est partagé selon le pourcentage choisi (50 % par défaut). Les lignes qui vous concernent sont aussi enregistrées dans « Mes comptes » (vous pouvez choisir « Aucun »).</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
   <div class="view" id="view-invest" role="tabpanel" aria-labelledby="tab-invest" hidden>
     <div class="subnav" role="group" aria-label="Partie de l'onglet Placements">
       <button class="subtab" type="button" id="sub-real" aria-pressed="true">Mes placements réels</button>
@@ -379,6 +458,8 @@
 <div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Annuler</button></div>
 <div class="toast" id="t-toast" role="status" hidden><span id="t-toast-text"></span><button type="button" id="t-toast-undo">Annuler</button></div>
 
+<div class="toast" id="s-toast" role="status" hidden><span id="s-toast-text"></span><button type="button" id="s-toast-undo">Annuler</button></div>
+
 <!-- Ordre de chargement : outils, MODÈLE, VUE, CONTRÔLEUR, puis le point de départ. -->
 <script src="js/util.js"></script>
 
@@ -390,6 +471,8 @@
 <script src="js/model/portfolio.js"></script>
 <script src="js/model/tracking.js"></script>
 <script src="js/model/holdings.js"></script>
+<script src="js/model/settlement.js"></script>
+<script src="js/model/shared.js"></script>
 
 <script src="js/view/dom.js"></script>
 <script src="js/view/charts.js"></script>
@@ -397,12 +480,14 @@
 <script src="js/view/simulation-view.js"></script>
 <script src="js/view/invest-view.js"></script>
 <script src="js/view/tracking-view.js"></script>
+<script src="js/view/shared-view.js"></script>
 <script src="js/view/tabs-view.js"></script>
 
 <script src="js/controller/budget-controller.js"></script>
 <script src="js/controller/simulation-controller.js"></script>
 <script src="js/controller/invest-controller.js"></script>
 <script src="js/controller/tracking-controller.js"></script>
+<script src="js/controller/shared-controller.js"></script>
 
 <script src="js/main.js"></script>
 </body>

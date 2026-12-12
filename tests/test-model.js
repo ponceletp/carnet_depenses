@@ -3,7 +3,7 @@ var fs = require('fs'), vm = require('vm'), path = require('path');
 var root = path.join(__dirname, '..', 'js') + path.sep;
 var ctx = vm.createContext({ console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -320,6 +320,51 @@ hr.setRealGain(true);
 ok(hr.summary('2026-01-01').total.gain === 4000 && hr.summary('2026-01-01').total.netInvested === 101000 && hr.summary('2026-01-01').total.fees === 1000, 'option activée : gain réel dans le résumé, frais toujours visibles');
 ok(hr.series('2026-01-01')[0].invested === 101000, 'l\'option change aussi la courbe');
 ok(new C.Holdings(C.Storage.memory({ holdings: [], entries: [], realGain: true }), NOW).realGain() === true && new C.Holdings(C.Storage.memory({ holdings: [], entries: [] }), NOW).realGain() === false, 'option conservée ; anciennes données : désactivée');
+
+/* ---------- Entre nous (décompte avec une personne) ---------- */
+var ST = C.Settlement;
+var tkt = { type: 'expense', payer: 'me', amount: 1700, personalMe: 1000, personalOther: 700, myPct: 50 };
+ok(ST.effect(tkt) === 700 && ST.split(tkt).shared === 0, 'entrées à tarifs différents (10 € + 7 €) : chacun paie sa part, l\'autre me doit 7 €');
+var rest = { type: 'expense', payer: 'me', amount: 10000, personalMe: 0, personalOther: 0, myPct: 50 };
+ok(ST.effect(rest) === 5000, 'dépense commune de 100 € payée par moi, 50/50 : l\'autre me doit 50 €');
+var mixte = { type: 'expense', payer: 'other', amount: 6000, personalMe: 1000, personalOther: 0, myPct: 50 };
+ok(ST.effect(mixte) === -3500, 'payé par l\'autre, 10 € pour moi seul + 50 € à moitié : je dois 35 €');
+ok(ST.effect({ type: 'expense', payer: 'me', amount: 10000, personalMe: 0, personalOther: 0, myPct: 70 }) === 3000, 'part modifiée à 70 % : l\'autre me doit 30 €');
+var odd = { type: 'expense', payer: 'me', amount: 101, personalMe: 0, personalOther: 0, myPct: 50 };
+var so = ST.split(odd);
+ok(so.consumedMe + so.consumedOther === 101, 'arrondi : le total reste exact au centime');
+ok(ST.effect({ type: 'payment', payer: 'other', amount: 2000 }) === -2000 && ST.effect({ type: 'payment', payer: 'me', amount: 2000 }) === 2000, 'un remboursement fait bouger le solde dans le bon sens');
+var tt = ST.totals([rest, mixte, { type: 'payment', payer: 'other', amount: 1500 }]);
+ok(tt.balance === 5000 - 3500 - 1500 && tt.paidMe === 10000 && tt.paidOther === 6000 && tt.repaidByOther === 1500, 'totaux : solde ' + tt.balance);
+ok(ST.totals([]).balance === 0, 'sans ligne : comptes à jour');
+
+var shNow = new Date(2026, 10, 15);
+var shStore = C.Storage.memory();
+var SH = new C.Shared(shStore, shNow);
+var shChanges = 0; SH.onChange(function () { shChanges++; });
+var anna = SH.addPerson('  Anna ').person;
+ok(anna.name === 'Anna' && SH.people().length === 1 && shChanges === 1, 'ajout d\'une personne');
+ok(SH.addPerson('anna').error === 'name-duplicate' && SH.addPerson(' ').error === 'name-empty', 'doublon et nom vide refusés');
+var good = { personId: anna.id, type: 'expense', date: '2026-11-10', payer: 'me', amount: 6000, personalMe: 1000, personalOther: 0, label: 'Restaurant' };
+ok(SH.checkEntry(good) === null, 'ligne correcte acceptée');
+ok(SH.checkEntry(Object.assign({}, good, { amount: 0 })) === 'invalid-amount', 'montant nul refusé');
+ok(SH.checkEntry(Object.assign({}, good, { date: '2026-12-01' })) === 'future-date', 'date future refusée');
+ok(SH.checkEntry(Object.assign({}, good, { personalMe: 5000, personalOther: 2000 })) === 'personal-too-high', 'parts personnelles > total refusées');
+ok(SH.checkEntry(Object.assign({}, good, { myPct: 120 })) === 'invalid-pct' && SH.checkEntry(Object.assign({}, good, { payer: 'x' })) === 'invalid-payer', 'pourcentage et payeur invalides refusés');
+ok(SH.checkEntry(Object.assign({}, good, { personId: 'nope' })) === 'no-person', 'personne inconnue refusée');
+var r1 = SH.addEntry(good);
+ok(r1.ok && r1.entry.myPct === 50 && SH.summary(anna.id).balance === 2500, 'dépense ajoutée, 50/50 par défaut : Anna me doit 25 €');
+SH.addEntry({ personId: anna.id, type: 'payment', date: '2026-11-12', payer: 'other', amount: 1000 });
+ok(SH.summary(anna.id).balance === 1500 && SH.entries(anna.id)[0].date === '2026-11-12', 'remboursement reçu : solde 15 € ; tri du plus récent');
+var bob = SH.addPerson('Bob').person;
+ok(SH.summary(bob.id).balance === 0 && SH.entries(bob.id).length === 0, 'un décompte par personne : Bob est à égalité');
+var rcp = SH.removeEntry(r1.entry.id);
+ok(SH.entries(anna.id).length === 1 && SH.undo(rcp) && SH.entries(anna.id).length === 2 && SH.summary(anna.id).balance === 1500, 'suppression d\'une ligne puis annulation');
+var rcpP = SH.removePerson(anna.id);
+ok(SH.people().length === 1 && SH.entries(anna.id).length === 0 && SH.undo(rcpP) && SH.people().length === 2 && SH.entries(anna.id).length === 2, 'suppression d\'une personne avec son historique puis annulation');
+var SH2 = new C.Shared(shStore, shNow);
+ok(SH2.people().length === 2 && SH2.summary(anna.id).balance === 1500, 'les données sont conservées au rechargement');
+ok(new C.Shared(C.Storage.memory({ people: 'x', entries: 5 }), shNow).people().length === 0 && new C.Shared(C.Storage.memory({ people: [{ id: 'a', name: 'A' }], entries: [{ id: 'e', personId: 'zz', type: 'expense', payer: 'me', date: '2026-01-01', amount: 100 }] }), shNow).entries('a').length === 0, 'données abîmées : ignorées sans erreur');
 
 console.log(fails ? ('\nÉCHECS : ' + fails) : '\nTOUS LES TESTS DU MODÈLE PASSENT');
 process.exit(fails ? 1 : 0);
