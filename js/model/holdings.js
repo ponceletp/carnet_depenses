@@ -40,8 +40,9 @@
   function isoOf(d) { return d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()); }
 
   function cleanState(raw) {
-    var s = { holdings: [], entries: [] };
+    var s = { holdings: [], entries: [], realGain: false };
     if (!raw || !Array.isArray(raw.holdings) || !Array.isArray(raw.entries)) return s;
+    s.realGain = raw.realGain === true;
     raw.holdings.forEach(function (h) {
       if (!h || typeof h.id !== 'string' || typeof h.name !== 'string') return;
       var x = { id: h.id, name: h.name.slice(0, 40) };
@@ -92,7 +93,7 @@
       date = date || today();
       var list = state.holdings.map(function (h) {
         var es = entriesOf(h.id);
-        return { holding: copy(h), position: T.position(es, date), annual: T.annualized([es], date), count: es.length };
+        return { holding: copy(h), position: T.position(es, date, state.realGain), annual: T.annualized([es], date, state.realGain), count: es.length };
       });
       var lists = state.holdings.map(function (h) { return entriesOf(h.id); });
       /* Le total ne se calcule pas sur toutes les lignes mélangées (un relevé ne vaut que pour son placement) : on additionne. */
@@ -107,14 +108,18 @@
       total.gainPct = total.netInvested > 0 ? total.gain / total.netInvested : null;
       var positive = list.reduce(function (s, x) { return s + Math.max(0, x.position.value); }, 0);
       list.forEach(function (x) { x.share = positive > 0 ? Math.max(0, x.position.value) / positive : 0; });
-      return { date: date, list: list, total: total, annual: T.annualized(lists, date) };
+      return { date: date, list: list, total: total, annual: T.annualized(lists, date, state.realGain) };
     }
 
     /* Évolution de la valeur totale et du montant versé net, mois par mois, jusqu'à la date donnée. */
     function series(date) {
       return T.series(state.holdings.filter(function (h) { return !h.chartHidden; })
-        .map(function (h) { return entriesOf(h.id); }), date || today());
+        .map(function (h) { return entriesOf(h.id); }), date || today(), state.realGain);
     }
+
+    /* Mode « gain réel » : le gain, le coût et le rendement tiennent compte des frais (voir tracking.js). */
+    function realGain() { return state.realGain; }
+    function setRealGain(on) { state.realGain = !!on; commit(); }
 
     /* ---------------- Placements ---------------- */
     /* Vérifie type et date de blocage (facultatifs : '' ou absent = non précisé). Renvoie un code d'erreur ou null. */
@@ -267,7 +272,7 @@
     }
 
     return {
-      onChange: bus.on, today: today,
+      onChange: bus.on, today: today, realGain: realGain, setRealGain: setRealGain,
       holdings: holdings, holding: holding, entries: entries, entry: entry, summary: summary, series: series,
       addHolding: addHolding, updateHolding: updateHolding, setChartHidden: setChartHidden, setChartVisible: setChartVisible, removeHolding: removeHolding,
       checkEntry: checkEntry, addEntry: addEntry, setShares: setShares, setAccountAmount: setAccountAmount, removeEntry: removeEntry, undo: undo

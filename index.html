@@ -236,6 +236,7 @@
         <label for="t-date">À la date du
           <input id="t-date" type="date">
         </label>
+        <label class="real-opt"><input type="checkbox" id="t-real"> Gain réel : compter les frais</label>
         <dl class="kv num" id="t-kv"></dl>
       </div>
     </section>
@@ -253,7 +254,7 @@
       <div class="chart" id="t-chart"></div>
       <div class="legend">
         <span><i class="sw" style="background: var(--accent)"></i>Valeur des placements</span>
-        <span><i class="sw" style="background: var(--s2)"></i>Montant versé (moins les retraits)</span>
+        <span><i class="sw" style="background: var(--s2)"></i><span id="t-legend-invested">Montant versé (moins les retraits)</span></span>
       </div>
     </section>
 

@@ -304,5 +304,22 @@ var ef = HF.entries(pf.id).filter(function (e) { return e.date === '2026-02-10';
 ok(HF.setAccountAmount(ef.id, 50500).ok && HF.summary('2026-03-10').total.fees === 2000 && HF.setAccountAmount(ef.id, null).ok && HF.summary('2026-03-10').total.fees === 1500, 'corriger puis effacer le montant du compte d\'une ligne');
 ok(new C.Holdings(C.Storage.memory({ holdings: [{ id: 'h', name: 'X' }], entries: [{ id: 'e', holdingId: 'h', type: 'deposit', date: '2025-01-10', amount: 100000 }] }), NOW).summary('2025-02-01').total.fees === 0, 'anciennes lignes : aucun frais');
 
+/* ---------- Gain réel (frais compris) ---------- */
+var rl = [{ type: 'deposit', date: '2025-01-01', amount: 100000, accountAmount: 101000 }, { type: 'value', date: '2026-01-01', amount: 105000 }];
+var pn = TR.position(rl, '2026-01-01'), pr = TR.position(rl, '2026-01-01', true);
+ok(pn.gain === 5000 && pn.netInvested === 100000 && pr.gain === 4000 && pr.netInvested === 101000 && near(pr.gainPct, 4000 / 101000), 'gain réel : 1 050 € pour 1 010 sortis = 40 € (et non 50 €)');
+ok(near(TR.annualized([rl], '2026-01-01').rate, 0.05, 1e-6) && near(TR.annualized([rl], '2026-01-01', true).rate, 105000 / 101000 - 1, 1e-6), 'rendement réel : calculé sur les 1 010 € prélevés');
+ok(TR.series([rl], '2025-02-10', true)[0].invested === 101000 && TR.series([rl], '2025-02-10')[0].invested === 100000, 'courbe : le versé inclut les frais en mode réel');
+var wr = [{ type: 'deposit', date: '2025-01-01', amount: 100000, accountAmount: 101000 }, { type: 'withdrawal', date: '2025-02-01', amount: 20000, accountAmount: 19500 }];
+ok(TR.position(wr, '2025-02-01', true).gain === -1500 && TR.position(wr, '2025-02-01').gain === 0, 'sans relevé : gain réel = - frais d\'entrée et de sortie');
+var hr = new C.Holdings(C.Storage.memory(), NOW), pr1 = hr.addHolding('ETF').holding;
+hr.addEntry({ holdingId: pr1.id, type: 'deposit', date: '2025-01-01', amount: 100000, accountAmount: 101000 });
+hr.addEntry({ holdingId: pr1.id, type: 'value', date: '2026-01-01', amount: 105000 });
+ok(hr.realGain() === false && hr.summary('2026-01-01').total.gain === 5000, 'par défaut : gain sur la somme placée');
+hr.setRealGain(true);
+ok(hr.summary('2026-01-01').total.gain === 4000 && hr.summary('2026-01-01').total.netInvested === 101000 && hr.summary('2026-01-01').total.fees === 1000, 'option activée : gain réel dans le résumé, frais toujours visibles');
+ok(hr.series('2026-01-01')[0].invested === 101000, 'l\'option change aussi la courbe');
+ok(new C.Holdings(C.Storage.memory({ holdings: [], entries: [], realGain: true }), NOW).realGain() === true && new C.Holdings(C.Storage.memory({ holdings: [], entries: [] }), NOW).realGain() === false, 'option conservée ; anciennes données : désactivée');
+
 console.log(fails ? ('\nÉCHECS : ' + fails) : '\nTOUS LES TESTS DU MODÈLE PASSENT');
 process.exit(fails ? 1 : 0);

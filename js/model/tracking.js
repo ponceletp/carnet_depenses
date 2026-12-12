@@ -27,6 +27,10 @@
  *   Les deux derniers cas sont des ESTIMATIONS (estimated: true) : la vraie valeur n'est connue qu'aux dates des relevés.
  *   Un relevé est supposé tenir compte des versements et retraits du même jour.
  *
+ * Gain réel (paramètre « real ») : par défaut le gain se mesure par rapport à la somme PLACÉE (« amount »). En mode réel,
+ * il se mesure par rapport à ce qui est vraiment sorti de votre poche : versé net + frais. Gain réel = gain - frais,
+ * et le rendement annualisé part des montants réellement prélevés (« accountAmount » quand il existe).
+ *
  * Rendement annualisé : le taux annuel moyen qui, appliqué à chaque versement depuis sa date, redonne la valeur
  * à la date D (méthode « XIRR » des tableurs). Il tient compte du moment où l'argent a été versé : 1 000 € versés
  * hier ne comptent pas comme 1 000 € versés il y a trois ans.
@@ -88,7 +92,7 @@
    *   lastValueSource : 'statement' (relevé saisi) ou 'shares' (calculé avec les parts) ; lastPrice : prix d'une part (centimes).
    *   netInvested = versé - retiré ; gain = valeur - versé net ; gainPct = gain / versé net (null si versé net <= 0).
    */
-  function position(entries, date) {
+  function position(entries, date, real) {
     var upTo = entries.filter(function (e) { return e.date <= date; });
     var deposited = 0, withdrawn = 0, last = null, firstDate = null, fees = 0;
     upTo.forEach(function (e) {
@@ -111,7 +115,7 @@
       value = deposited - withdrawn;
       estimated = upTo.length > 0;
     }
-    var netInvested = deposited - withdrawn;
+    var netInvested = deposited - withdrawn + (real ? fees : 0);     // réel : + frais = coût réel
     var gain = value - netInvested;
     return {
       value: value, deposited: deposited, withdrawn: withdrawn, netInvested: netInvested,
@@ -154,12 +158,13 @@
    * Rendement annualisé à la date D, pour une ou plusieurs listes de lignes (tout un portefeuille).
    * Renvoie { rate, days } ; rate vaut null si la période est trop courte (moins de 30 jours) ou sans solution.
    */
-  function annualized(entryLists, date) {
+  function annualized(entryLists, date, real) {
     var flows = [], start = null, value = 0;
     entryLists.forEach(function (entries) {
       entries.forEach(function (e) {
         if (e.date > date || !isFlow(e)) return;
-        flows.push({ date: e.date, amount: e.type === 'deposit' ? -e.amount : e.amount });
+        var amt = real && typeof e.accountAmount === 'number' ? e.accountAmount : e.amount;
+        flows.push({ date: e.date, amount: e.type === 'deposit' ? -amt : amt });
         if (!start || e.date < start) start = e.date;
       });
       value += position(entries, date).value;
@@ -175,7 +180,7 @@
    * Évolution, un point par fin de mois, du premier mois avec une ligne jusqu'à la date D (dernier point = D).
    * Renvoie [{ date, value, invested }] (totaux de toutes les listes données).
    */
-  function series(entryLists, date) {
+  function series(entryLists, date, real) {
     var first = null;
     entryLists.forEach(function (entries) {
       entries.forEach(function (e) { if (e.date <= date && (!first || e.date < first)) first = e.date; });
@@ -186,7 +191,7 @@
       var d = ym === lastYm ? date : monthEnd(ym);
       var value = 0, invested = 0;
       entryLists.forEach(function (entries) {
-        var p = position(entries, d);
+        var p = position(entries, d, real);
         value += p.value; invested += p.netInvested;
       });
       points.push({ date: d, value: value, invested: invested });

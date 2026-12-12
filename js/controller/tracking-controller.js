@@ -82,6 +82,7 @@
       return {
         date: s.date,
         hasHoldings: s.list.length > 0,
+        real: holdings.realGain(),
         kinds: C.Holdings.KINDS,
         pick: holdings.holdings().map(function (x) { return { id: x.id, name: x.name, kind: x.kind || '', shown: !x.chartHidden }; }),
         chartHiddenNames: holdings.holdings().filter(function (x) { return x.chartHidden; }).map(function (x) { return x.name; }),
@@ -185,6 +186,8 @@
         view.afterHoldingAdded();
         render();
       },
+
+      onToggleReal: function (on) { holdings.setRealGain(on); },
 
       onChartPick: function (ids) { holdings.setChartVisible(ids); },
 

@@ -70,6 +70,7 @@
       $('t-date').addEventListener('change', function () { h.onDateChange(this.value); });
       $('t-filter').addEventListener('change', function () { h.onFilter(this.value); });
       $('t-toast-undo').addEventListener('click', function () { h.onUndo(); });
+      $('t-real').addEventListener('change', function () { h.onToggleReal(this.checked); });
       /* La liste déroulante du graphique se ferme au clic ailleurs ou avec Échap. */
       document.addEventListener('click', function (ev) { var d = $('t-pick'); if (d.open && ev.composedPath().indexOf(d) < 0) d.open = false; });   // composedPath : le menu a pu être redessiné pendant le clic
       document.addEventListener('keydown', function (ev) { var d = $('t-pick'); if (ev.key === 'Escape' && d.open) { d.open = false; $('t-pick-sum').focus(); } });
@@ -142,9 +143,11 @@
     function render(vm) {
       renderSummary(vm);
       D.setOptions($('t-holding-kind'), kindOptions(vm.kinds), $('t-holding-kind').value);
-      renderChart(vm.points, vm.chartHiddenNames.length > 0);
+      $('t-real').checked = vm.real;
+      $('t-legend-invested').textContent = vm.real ? 'Coût réel (versé net + frais)' : 'Montant versé (moins les retraits)';
+      renderChart(vm.points, vm.chartHiddenNames.length > 0, vm.real);
       renderPick(vm.pick);
-      renderCards(vm.cards, vm.kinds);
+      renderCards(vm.cards, vm.kinds, vm.real);
       renderBars(vm.cards);
       renderFilter(vm.filter);
       renderRows(vm.rows, vm.rowsEmpty);
@@ -159,9 +162,9 @@
         : 'au ' + F.date(vm.date) + (t.estimated ? ' (estimation)' : '');
       var dl = $('t-kv'); dl.textContent = '';
       if (vm.hasHoldings) {
-        kvRow(dl, 'Versé net (versements − retraits)', F.cents(t.netInvested));
+        kvRow(dl, vm.real ? 'Coût réel (versé net + frais)' : 'Versé net (versements − retraits)', F.cents(t.netInvested));
         if (t.fees) kvRow(dl, 'Frais payés (entrée et sortie)', F.cents(t.fees));
-        kvRow(dl, 'Gain ou perte', signed(t.gain) + (t.gainPct === null ? '' : ' (' + pct(t.gainPct) + ')'), cls(t.gain));
+        kvRow(dl, vm.real ? 'Gain réel (frais compris)' : 'Gain ou perte', signed(t.gain) + (t.gainPct === null ? '' : ' (' + pct(t.gainPct) + ')'), cls(t.gain));
         var anyValue = vm.cards.some(function (c) { return c.position.hasValue; });
         kvRow(dl, 'Rendement annualisé', annualText(vm.annual, anyValue), vm.annual.rate === null || !anyValue ? '' : cls(vm.annual.rate));
       }
@@ -174,7 +177,7 @@
       notes.hidden = !notes.childNodes.length;
     }
 
-    function renderChart(points, someHidden) {
+    function renderChart(points, someHidden, real) {
       C.Charts.lines($('t-chart'), {
         labels: points.map(function (p) { return F.shortMonth(p.date); }),
         series: [
@@ -182,7 +185,7 @@
           { values: points.map(function (p) { return p.value / 100; }), color: 'var(--accent)' }
         ],
         tips: points.map(function (p) {
-          return F.date(p.date) + ' : valeur ' + F.cents(p.value) + ', versé net ' + F.cents(p.invested) + ', gain ' + signed(p.value - p.invested);
+          return F.date(p.date) + ' : valeur ' + F.cents(p.value) + (real ? ', coût réel ' : ', versé net ') + F.cents(p.invested) + (real ? ', gain réel ' : ', gain ') + signed(p.value - p.invested);
         }),
         ariaLabel: 'Évolution de la valeur des placements et du montant versé',
         emptyText: someHidden ? 'Tous les placements concernés sont masqués du graphique.' : 'Aucune opération avant cette date.'
@@ -239,7 +242,7 @@
       return f;
     }
 
-    function renderCards(cards, kinds) {
+    function renderCards(cards, kinds, real) {
       var ul = $('t-holdings');
       ul.textContent = '';
       if (!cards.length) ul.appendChild(el('li', 'empty', 'Aucun placement. Ajoutez-en un ci-dessous, puis enregistrez vos versements et vos relevés.'));
@@ -252,7 +255,7 @@
         }
         li.appendChild(el('div', 'bal num' + (p.estimated ? ' est' : ''), F.cents(p.value)));
         li.appendChild(el('div', 'gain num ' + cls(p.gain), signed(p.gain) + (p.gainPct === null ? '' : ' (' + pct(p.gainPct) + ')')));
-        li.appendChild(el('div', 'sub num', 'Versé net : ' + F.cents(p.netInvested)));
+        li.appendChild(el('div', 'sub num', (real ? 'Coût réel : ' : 'Versé net : ') + F.cents(p.netInvested)));
         if (p.fees) li.appendChild(el('div', 'sub num', 'Frais payés : ' + F.cents(p.fees)));
         li.appendChild(el('div', 'sub num', 'Rendement annualisé : ' + annualText(c.annual, p.hasValue)));
         if (p.shares !== null) {

@@ -249,6 +249,8 @@ table.t tr.total-row td { font-weight: 600; border-top: 2px solid var(--line); }
 .subtab:hover { color: var(--fg); }
 .subtab[aria-pressed="true"] { background: var(--surface); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
 .summary .kv { margin-top: 10px; font-size: 0.9rem; }
+.real-opt { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.85rem; cursor: pointer; }
+.real-opt input { width: 16px; height: 16px; min-height: 0; padding: 0; flex: none; }
 .kv dd.pos, .acc .pos { color: var(--ok); }
 .kv dd.neg, .acc .neg { color: var(--crit); }
 .acc .gain { font-weight: 600; font-size: 0.9rem; }
