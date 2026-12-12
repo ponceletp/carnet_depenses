@@ -116,7 +116,7 @@
     function markDirty() { seq++; if (!state.dirty) { state.dirty = true; save(); } }
 
     /* ---------------- Synchronisation ---------------- */
-    function failure(r) { return { status: 'error', error: r.error }; }
+    function failure(r) { return { status: 'error', error: r.error, detail: r.detail }; }
 
     function sendLocal(expected) {
       var mine = seq;

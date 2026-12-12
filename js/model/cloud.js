@@ -35,9 +35,9 @@
           return res.text().then(function (t) {
             var data = null;
             try { data = t ? JSON.parse(t) : null; } catch (e) { data = null; }
-            return { status: res.status, data: data };
+            return { status: res.status, data: data, detail: method + ' ' + path.split('?')[0] + ' → HTTP ' + res.status + (t ? ' : ' + t.slice(0, 160) : '') };
           });
-        }, function () { return { network: true }; });
+        }, function (e) { return { network: true, detail: method + ' ' + path.split('?')[0] + ' : ' + String(e && e.message || e) }; });
     }
 
     function msgOf(d) { return String((d && (d.error_code || d.msg || d.message || d.error_description || d.error)) || '').toLowerCase(); }
@@ -47,6 +47,11 @@
     }
 
     function authError(r) {
+      var x = authCode(r);
+      x.detail = r.detail;
+      return x;
+    }
+    function authCode(r) {
       if (r.network) return { ok: false, error: 'network' };
       var m = msgOf(r.data);
       if (m.indexOf('not_confirmed') >= 0 || m.indexOf('not confirmed') >= 0) return { ok: false, error: 'email-not-confirmed' };
@@ -94,10 +99,13 @@
     }
 
     function dataError(r) {
-      if (r.network) return { ok: false, error: 'network' };
-      if (r.status === 401 || r.status === 403) return { ok: false, error: 'auth' };
-      if (r.status === 404) return { ok: false, error: 'no-table' };
-      return { ok: false, error: 'server' };
+      var x;
+      if (r.network) x = { ok: false, error: 'network' };
+      else if (r.status === 401 || r.status === 403) x = { ok: false, error: 'auth' };
+      else if (r.status === 404) x = { ok: false, error: 'no-table' };
+      else x = { ok: false, error: 'server' };
+      x.detail = r.detail;
+      return x;
     }
 
     /* Lit la ligne de l'utilisateur : { ok, row: null | { revision, blob, updated_at } }. */

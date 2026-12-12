@@ -72,7 +72,8 @@
       });
     }
 
-    function fail(code) { ui.error = MESSAGES[code] || MESSAGES.unexpected; ui.message = ''; render(); }
+    /* detail : texte technique renvoyé par le service (adresse appelée, code, message), ajouté pour comprendre une erreur. */
+    function fail(code, detail) { ui.error = (MESSAGES[code] || MESSAGES.unexpected) + (detail ? ' [Détail : ' + detail + ']' : ''); ui.message = ''; render(); }
 
     /* Résultat d'une synchronisation : message pour l'écran, rechargement si des données ont été reprises. */
     function handle(r) {
@@ -84,7 +85,7 @@
         case 'conflict':
           ui.conflict = { note: 'Version en ligne : révision ' + r.remoteRevision + (r.remoteAt && r.remoteAt !== 'x' ? ', enregistrée le ' + timeText(r.remoteAt) : '') + '. Cet appareil a des modifications non envoyées.' };
           break;
-        case 'error': ui.error = MESSAGES[r.error] || MESSAGES.unexpected; if (r.error === 'auth') sync.signOut(); break;
+        case 'error': ui.error = (MESSAGES[r.error] || MESSAGES.unexpected) + (r.detail ? ' [Détail : ' + r.detail + ']' : ''); if (r.error === 'auth') sync.signOut(); break;
         case 'busy': case 'need-passphrase': case 'not-signed-in': case 'not-connected': break;
       }
       render();
@@ -106,14 +107,14 @@
       onReconfigure: function () { ui.editConfig = true; render(); },
       onSignIn: function (email, password) {
         sync.signIn(email, password).then(function (r) {
-          if (!r.ok) return fail(r.error);
+          if (!r.ok) return fail(r.error, r.detail);
           view.clearSecrets(); ui.error = ''; ui.message = ''; render();
           if (sync.ready()) run();
         });
       },
       onSignUp: function (email, password) {
         sync.signUp(email, password).then(function (r) {
-          if (!r.ok) return fail(r.error);
+          if (!r.ok) return fail(r.error, r.detail);
           ui.error = '';
           if (r.needsConfirmation) ui.message = 'Compte créé. Si le service le demande, confirmez votre adresse e-mail (lien reçu par e-mail), puis cliquez sur « Se connecter ».';
           else { view.clearSecrets(); ui.message = ''; }

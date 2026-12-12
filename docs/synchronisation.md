@@ -19,6 +19,9 @@ create table public.carnet_sync (
 
 alter table public.carnet_sync enable row level security;
 
+-- droit d'utiliser la table pour les utilisateurs connectés (sans cela : erreur 403 / 42501)
+grant select, insert, update on public.carnet_sync to authenticated;
+
 create policy "lire sa ligne" on public.carnet_sync
   for select using (auth.uid() = user_id);
 create policy "creer sa ligne" on public.carnet_sync
@@ -27,10 +30,17 @@ create policy "modifier sa ligne" on public.carnet_sync
   for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 ```
 
-3. **Authentication → Sign In / Providers → Email** : laissez « Email » activé. Pour un usage personnel, vous pouvez désactiver « Confirm email » : le compte est alors utilisable tout de suite. Sinon, cliquez sur le lien reçu par e-mail après avoir créé le compte.
-4. **Project Settings → API** : copiez l'**adresse du projet** (Project URL, de la forme `https://xxxx.supabase.co`) et la clé **anon public**. N'utilisez jamais la clé « service_role » : elle donne tous les droits.
+   Si vous aviez déjà exécuté une version plus courte du script et obtenez une erreur 403 (code `42501`), il suffit d'exécuter cette seule ligne : `grant select, insert, update on public.carnet_sync to authenticated;`
 
-La clé « anon » est faite pour être dans une application web : c'est la règle de sécurité du point 2 qui protège vos données, pas le secret de cette clé.
+3. **Authentication → Sign In / Providers → Email** : laissez « Email » activé. Pour un usage personnel, vous pouvez désactiver « Confirm email » : le compte est alors utilisable tout de suite. Sinon, cliquez sur le lien reçu par e-mail après avoir créé le compte.
+4. **La clé publique** : Supabase l'appelle maintenant **« Publishable key »** (elle commence par `sb_publishable_`). C'est le remplaçant de l'ancienne clé « anon public » : les deux conviennent à l'application. Où la trouver :
+   - dans votre projet, cliquez sur le bouton **Connect** (en haut de la page) : la clé et l'adresse du projet y sont affichées ; ou
+   - menu de gauche **Project Settings → API Keys**, onglet **« Publishable and secret API keys »** (ou, sur un ancien projet, onglet **« Legacy API Keys »** pour la clé « anon »). Si aucune clé n'existe encore, cliquez sur « Create new API Keys », c'est sans risque.
+   - **L'adresse du projet** (Project URL, `https://xxxx.supabase.co`) se trouve aussi dans le bouton Connect, ou dans **Project Settings → Data API**.
+
+   Ne copiez **jamais** la clé « secret » (`sb_secret_…`) ni « service_role » : elles donnent tous les droits.
+
+La clé publique est faite pour être dans une application web : c'est la règle de sécurité du point 2 qui protège vos données, pas le secret de cette clé.
 
 ## 2. Rendre l'application accessible depuis le téléphone (GitHub Pages)
 
@@ -48,7 +58,7 @@ Avant tout cela, téléchargez une sauvegarde fichier (« Sauvegarde et restaura
 
 ## 3. Connecter un appareil (onglet « Synchro »)
 
-1. **Le service** : collez l'adresse du projet et la clé anon, puis Enregistrer.
+1. **Le service** : collez l'adresse du projet et la clé publique (« Publishable key »), puis Enregistrer.
 2. **Le compte** : e-mail + mot de passe (8 caractères au moins), « Créer le compte » la première fois, puis « Se connecter ».
 3. **La phrase secrète** : choisissez-la une seule fois, retapez-la, et utilisez **exactement la même** sur tous vos appareils. Elle ne peut pas être retrouvée : si vous la perdez, les données en ligne sont perdues (vos copies locales et vos sauvegardes fichier restent bonnes).
 
