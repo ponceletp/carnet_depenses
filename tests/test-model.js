@@ -288,5 +288,21 @@ ok(K.series('2025-03-10')[2].value === 200000, 'tout réafficher');
 ok(K.updateHolding('b', { kind: '', lockedUntil: '' }).ok && K.holding('b').kind === undefined && K.holding('b').lockedUntil === undefined, 'effacer type et blocage');
 ok(K.addHolding('Nouveau', { kind: 'life' }).holding.kind === 'life' && K.addHolding('X', { kind: 'zzz' }).error === 'invalid-kind', 'création avec un type');
 
+/* ---------- Frais d'entrée : montant prélevé du compte ≠ montant placé ---------- */
+var LF = new C.Ledger(C.Storage.memory(), NOW), af = LF.accounts()[0], bf = LF.balance(af.id);
+var itf = LF.addItem({ type: 'invest', date: '2026-11-10', amount: 101000, accountId: af.id, label: 'Versement' }).item;
+ok(LF.setItemAmount(itf.id, 102000).ok && LF.balance(af.id) === bf - 102000 && LF.item(itf.id).id === itf.id, 'montant d\'une opération modifié, même identifiant');
+ok(LF.setItemAmount(itf.id, 0).error === 'invalid-amount' && LF.setItemAmount('zzz', 5).error === 'no-item', 'refus : montant nul, opération inconnue');
+var HF = new C.Holdings(C.Storage.memory(), NOW), pf = HF.addHolding('ETF').holding;
+ok(HF.addEntry({ holdingId: pf.id, type: 'deposit', date: '2026-01-10', amount: 100000, accountAmount: 101000 }).entry.accountAmount === 101000, 'versement : 1 000 € placés pour 1 010 € prélevés');
+ok(HF.addEntry({ holdingId: pf.id, type: 'deposit', date: '2026-02-10', amount: 50000, accountAmount: 50000 }).entry.accountAmount === undefined, 'montant identique : rien de stocké');
+ok(HF.checkEntry({ holdingId: pf.id, type: 'deposit', date: '2026-02-10', amount: 100, accountAmount: 0 }) === 'invalid-account-amount' && HF.checkEntry({ holdingId: pf.id, type: 'value', date: '2026-02-10', amount: 100, accountAmount: 100 }) === 'account-amount-not-allowed', 'refus : montant du compte nul ou sur un relevé');
+HF.addEntry({ holdingId: pf.id, type: 'withdrawal', date: '2026-03-10', amount: 20000, accountAmount: 19500 });
+var sf = HF.summary('2026-03-10');
+ok(sf.total.fees === 1500 && sf.total.netInvested === 130000, 'frais = 10 € d\'entrée + 5 € de sortie ; le montant placé ne change pas');
+var ef = HF.entries(pf.id).filter(function (e) { return e.date === '2026-02-10'; })[0];
+ok(HF.setAccountAmount(ef.id, 50500).ok && HF.summary('2026-03-10').total.fees === 2000 && HF.setAccountAmount(ef.id, null).ok && HF.summary('2026-03-10').total.fees === 1500, 'corriger puis effacer le montant du compte d\'une ligne');
+ok(new C.Holdings(C.Storage.memory({ holdings: [{ id: 'h', name: 'X' }], entries: [{ id: 'e', holdingId: 'h', type: 'deposit', date: '2025-01-10', amount: 100000 }] }), NOW).summary('2025-02-01').total.fees === 0, 'anciennes lignes : aucun frais');
+
 console.log(fails ? ('\nÉCHECS : ' + fails) : '\nTOUS LES TESTS DU MODÈLE PASSENT');
 process.exit(fails ? 1 : 0);

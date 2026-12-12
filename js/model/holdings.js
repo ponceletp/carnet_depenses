@@ -57,6 +57,7 @@
       var x = { id: e.id, holdingId: e.holdingId, type: e.type, date: e.date, amount: e.amount };
       if (typeof e.ledgerItemId === 'string') x.ledgerItemId = e.ledgerItemId;
       if (e.type !== 'value' && cleanShares(e.shares)) x.shares = cleanShares(e.shares);
+      if (e.type !== 'value' && Number.isInteger(e.accountAmount) && e.accountAmount > 0 && e.accountAmount !== e.amount) x.accountAmount = e.accountAmount;
       s.entries.push(x);
     });
     return s;
@@ -97,10 +98,11 @@
       /* Le total ne se calcule pas sur toutes les lignes mélangées (un relevé ne vaut que pour son placement) : on additionne. */
       var total = list.reduce(function (t, x) {
         var p = x.position;
+        t.fees += p.fees;
         t.value += p.value; t.deposited += p.deposited; t.withdrawn += p.withdrawn; t.netInvested += p.netInvested;
         t.estimated = t.estimated || p.estimated;
         return t;
-      }, { value: 0, deposited: 0, withdrawn: 0, netInvested: 0, estimated: false });
+      }, { value: 0, deposited: 0, withdrawn: 0, netInvested: 0, fees: 0, estimated: false });
       total.gain = total.value - total.netInvested;
       total.gainPct = total.netInvested > 0 ? total.gain / total.netInvested : null;
       var positive = list.reduce(function (s, x) { return s + Math.max(0, x.position.value); }, 0);
@@ -197,6 +199,10 @@
         if (f.type === 'value') return 'shares-not-allowed';
         if (cleanShares(f.shares) === undefined) return 'invalid-shares';
       }
+      if (f.accountAmount !== undefined && f.accountAmount !== null) {
+        if (f.type === 'value') return 'account-amount-not-allowed';
+        if (!Number.isInteger(f.accountAmount) || f.accountAmount <= 0) return 'invalid-account-amount';
+      }
       return null;
     }
 
@@ -207,6 +213,7 @@
       var e = { id: U.uid(), holdingId: f.holdingId, type: f.type, date: f.date, amount: f.amount };
       if (typeof f.ledgerItemId === 'string') e.ledgerItemId = f.ledgerItemId;
       if (cleanShares(f.shares)) e.shares = cleanShares(f.shares);
+      if (f.accountAmount && f.accountAmount !== f.amount) e.accountAmount = f.accountAmount;
       state.entries.push(e);
       commit();
       return { ok: true, entry: copy(e) };
@@ -222,6 +229,18 @@
       var v = cleanShares(shares);
       if (v === undefined) return { ok: false, error: 'invalid-shares' };
       if (v === null) delete e.shares; else e.shares = v;
+      commit();
+      return { ok: true };
+    }
+
+    /* Change le montant réellement prélevé / crédité d'une ligne (null = identique au montant du placement : pas de frais). */
+    function setAccountAmount(id, amount) {
+      var e = null;
+      for (var i = 0; i < state.entries.length; i++) if (state.entries[i].id === id) e = state.entries[i];
+      if (!e) return { ok: false, error: 'no-entry' };
+      if (e.type === 'value') return { ok: false, error: 'account-amount-not-allowed' };
+      if (amount !== null && (!Number.isInteger(amount) || amount <= 0)) return { ok: false, error: 'invalid-account-amount' };
+      if (amount === null || amount === e.amount) delete e.accountAmount; else e.accountAmount = amount;
       commit();
       return { ok: true };
     }
@@ -251,7 +270,7 @@
       onChange: bus.on, today: today,
       holdings: holdings, holding: holding, entries: entries, entry: entry, summary: summary, series: series,
       addHolding: addHolding, updateHolding: updateHolding, setChartHidden: setChartHidden, setChartVisible: setChartVisible, removeHolding: removeHolding,
-      checkEntry: checkEntry, addEntry: addEntry, setShares: setShares, removeEntry: removeEntry, undo: undo
+      checkEntry: checkEntry, addEntry: addEntry, setShares: setShares, setAccountAmount: setAccountAmount, removeEntry: removeEntry, undo: undo
     };
   }
 

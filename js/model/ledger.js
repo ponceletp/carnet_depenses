@@ -263,6 +263,16 @@
       return { ok: true, item: item };
     }
 
+    /* Change le montant d'une opération (même identifiant, même compte, même date). */
+    function setItemAmount(id, amount) {
+      var x = findItem(id);
+      if (!x) return { ok: false, error: 'no-item' };
+      if (!Number.isInteger(amount) || amount <= 0) return { ok: false, error: 'invalid-amount' };
+      x.amount = amount;
+      commit();
+      return { ok: true, item: x };
+    }
+
     /* Supprime une opération. Renvoie un reçu pour undo(), ou null si elle n'existe pas. */
     function removeItem(id) {
       var i = state.items.findIndex(function (x) { return x.id === id; });
@@ -355,7 +365,7 @@
 
     return {
       onChange: bus.on,
-      accounts: accounts, account: account, items: items, item: item, budget: budget, hasExamples: hasExamples,
+      accounts: accounts, account: account, items: items, item: item, setItemAmount: setItemAmount, budget: budget, hasExamples: hasExamples,
       balance: balance, itemsForMonth: itemsForMonth, summary: summary, accountStats: accountStats, relatedCount: relatedCount,
       addAccount: addAccount, setOpening: setOpening, removeAccount: removeAccount,
       addItem: addItem, removeItem: removeItem, undo: undo,

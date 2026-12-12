@@ -25,6 +25,9 @@
     'invalid-value': 'Entrez la valeur du placement, par exemple 5250,00 (0 est accepté).',
     'invalid-shares': 'Nombre de parts invalide : un nombre positif, par exemple 4,25, ou laissez vide.',
     'shares-not-allowed': 'Un relevé de valeur n\'a pas de nombre de parts.',
+    'invalid-account-amount': 'Montant du compte invalide : un nombre positif, par exemple 1010,00, ou laissez vide.',
+    'account-amount-not-allowed': 'Un relevé de valeur ne touche à aucun compte.',
+    'no-item': 'L\'opération du compte n\'existe plus.',
     'no-entry': 'Cette opération n\'existe plus.',
     'no-account': 'Ce compte n\'existe plus. Choisissez-en un autre.',
     'invalid-kind': 'Type de placement inconnu.',
@@ -44,6 +47,7 @@
       confirmId: null,
       holdingEdit: null,               // { id, kind, lockedUntil, error } : placement dont on modifie le type
       sharesEdit: null,                // { id, raw, error } : ligne dont on modifie le nombre de parts
+      amountEdit: null,                // { id, raw, error } : ligne dont on modifie le montant prélevé du compte
       lastUndo: null
     };
 
@@ -105,6 +109,10 @@
             id: e.id, date: e.date, type: e.type, amount: e.amount, holdingName: h ? h.name : '?',
             accountName: acc ? acc.name : null, linkLost: !!e.ledgerItemId && !item,
             shares: e.shares || null, price: e.shares ? e.amount / e.shares : null,
+            accountAmount: e.accountAmount || null,
+            fees: e.accountAmount ? (e.type === 'deposit' ? e.accountAmount - e.amount : e.amount - e.accountAmount) : 0,
+            canEditAccount: !!item && e.type !== 'value',
+            amountEdit: ui.amountEdit && ui.amountEdit.id === e.id ? ui.amountEdit : null,
             sharesEdit: ui.sharesEdit && ui.sharesEdit.id === e.id ? ui.sharesEdit : null
           };
         }),
@@ -144,14 +152,21 @@
         var isValue = raw.type === 'value';
         var amount = U.parseCents(raw.amount, { allowZero: isValue });
         var fields = { holdingId: raw.holdingId, type: raw.type, date: raw.date, amount: amount };
-        if (!isValue) fields.shares = readShares(raw.shares);
+        if (!isValue) {
+          fields.shares = readShares(raw.shares);
+          var typed = String(raw.accountAmount || '').trim();
+          fields.accountAmount = typed === '' ? null : U.parseCents(typed);
+          if (typed !== '' && !(Number.isInteger(fields.accountAmount) && fields.accountAmount > 0)) {
+            view.setEntryError(MESSAGES['invalid-account-amount']); return;       // texte illisible : on refuse au lieu de l'ignorer
+          }
+        }
         var err = holdings.checkEntry(fields);
         if (err) { view.setEntryError(MESSAGES[err === 'invalid-amount' && isValue ? 'invalid-value' : err]); return; }
 
         if (!isValue && raw.accountId) {
           var h = holdings.holding(raw.holdingId);
           var res = ledger.addItem({
-            type: raw.type === 'deposit' ? 'invest' : 'divest', date: raw.date, amount: amount, accountId: raw.accountId,
+            type: raw.type === 'deposit' ? 'invest' : 'divest', date: raw.date, amount: fields.accountAmount || amount, accountId: raw.accountId,
             label: (raw.type === 'deposit' ? 'Versement' : 'Retrait') + ' · ' + h.name
           });
           if (!res.ok) { view.setEntryError(MESSAGES[res.error] || MESSAGES['invalid-amount']); return; }
@@ -228,6 +243,32 @@
       },
 
       onFilter: function (id) { ui.filter = id; render(); },
+
+      /* Corriger le montant réellement prélevé du compte (ou crédité) pour une ligne déjà enregistrée.
+       * On change le montant de l'opération du compte ET celui retenu dans la ligne du placement. */
+      onAccountAmountEdit: function (id) {
+        var e = holdings.entry(id);
+        if (!e) return;
+        var cur = e.accountAmount || e.amount;
+        ui.amountEdit = { id: id, raw: (cur / 100).toFixed(2).replace('.', ','), error: '', focus: true };
+        render();
+        ui.amountEdit.focus = false;
+      },
+      onAccountAmountSave: function (id, raw) {
+        var e = holdings.entry(id);
+        if (!e) return;
+        var typed = String(raw || '').trim();
+        var amount = typed === '' ? e.amount : U.parseCents(typed);
+        function fail(code) { ui.amountEdit = { id: id, raw: raw, error: MESSAGES[code], focus: true }; render(); ui.amountEdit.focus = false; }
+        if (!Number.isInteger(amount) || amount <= 0) return fail('invalid-account-amount');
+        if (!e.ledgerItemId || !ledger.item(e.ledgerItemId)) return fail('no-item');
+        var r1 = ledger.setItemAmount(e.ledgerItemId, amount);
+        if (!r1.ok) return fail(r1.error);
+        holdings.setAccountAmount(id, amount === e.amount ? null : amount);
+        ui.amountEdit = null;
+        render();
+      },
+      onAccountAmountCancel: function () { ui.amountEdit = null; render(); },
 
       /* Compléter ou corriger le nombre de parts d'une ligne déjà enregistrée. */
       onSharesEdit: function (id) {

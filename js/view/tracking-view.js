@@ -13,9 +13,9 @@
   var $ = D.$, el = D.el;
 
   var TYPE_TEXT = {
-    deposit:    { amount: 'Montant versé (€)',       shares: 'Nombre de parts achetées (facultatif)', account: 'Débiter le compte',  submit: 'Ajouter le versement',  row: 'Versement' },
-    withdrawal: { amount: 'Montant retiré (€)',      shares: 'Nombre de parts vendues (facultatif)',  account: 'Créditer le compte', submit: 'Ajouter le retrait',    row: 'Retrait' },
-    value:      { amount: 'Valeur du placement (€)', shares: '',                                      account: '',                   submit: 'Enregistrer le relevé', row: 'Relevé de valeur' }
+    deposit:    { amount: 'Montant versé (€)',       shares: 'Nombre de parts achetées (facultatif)', accAmount: 'Montant prélevé du compte, frais compris (facultatif)', account: 'Débiter le compte',  submit: 'Ajouter le versement',  row: 'Versement' },
+    withdrawal: { amount: 'Montant retiré (€)',      shares: 'Nombre de parts vendues (facultatif)',  accAmount: 'Montant crédité sur le compte, après frais (facultatif)', account: 'Créditer le compte', submit: 'Ajouter le retrait',    row: 'Retrait' },
+    value:      { amount: 'Valeur du placement (€)', shares: '',                                      accAmount: '',                                                   account: '',                   submit: 'Enregistrer le relevé', row: 'Relevé de valeur' }
   };
   var KIND_LABELS = {
     equity: 'Actions / ETF', pension: 'Épargne-pension', life: 'Assurance-vie',
@@ -27,7 +27,8 @@
 
   var HELP = {
     deposit: 'L\'argent versé est retiré du compte choisi dans « Mes comptes ». Choisissez « Aucun » pour un versement ancien déjà compté ailleurs. ' +
-      'Avec le nombre de parts, la valeur du placement est calculée automatiquement ce jour-là.',
+      'Avec le nombre de parts, la valeur du placement est calculée automatiquement ce jour-là. ' +
+      'S\'il y a des frais d\'entrée, le compte est débité d\'un autre montant : indiquez-le dans le champ prévu (laissé vide, c\'est le même montant).',
     withdrawal: 'L\'argent retiré est ajouté au compte choisi dans « Mes comptes ». Choisissez « Aucun » pour ne toucher à aucun compte. ' +
       'Avec le nombre de parts vendues, la valeur restante est calculée automatiquement.',
     value: 'Indiquez la valeur TOTALE du placement ce jour-là, telle qu\'elle figure sur votre relevé ou votre application. Ce n\'est pas un mouvement d\'argent : vos comptes ne changent pas.'
@@ -55,7 +56,7 @@
     function readEntryForm() {
       return {
         type: currentType(), holdingId: $('t-holding').value, date: $('t-entry-date').value,
-        amount: $('t-amount').value, shares: $('t-shares').value, accountId: $('t-account').value
+        amount: $('t-amount').value, shares: $('t-shares').value, accountAmount: $('t-account-amount').value, accountId: $('t-account').value
       };
     }
 
@@ -83,6 +84,8 @@
       $('t-account-label').textContent = txt.account;
       $('t-account-field').hidden = f.type === 'value';
       $('t-shares-field').hidden = f.type === 'value';
+      $('t-account-amount-field').hidden = f.type === 'value';
+      $('t-account-amount-label').textContent = txt.accAmount;
       $('t-shares-label').textContent = txt.shares;
       $('t-submit').textContent = txt.submit;
       $('t-form-help').textContent = HELP[f.type];
@@ -100,7 +103,7 @@
         f.accountId);
     }
     function setEntryError(msg) { $('t-err').textContent = msg; }
-    function afterEntryAdded() { $('t-amount').value = ''; $('t-shares').value = ''; $('t-amount').focus(); }
+    function afterEntryAdded() { $('t-amount').value = ''; $('t-shares').value = ''; $('t-account-amount').value = ''; $('t-amount').focus(); }
     function setHoldingError(msg) { $('t-holding-err').textContent = msg; }
     function afterHoldingAdded() { $('t-holding-name').value = ''; $('t-holding-kind').value = ''; $('t-holding-lock').value = ''; }
     function setDates(summaryDate, entryDate, maxDate) {
@@ -157,6 +160,7 @@
       var dl = $('t-kv'); dl.textContent = '';
       if (vm.hasHoldings) {
         kvRow(dl, 'Versé net (versements − retraits)', F.cents(t.netInvested));
+        if (t.fees) kvRow(dl, 'Frais payés (entrée et sortie)', F.cents(t.fees));
         kvRow(dl, 'Gain ou perte', signed(t.gain) + (t.gainPct === null ? '' : ' (' + pct(t.gainPct) + ')'), cls(t.gain));
         var anyValue = vm.cards.some(function (c) { return c.position.hasValue; });
         kvRow(dl, 'Rendement annualisé', annualText(vm.annual, anyValue), vm.annual.rate === null || !anyValue ? '' : cls(vm.annual.rate));
@@ -249,6 +253,7 @@
         li.appendChild(el('div', 'bal num' + (p.estimated ? ' est' : ''), F.cents(p.value)));
         li.appendChild(el('div', 'gain num ' + cls(p.gain), signed(p.gain) + (p.gainPct === null ? '' : ' (' + pct(p.gainPct) + ')')));
         li.appendChild(el('div', 'sub num', 'Versé net : ' + F.cents(p.netInvested)));
+        if (p.fees) li.appendChild(el('div', 'sub num', 'Frais payés : ' + F.cents(p.fees)));
         li.appendChild(el('div', 'sub num', 'Rendement annualisé : ' + annualText(c.annual, p.hasValue)));
         if (p.shares !== null) {
           li.appendChild(el('div', 'sub num', 'Parts détenues : ' + F.shares(p.shares) +
@@ -327,6 +332,10 @@
             : x.linkLost ? ' · mouvement retiré de vos comptes' : ' · sans compte';
         }
         if (x.shares) where += ' · ' + F.shares(x.shares) + ' part(s) à ' + F.cents(Math.round(x.price));
+        if (x.accountAmount) {
+          where += ' · ' + (x.type === 'deposit' ? 'prélevé ' : 'crédité ') + F.cents(x.accountAmount) +
+            (x.fees > 0 ? ' (frais ' + F.cents(x.fees) + ')' : x.fees < 0 ? ' (écart ' + F.cents(-x.fees) + ')' : '');
+        }
         what.appendChild(el('span', 'cat', where));
         /* Signe vu du placement : un versement l'augmente (+), un retrait le diminue (−), un relevé fixe sa valeur (=). */
         var amt = el('span', 'amt num' + (x.type === 'value' ? ' val' : ''),
@@ -341,11 +350,34 @@
           ed.addEventListener('click', function () { h.onSharesEdit(x.id); });
           tools.appendChild(ed);
         }
+        if (x.canEditAccount) {
+          var ea = el('button', 'btn ghost small', 'Compte'); ea.type = 'button';
+          ea.setAttribute('aria-label', 'Modifier le montant ' + (x.type === 'deposit' ? 'prélevé' : 'crédité') + ' pour le ' + TYPE_TEXT[x.type].row.toLowerCase() + ' du ' + F.date(x.date));
+          ea.addEventListener('click', function () { h.onAccountAmountEdit(x.id); });
+          tools.appendChild(ea);
+        }
         tools.appendChild(del);
         li.appendChild(what); li.appendChild(amt); li.appendChild(tools);
         if (x.sharesEdit) li.appendChild(sharesForm(x));
+        if (x.amountEdit) li.appendChild(accountAmountForm(x));
         list.appendChild(li);
       });
+    }
+
+    /* Petit formulaire sous une ligne : montant réellement prélevé du compte / crédité (vide = même montant que le placement). */
+    function accountAmountForm(x) {
+      var f = el('form', 'shares-edit'); f.noValidate = true;
+      var inp = el('input', 'num'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.value = x.amountEdit.raw; inp.placeholder = 'vide = ' + F.cents(x.amount);
+      inp.setAttribute('aria-label', 'Montant du compte');
+      var ok = el('button', 'btn small', 'Enregistrer'); ok.type = 'submit';
+      var no = el('button', 'btn ghost small', 'Annuler'); no.type = 'button';
+      var err = el('p', 'err', x.amountEdit.error); err.setAttribute('role', 'alert');
+      f.appendChild(el('span', 'note', (x.type === 'deposit' ? 'Prélevé du compte' : 'Crédité sur le compte') + ' (€) :'));
+      f.appendChild(inp); f.appendChild(ok); f.appendChild(no); f.appendChild(err);
+      f.addEventListener('submit', function (ev) { ev.preventDefault(); h.onAccountAmountSave(x.id, inp.value); });
+      no.addEventListener('click', function () { h.onAccountAmountCancel(); });
+      if (x.amountEdit.focus) setTimeout(function () { inp.focus(); inp.select(); }, 0);
+      return f;
     }
 
     /* Petit formulaire sous une ligne de l'historique : nombre de parts (vide = aucune). */

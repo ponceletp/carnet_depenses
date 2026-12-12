@@ -9,6 +9,9 @@
  *   withdrawal  retrait   : vous en reprenez
  *   value       relevé    : la valeur TOTALE du placement ce jour-là (lue sur votre relevé ou votre appli bancaire)
  *   shares      (facultatif, versements et retraits) nombre de parts achetées ou vendues
+ *   accountAmount (facultatif, versements et retraits) montant réellement prélevé du compte (versement) ou crédité
+ *               sur le compte (retrait), quand il diffère de « amount » (la somme placée ou retirée) : frais d'entrée,
+ *               frais de sortie, taxes. « amount » reste la somme qui travaille dans le placement ; l'écart = les frais.
  *
  * Les parts donnent des relevés « automatiques » : un versement de 500 € pour 4 parts dit que la part vaut 125 €
  * ce jour-là. Si l'on connaît le nombre de parts de TOUS les versements et retraits jusqu'à ce jour, on connaît
@@ -87,9 +90,10 @@
    */
   function position(entries, date) {
     var upTo = entries.filter(function (e) { return e.date <= date; });
-    var deposited = 0, withdrawn = 0, last = null, firstDate = null;
+    var deposited = 0, withdrawn = 0, last = null, firstDate = null, fees = 0;
     upTo.forEach(function (e) {
       if (!firstDate || e.date < firstDate) firstDate = e.date;
+      if (isFlow(e) && typeof e.accountAmount === 'number') fees += e.type === 'deposit' ? e.accountAmount - e.amount : e.amount - e.accountAmount;
       if (e.type === 'deposit') deposited += e.amount;
       else if (e.type === 'withdrawal') withdrawn += e.amount;
       else if (e.type === 'value' && (!last || e.date >= last.date)) last = { date: e.date, amount: e.amount, source: 'statement' };
@@ -113,7 +117,7 @@
       value: value, deposited: deposited, withdrawn: withdrawn, netInvested: netInvested,
       gain: gain, gainPct: netInvested > 0 ? gain / netInvested : null,
       estimated: estimated, hasValue: !!last, lastValueDate: last ? last.date : null, lastValueSource: last ? last.source : null,
-      firstDate: firstDate, shares: si.shares, missingShares: si.missing,
+      firstDate: firstDate, fees: fees, shares: si.shares, missingShares: si.missing,
       lastPrice: auto ? auto.price : null, lastPriceDate: auto ? auto.date : null
     };
   }
