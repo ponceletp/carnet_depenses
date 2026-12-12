@@ -293,3 +293,10 @@ details.pick .menu .quick { display: flex; gap: 6px; border-top: 1px solid var(-
 
 label.filebtn { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
 label.filebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+
+/* ===== Synchro ===== */
+.sync-step { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; max-width: 520px; }
+.sync-step h3 { margin: 0; font-size: 1rem; }
+.sync-step .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#y-conflict { margin-top: 14px; }
+#y-conflict .actions { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -25,6 +25,7 @@
     <button class="tab" role="tab" type="button" id="tab-sim" aria-controls="view-sim" aria-selected="false" tabindex="-1">Simulation immobilière</button>
     <button class="tab" role="tab" type="button" id="tab-invest" aria-controls="view-invest" aria-selected="false" tabindex="-1">Placements</button>
     <button class="tab" role="tab" type="button" id="tab-shared" aria-controls="view-shared" aria-selected="false" tabindex="-1">Entre nous</button>
+    <button class="tab" role="tab" type="button" id="tab-sync" aria-controls="view-sync" aria-selected="false" tabindex="-1">Synchro</button>
   </div>
 
   <div class="view" id="view-budget" role="tabpanel" aria-labelledby="tab-budget">
@@ -299,6 +300,64 @@
     </div>
   </div>
 
+  <div class="view" id="view-sync" role="tabpanel" aria-labelledby="tab-sync" hidden>
+    <section class="panel" aria-label="Synchronisation entre appareils">
+      <div class="panel-head">
+        <h2>Synchronisation entre appareils</h2>
+        <span class="sum" id="y-status"></span>
+      </div>
+      <p class="note">Vos données sont chiffrées sur cet appareil avant d'être envoyées : le service en ligne ne voit qu'un texte illisible. Sans votre phrase secrète, elles ne peuvent pas être relues.</p>
+
+      <form class="sync-step" id="y-config" novalidate hidden>
+        <h3>1. Le service en ligne</h3>
+        <label class="field"><span>Adresse du projet</span><input id="y-url" type="url" autocomplete="off" placeholder="https://xxxx.supabase.co"></label>
+        <label class="field"><span>Clé publique (« anon »)</span><input id="y-key" type="text" autocomplete="off" spellcheck="false" placeholder="eyJ..."></label>
+        <button class="btn" type="submit">Enregistrer</button>
+        <p class="note">Ces deux informations se trouvent dans votre projet Supabase (voir docs/synchronisation.md). Elles ne sont gardées que sur cet appareil.</p>
+      </form>
+
+      <form class="sync-step" id="y-login" novalidate hidden>
+        <h3>2. Votre compte</h3>
+        <label class="field"><span>Adresse e-mail</span><input id="y-email" type="email" autocomplete="username"></label>
+        <label class="field"><span>Mot de passe du compte (8 caractères au moins)</span><input id="y-password" type="password" autocomplete="current-password"></label>
+        <div class="actions">
+          <button class="btn" type="submit" id="y-signin">Se connecter</button>
+          <button class="btn ghost" type="button" id="y-signup">Créer le compte</button>
+          <button class="btn ghost small" type="button" id="y-reconfig">Changer de service</button>
+        </div>
+      </form>
+
+      <form class="sync-step" id="y-pass" novalidate hidden>
+        <h3>3. Votre phrase secrète</h3>
+        <label class="field"><span>Phrase secrète (8 caractères au moins)</span><input id="y-pass1" type="password" autocomplete="off"></label>
+        <label class="field"><span>Retapez-la</span><input id="y-pass2" type="password" autocomplete="off"></label>
+        <label class="real-opt"><input type="checkbox" id="y-remember"> La retenir sur cet appareil (moins sûr : elle serait lisible dans ses données)</label>
+        <button class="btn" type="submit">Valider</button>
+        <p class="note"><strong>Attention :</strong> cette phrase ne peut pas être retrouvée. Si vous la perdez, les données en ligne sont perdues (vos données locales et vos sauvegardes fichier restent utilisables). Utilisez la MÊME phrase sur tous vos appareils.</p>
+      </form>
+
+      <div class="sync-step" id="y-ready" hidden>
+        <dl class="kv" id="y-kv"></dl>
+        <div class="actions">
+          <button class="btn" type="button" id="y-now">Synchroniser maintenant</button>
+          <button class="btn ghost small" type="button" id="y-signout">Se déconnecter</button>
+        </div>
+      </div>
+
+      <div class="callout" id="y-conflict" hidden>
+        <p><strong>Les données diffèrent entre cet appareil et le service en ligne.</strong> Rien n'a été écrasé. Choisissez la version à garder ; l'autre sera remplacée.</p>
+        <p class="note" id="y-conflict-note"></p>
+        <div class="actions">
+          <button class="btn" type="button" id="y-keep-cloud">Garder la version en ligne</button>
+          <button class="btn ghost" type="button" id="y-keep-local">Garder celle de cet appareil</button>
+        </div>
+      </div>
+
+      <p class="err" id="y-err" role="alert"></p>
+      <p class="note" id="y-msg" role="status"></p>
+    </section>
+  </div>
+
   <div class="view" id="view-invest" role="tabpanel" aria-labelledby="tab-invest" hidden>
     <div class="subnav" role="group" aria-label="Partie de l'onglet Placements">
       <button class="subtab" type="button" id="sub-real" aria-pressed="true">Mes placements réels</button>
@@ -476,6 +535,9 @@
 <script src="js/model/settlement.js"></script>
 <script src="js/model/shared.js"></script>
 <script src="js/model/backup.js"></script>
+<script src="js/model/vault.js"></script>
+<script src="js/model/cloud.js"></script>
+<script src="js/model/sync.js"></script>
 
 <script src="js/view/dom.js"></script>
 <script src="js/view/charts.js"></script>
@@ -484,6 +546,7 @@
 <script src="js/view/invest-view.js"></script>
 <script src="js/view/tracking-view.js"></script>
 <script src="js/view/shared-view.js"></script>
+<script src="js/view/sync-view.js"></script>
 <script src="js/view/tabs-view.js"></script>
 
 <script src="js/controller/budget-controller.js"></script>
@@ -491,6 +554,7 @@
 <script src="js/controller/invest-controller.js"></script>
 <script src="js/controller/tracking-controller.js"></script>
 <script src="js/controller/shared-controller.js"></script>
+<script src="js/controller/sync-controller.js"></script>
 
 <script src="js/main.js"></script>
 </body>

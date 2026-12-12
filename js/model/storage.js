@@ -23,6 +23,18 @@
         }
       };
     },
+    /* Conserve le temps de l'onglet ouvert (sessionStorage) : disparaît à la fermeture de l'onglet. Sert à la phrase secrète,
+     * pour ne pas la retaper à chaque rechargement de la page. */
+    session: function (key) {
+      return {
+        read: function () {
+          try { var raw = sessionStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+        },
+        write: function (data) {
+          try { if (data === null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, JSON.stringify(data)); } catch (e) { /* ignoré */ }
+        }
+      };
+    },
     /* Conserve en mémoire seulement : pratique pour les tests. */
     memory: function (initial) {
       var data = initial === undefined ? null : JSON.parse(JSON.stringify(initial));

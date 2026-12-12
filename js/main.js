@@ -26,6 +26,7 @@
   var portfolio = new C.Portfolio(stores.portfolio);
   var holdings = new C.Holdings(stores.holdings);
   var shared = new C.Shared(stores.shared);
+  var syncState = C.Storage.local('carnet-synchro-v1');      // réglages de synchronisation : SUR CET APPAREIL seulement, jamais dans la sauvegarde
   var backup = new C.Backup(stores);          // sauvegarde complète : lit et remet en place les cinq stockages
 
   /* 2. Vues. */
@@ -34,6 +35,7 @@
   var investView = new C.InvestView();
   var trackingView = new C.TrackingView();
   var sharedView = new C.SharedView();
+  var syncView = new C.SyncView();
   new C.TabsView();
 
   /* 3. Contrôleurs : ils relient chaque vue à son modèle, puis démarrent. */
@@ -43,10 +45,13 @@
   var investController = new C.InvestController(portfolio, investView);
   var trackingController = new C.TrackingController(holdings, ledger, trackingView);   // relie placements réels ET comptes
   var sharedController = new C.SharedController(shared, ledger, sharedView);   // relie « Entre nous » ET comptes
+  var sync = new C.Sync(syncState, backup, C.Vault, undefined, undefined, C.Storage.session('carnet-synchro-phrase'));
+  var syncController = new C.SyncController(sync, syncView, [ledger, simulation, portfolio, holdings, shared]);   // envoie tout changement
 
   budgetController.start();
   simulationController.start();
   investController.start();
   trackingController.start();
   sharedController.start();
+  syncController.start();
 })();

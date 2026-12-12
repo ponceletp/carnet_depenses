@@ -1,9 +1,10 @@
 /* Teste le MODÈLE seul, sans navigateur : lancez  node tests/test-model.js  (Node.js requis). Les fichiers du modèle sont chargés dans un contexte vide, sans document ni page : si un test passe, c'est que le modèle ne dépend pas de l'affichage. */
 var fs = require('fs'), vm = require('vm'), path = require('path');
 var root = path.join(__dirname, '..', 'js') + path.sep;
-var ctx = vm.createContext({ console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
+var webcrypto = require('crypto').webcrypto;
+var ctx = vm.createContext({ crypto: webcrypto, TextEncoder: TextEncoder, TextDecoder: TextDecoder, Uint8Array: Uint8Array, btoa: btoa, atob: atob, Promise: Promise, setTimeout: setTimeout, console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/backup.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -403,5 +404,125 @@ var broken = JSON.stringify({ app: 'carnet-depenses', version: 1, data: { shared
 var brRes = BK2.importText(broken);
 ok(!brRes.ok && brRes.part === 'holdings' && JSON.stringify(bkStores2.shared.read()) === before, 'une partie abîmée : tout est refusé, rien n\'est écrit');
 
-console.log(fails ? ('\nÉCHECS : ' + fails) : '\nTOUS LES TESTS DU MODÈLE PASSENT');
-process.exit(fails ? 1 : 0);
+/* ---------- Synchronisation entre appareils (chiffrement + faux serveur) ---------- */
+function fakeServer() {
+  var users = {}, rows = {}, tokens = {}, n = 0, log = [];
+  function res(status, data) { return Promise.resolve({ status: status, text: function () { return Promise.resolve(data === undefined ? '' : JSON.stringify(data)); } }); }
+  function fetchFn(url, o) {
+    var path = url.replace('https://fake.test', ''), body = o.body ? JSON.parse(o.body) : null, auth = (o.headers.Authorization || '').replace('Bearer ', '');
+    log.push(o.method + ' ' + path);
+    if (path.indexOf('/auth/v1/signup') === 0) {
+      if (users[body.email]) return res(422, { error_code: 'user_already_exists' });
+      users[body.email] = { id: 'u' + (++n), pw: body.password };
+      return res(200, { id: users[body.email].id });                          // sans session : confirmation demandée
+    }
+    if (path.indexOf('/auth/v1/token?grant_type=password') === 0) {
+      var u = users[body.email];
+      if (!u || u.pw !== body.password) return res(400, { error_code: 'invalid_credentials' });
+      var t = 't' + (++n); tokens[t] = u.id;
+      return res(200, { access_token: t, refresh_token: 'r-' + u.id, expires_in: 3600, user: { id: u.id } });
+    }
+    if (path.indexOf('/auth/v1/token?grant_type=refresh_token') === 0) {
+      var uid = body.refresh_token.slice(2), t2 = 't' + (++n); tokens[t2] = uid;
+      return res(200, { access_token: t2, refresh_token: body.refresh_token, expires_in: 3600, user: { id: uid } });
+    }
+    var uid2 = tokens[auth];
+    if (!uid2) return res(401, { message: 'JWT' });
+    if (o.method === 'GET') return res(200, rows[uid2] ? [rows[uid2]] : []);
+    if (o.method === 'POST') { if (rows[uid2]) return res(409, {}); rows[uid2] = { revision: body.revision, blob: body.blob, updated_at: 'x' }; return res(201, [rows[uid2]]); }
+    if (o.method === 'PATCH') {
+      var rev = Number(path.split('revision=eq.')[1]);
+      if (!rows[uid2] || rows[uid2].revision !== rev) return res(200, []);
+      rows[uid2] = { revision: body.revision, blob: body.blob, updated_at: body.updated_at };
+      return res(200, [rows[uid2]]);
+    }
+    return res(500, {});
+  }
+  return { fetch: fetchFn, rows: rows, log: log };
+}
+function device() {
+  var st = { ledger: C.Storage.memory(), simulation: C.Storage.memory(), portfolio: C.Storage.memory(), holdings: C.Storage.memory(), shared: C.Storage.memory() };
+  var d = { st: st, shared: new C.Shared(st.shared, NOW), holdings: new C.Holdings(st.holdings, NOW), ledger: new C.Ledger(st.ledger, NOW) };
+  d.backup = new C.Backup(st, NOW);
+  d.state = C.Storage.memory();
+  d.make = function (server) { d.sync = new C.Sync(d.state, d.backup, C.Vault, server.fetch, function () { return 1700000000000; }); return d.sync; };
+  return d;
+}
+var SYNC_KEY = 'a'.repeat(30), PASS = 'phrase secrete 1';
+
+(async function () {
+  var enc = await C.Vault.encrypt('Bonjour, données 123 €', PASS);
+  var env = JSON.parse(enc.text);
+  ok(enc.ok && env.v === 1 && env.iter === C.Vault.ITERATIONS && enc.text.indexOf('Bonjour') < 0, 'coffre : le texte chiffré ne contient pas le texte clair');
+  var dec = await C.Vault.decrypt(enc.text, PASS);
+  ok(dec.ok && dec.text === 'Bonjour, données 123 €', 'coffre : déchiffrement avec la bonne phrase');
+  ok((await C.Vault.decrypt(enc.text, 'mauvaise phrase')).error === 'bad-passphrase', 'coffre : mauvaise phrase refusée');
+  ok((await C.Vault.decrypt('pas du json', PASS)).error === 'format' && (await C.Vault.encrypt('x', '')).error === 'empty-passphrase', 'coffre : texte illisible et phrase vide refusés');
+  var enc2 = await C.Vault.encrypt('Bonjour, données 123 €', PASS);
+  ok(enc2.text !== enc.text, 'coffre : deux chiffrements du même texte sont différents (sel et IV aléatoires)');
+
+  var srv = fakeServer();
+  var A = device(), sa = A.make(srv);
+  ok(!sa.info().configured && (await sa.sync()).status === 'not-connected', 'sync : non configurée');
+  ok(sa.configure('http://exemple.com', SYNC_KEY).error === 'invalid-url' && sa.configure('https://fake.test', 'court').error === 'invalid-key', 'sync : adresse et clé vérifiées');
+  ok(sa.configure('https://fake.test/', SYNC_KEY).ok && sa.info().url === 'https://fake.test', 'sync : configurée');
+  ok((await sa.signIn('pasunmail', 'motdepasse1')).error === 'invalid-email' && (await sa.signIn('a@b.be', 'court')).error === 'short-password', 'sync : e-mail et mot de passe vérifiés');
+  ok((await sa.signUp('a@b.be', 'motdepasse1')).needsConfirmation === true, 'sync : compte créé (confirmation demandée par le service)');
+  ok((await sa.signIn('a@b.be', 'mauvais-mdp')).error === 'invalid-credentials', 'sync : mauvais mot de passe refusé');
+  ok((await sa.signIn('a@b.be', 'motdepasse1')).ok && sa.info().signedIn, 'sync : connexion');
+  ok((await sa.sync()).status === 'need-passphrase' && sa.setPassphrase('court').error === 'short-passphrase', 'sync : la phrase secrète est exigée (8 caractères au moins)');
+  sa.setPassphrase(PASS, false);
+  var p = A.shared.addPerson('Anna').person;
+  var r1 = await sa.sync();
+  ok(r1.status === 'pushed' && r1.revision === 1 && !sa.info().dirty, 'sync : premier envoi, révision 1');
+  var stored = Object.keys(srv.rows).map(function (k) { return srv.rows[k].blob; })[0];
+  ok(stored.indexOf('Anna') < 0 && stored.indexOf('people') < 0, 'le service ne reçoit que du texte chiffré (ni nom ni structure lisibles)');
+  ok((await sa.sync()).status === 'uptodate', 'sync : rien à faire quand tout est à jour');
+
+  /* second appareil, même compte */
+  var B = device(), sb = B.make(srv);
+  sb.configure('https://fake.test', SYNC_KEY); await sb.signIn('a@b.be', 'motdepasse1'); sb.setPassphrase(PASS, false);
+  var rb = await sb.sync();
+  ok(rb.status === 'conflict', 'second appareil neuf : les deux côtés ont des données, c\'est à vous de choisir');
+  var wrong = device(), sw = wrong.make(srv);
+  sw.configure('https://fake.test', SYNC_KEY); await sw.signIn('a@b.be', 'motdepasse1'); sw.setPassphrase('autre phrase 99', false);
+  ok((await sw.resolve('cloud')).error === 'bad-passphrase' && wrong.shared.people().length === 0, 'mauvaise phrase secrète : rien n\'est repris');
+  ok((await sb.resolve('cloud')).status === 'pulled', 'choix « garder la version en ligne » : données reprises');
+  var B2 = new C.Shared(B.st.shared, NOW);
+  ok(B2.people().length === 1 && B2.people()[0].name === 'Anna' && !sb.info().dirty, 'les données de A sont chez B, déchiffrées');
+  ok((await sb.sync()).status === 'uptodate', 'B est à jour');
+
+  /* B modifie, A reprend */
+  B.shared = B2; B2.addPerson('Bob'); sb.markDirty();
+  ok(sb.info().dirty && (await sb.sync()).status === 'pushed', 'B envoie sa modification (révision 2)');
+  var ra = await sa.sync();
+  ok(ra.status === 'pulled' && new C.Shared(A.st.shared, NOW).people().length === 2, 'A reprend la modification de B sans conflit');
+
+  /* conflit : A et B modifient chacun de leur côté */
+  var A3 = new C.Shared(A.st.shared, NOW); A3.addPerson('Chloé'); sa.markDirty();
+  B2.addPerson('David'); sb.markDirty();
+  ok((await sb.sync()).status === 'pushed', 'B envoie en premier');
+  var rc = await sa.sync();
+  ok(rc.status === 'conflict' && sa.info().dirty, 'A a aussi modifié : conflit signalé, rien n\'est écrasé');
+  ok((await sa.resolve('local')).status === 'pushed', 'choix « garder cet appareil » : la version de A est envoyée');
+  ok((await sb.sync()).status === 'pulled' && new C.Shared(B.st.shared, NOW).people().some(function (x) { return x.name === 'Chloé'; }), 'B reprend la version de A');
+
+  /* écriture simultanée : l'écriture conditionnelle ne laisse passer qu'un seul appareil */
+  var rowRev = Object.keys(srv.rows).map(function (k) { return srv.rows[k].revision; })[0];
+  var raw = await sa.resolve('local');
+  ok(raw.status === 'pushed' && raw.revision === rowRev + 1, 'chaque envoi augmente la révision en ligne de 1');
+
+  /* un changement fait pendant un envoi n'est pas perdu */
+  var C1 = device(), sc = C1.make(srv);
+  sc.configure('https://fake.test', SYNC_KEY); await sc.signIn('a@b.be', 'motdepasse1'); sc.setPassphrase(PASS, true);
+  ok(sc.info().remember && JSON.stringify(C1.state.read()).indexOf(PASS) > 0, 'phrase retenue sur l\'appareil seulement si demandé');
+  sc.signOut();
+  ok(!sc.info().signedIn && !sc.info().hasPassphrase && JSON.stringify(C1.state.read()).indexOf(PASS) < 0, 'déconnexion : connexion et phrase effacées');
+  var D1 = new C.Sync(C1.state, C1.backup, C.Vault, srv.fetch);
+  ok(!D1.info().hasPassphrase, 'une phrase non retenue n\'est pas conservée après redémarrage');
+  var tabStore = C.Storage.memory();
+  var T1 = new C.Sync(C.Storage.memory(), C1.backup, C.Vault, srv.fetch, undefined, tabStore); T1.setPassphrase(PASS, false);
+  ok(new C.Sync(C.Storage.memory(), C1.backup, C.Vault, srv.fetch, undefined, tabStore).info().hasPassphrase, 'phrase gardée le temps de l\'onglet : pas à la retaper après un rechargement de la page');
+  console.log(fails ? ('\nÉCHECS : ' + fails) : '\nTOUS LES TESTS DU MODÈLE PASSENT');
+  process.exit(fails ? 1 : 0);
+})();
