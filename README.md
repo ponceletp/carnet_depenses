@@ -48,6 +48,7 @@ js/model/tracking.js             les mathématiques du suivi RÉEL (valeur à un
 js/model/holdings.js             vos placements réels et leur historique (versements, retraits, relevés)
 js/model/settlement.js           les mathématiques du décompte « Entre nous » (qui doit combien)
 js/model/shared.js               les personnes et leurs lignes (dépenses, remboursements)
+js/model/backup.js               la sauvegarde COMPLÈTE (toutes les parties en un fichier, avec numéro de version)
 
 js/view/dom.js                   petits outils pour fabriquer des éléments de page
 js/view/budget-view.js           l'onglet « Mes comptes »
@@ -83,7 +84,9 @@ Règle simple pour s'y retrouver : si le code parle de **données ou de règles*
 
 ## Vos données
 
-Elles sont enregistrées dans le navigateur (`localStorage`, clés `carnet-depenses-v1`, `carnet-simulation-v1`, `carnet-placements-v1` et `carnet-suivi-placements-v1` et `carnet-entre-nous-v1`), exactement comme avant : elles sont retrouvées telles quelles. Elles ne passent pas d'un navigateur ou d'un appareil à l'autre : utilisez « Sauvegarde et restauration » pour les déplacer.
+Elles sont enregistrées dans le navigateur (`localStorage`, clés `carnet-depenses-v1`, `carnet-simulation-v1`, `carnet-placements-v1` et `carnet-suivi-placements-v1` et `carnet-entre-nous-v1`), exactement comme avant : elles sont retrouvées telles quelles. Elles ne passent pas d'un navigateur ou d'un appareil à l'autre : utilisez « Sauvegarde et restauration » (en bas de « Mes comptes ») pour les déplacer.
+
+Cette sauvegarde est **complète** : comptes, simulation immobilière, placements simulés, placements réels et « Entre nous », en un seul fichier (`carnet-depenses-AAAA-MM-JJ.json`) avec un numéro de version du format. Téléchargez-la régulièrement. Pour restaurer, choisissez le fichier puis cliquez sur « Restaurer » : tout est vérifié avant d'écrire, et si le fichier est abîmé rien ne change. Une ancienne sauvegarde (comptes seulement) reste restaurable ; elle ne touche pas aux placements.
 
 ## L'onglet « Entre nous » : régler ses comptes
 

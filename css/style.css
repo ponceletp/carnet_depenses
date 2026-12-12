@@ -290,3 +290,6 @@ details.pick .menu .quick { display: flex; gap: 6px; border-top: 1px solid var(-
 #s-main { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
 #s-confirm .actions { display: flex; gap: 6px; }
 .row .amt .sub-amt { display: block; font-size: 0.78rem; font-weight: 500; color: var(--muted); }
+
+label.filebtn { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+label.filebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }

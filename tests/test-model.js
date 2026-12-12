@@ -3,7 +3,7 @@ var fs = require('fs'), vm = require('vm'), path = require('path');
 var root = path.join(__dirname, '..', 'js') + path.sep;
 var ctx = vm.createContext({ console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/backup.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -365,6 +365,43 @@ ok(SH.people().length === 1 && SH.entries(anna.id).length === 0 && SH.undo(rcpP)
 var SH2 = new C.Shared(shStore, shNow);
 ok(SH2.people().length === 2 && SH2.summary(anna.id).balance === 1500, 'les données sont conservées au rechargement');
 ok(new C.Shared(C.Storage.memory({ people: 'x', entries: 5 }), shNow).people().length === 0 && new C.Shared(C.Storage.memory({ people: [{ id: 'a', name: 'A' }], entries: [{ id: 'e', personId: 'zz', type: 'expense', payer: 'me', date: '2026-01-01', amount: 100 }] }), shNow).entries('a').length === 0, 'données abîmées : ignorées sans erreur');
+
+/* ---------- Sauvegarde complète ---------- */
+var bkStores = { ledger: C.Storage.memory(), simulation: C.Storage.memory(), portfolio: C.Storage.memory(), holdings: C.Storage.memory(), shared: C.Storage.memory() };
+var bkL = new C.Ledger(bkStores.ledger, NOW), bkH = new C.Holdings(bkStores.holdings, NOW), bkS = new C.Shared(bkStores.shared, NOW);
+var bkAcc = bkL.accounts()[0];
+var bkItem = bkL.addItem({ type: 'invest', date: '2026-11-01', amount: 10000, accountId: bkAcc.id, label: 'Versement' }).item;
+var bkHold = bkH.addHolding('ETF Monde').holding;
+bkH.addEntry({ holdingId: bkHold.id, type: 'deposit', date: '2026-11-01', amount: 10000, ledgerItemId: bkItem.id });
+var bkPerson = bkS.addPerson('Anna').person;
+bkS.addEntry({ personId: bkPerson.id, type: 'expense', date: '2026-11-02', payer: 'me', amount: 5000 });
+var BK = new C.Backup(bkStores, NOW);
+var bkText = BK.exportText();
+var bkData = JSON.parse(bkText);
+ok(bkData.app === 'carnet-depenses' && bkData.version === 1 && bkData.savedAt === '2026-11-15', 'sauvegarde : application, version du format et date');
+ok(bkData.data.ledger && bkData.data.holdings && bkData.data.shared && !bkData.data.simulation, 'sauvegarde : toutes les parties qui ont des données (identifiants compris)');
+ok(bkData.data.holdings.entries[0].ledgerItemId === bkItem.id, 'les liens entre placements et comptes sont conservés');
+ok(BK.kind(bkText) === 'full' && BK.kind(L.exportJSON()) === 'ledger' && BK.kind('abc') === null && BK.kind('{"x":1}') === null, 'reconnaissance du format (complet / ancien / illisible)');
+/* restauration dans de nouveaux stockages vides */
+var bkStores2 = { ledger: C.Storage.memory(), simulation: C.Storage.memory(), portfolio: C.Storage.memory(), holdings: C.Storage.memory(), shared: C.Storage.memory() };
+var BK2 = new C.Backup(bkStores2, NOW);
+var bkRes = BK2.importText(bkText);
+ok(bkRes.ok && bkRes.parts.length === 3, 'restauration : trois parties remises en place');
+var L2 = new C.Ledger(bkStores2.ledger, NOW), H2 = new C.Holdings(bkStores2.holdings, NOW), S2 = new C.Shared(bkStores2.shared, NOW);
+ok(L2.item(bkItem.id) && L2.balance(bkAcc.id) === bkL.balance(bkAcc.id), 'comptes restaurés à l\'identique (mêmes identifiants et soldes)');
+ok(H2.entries(bkHold.id)[0].ledgerItemId === bkItem.id && S2.summary(bkPerson.id).balance === 2500, 'placements et « Entre nous » restaurés');
+/* une partie absente est remise à zéro */
+var partial = JSON.stringify({ app: 'carnet-depenses', version: 1, data: { shared: bkData.data.shared } });
+BK2.importText(partial);
+ok(new C.Holdings(bkStores2.holdings, NOW).holdings().length === 0 && new C.Shared(bkStores2.shared, NOW).people().length === 1, 'partie absente de la sauvegarde : remise à zéro');
+/* refus : rien n'est écrit */
+var before = JSON.stringify(bkStores2.shared.read());
+ok(BK2.importText('pas du json').error === 'unreadable', 'texte illisible refusé');
+ok(BK2.importText('{"app":"autre","data":{}}').error === 'format' && BK2.importText('{"items":[]}').error === 'format', 'format inconnu refusé');
+ok(BK2.importText(JSON.stringify({ app: 'carnet-depenses', version: 9, data: {} })).error === 'too-new', 'sauvegarde d\'une version plus récente refusée');
+var broken = JSON.stringify({ app: 'carnet-depenses', version: 1, data: { shared: bkData.data.shared, holdings: { holdings: 'x', entries: [] } } });
+var brRes = BK2.importText(broken);
+ok(!brRes.ok && brRes.part === 'holdings' && JSON.stringify(bkStores2.shared.read()) === before, 'une partie abîmée : tout est refusé, rien n\'est écrit');
 
 console.log(fails ? ('\nÉCHECS : ' + fails) : '\nTOUS LES TESTS DU MODÈLE PASSENT');
 process.exit(fails ? 1 : 0);

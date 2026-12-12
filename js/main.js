@@ -14,11 +14,19 @@
   var C = window.Carnet;
 
   /* 1. Modèles : chacun reçoit l'endroit où conserver ses données. */
-  var ledger = new C.Ledger(C.Storage.local('carnet-depenses-v1'));
-  var simulation = new C.Simulation(C.Storage.local('carnet-simulation-v1'));
-  var portfolio = new C.Portfolio(C.Storage.local('carnet-placements-v1'));
-  var holdings = new C.Holdings(C.Storage.local('carnet-suivi-placements-v1'));
-  var shared = new C.Shared(C.Storage.local('carnet-entre-nous-v1'));
+  var stores = {
+    ledger: C.Storage.local('carnet-depenses-v1'),
+    simulation: C.Storage.local('carnet-simulation-v1'),
+    portfolio: C.Storage.local('carnet-placements-v1'),
+    holdings: C.Storage.local('carnet-suivi-placements-v1'),
+    shared: C.Storage.local('carnet-entre-nous-v1')
+  };
+  var ledger = new C.Ledger(stores.ledger);
+  var simulation = new C.Simulation(stores.simulation);
+  var portfolio = new C.Portfolio(stores.portfolio);
+  var holdings = new C.Holdings(stores.holdings);
+  var shared = new C.Shared(stores.shared);
+  var backup = new C.Backup(stores);          // sauvegarde complète : lit et remet en place les cinq stockages
 
   /* 2. Vues. */
   var budgetView = new C.BudgetView();
@@ -29,7 +37,7 @@
   new C.TabsView();
 
   /* 3. Contrôleurs : ils relient chaque vue à son modèle, puis démarrent. */
-  var budgetController = new C.BudgetController(ledger, budgetView);
+  var budgetController = new C.BudgetController(ledger, budgetView, backup);
   var simulationController = new C.SimulationController(simulation, simulationView, ledger, budgetController.currentMonth);
 
   var investController = new C.InvestController(portfolio, investView);

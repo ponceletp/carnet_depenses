@@ -111,10 +111,12 @@
     <details class="data">
       <summary>Sauvegarde et restauration</summary>
       <div class="body">
-        <p class="note">Vos données restent dans ce navigateur. Copiez le texte ci-dessous pour en garder une sauvegarde, ou collez une sauvegarde pour la restaurer.</p>
+        <p class="note">Vos données restent dans ce navigateur. La sauvegarde contient TOUT : comptes, simulations, placements et « Entre nous ». Téléchargez-la régulièrement dans un fichier, ou copiez le texte. Pour restaurer, choisissez un fichier ou collez le texte, puis cliquez sur « Restaurer ».</p>
         <textarea id="json" aria-label="Données au format JSON" spellcheck="false"></textarea>
         <div class="actions">
+          <button class="btn small" id="download" type="button">Télécharger la sauvegarde (fichier)</button>
           <button class="btn ghost small" id="copy" type="button">Copier la sauvegarde</button>
+          <label class="btn ghost small filebtn">Choisir un fichier<input id="backup-file" type="file" accept=".json,application/json"></label>
           <button class="btn ghost small" id="restore" type="button">Restaurer (remplace tout)</button>
         </div>
         <p class="note" id="data-msg" role="status"></p>
@@ -473,6 +475,7 @@
 <script src="js/model/holdings.js"></script>
 <script src="js/model/settlement.js"></script>
 <script src="js/model/shared.js"></script>
+<script src="js/model/backup.js"></script>
 
 <script src="js/view/dom.js"></script>
 <script src="js/view/charts.js"></script>

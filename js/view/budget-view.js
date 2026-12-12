@@ -55,7 +55,32 @@
       $('clear-examples').addEventListener('click', function () { h.onClearExamples(); });
       $('restore').addEventListener('click', function () { h.onRestore($('json').value); });
       $('toast-undo').addEventListener('click', function () { h.onUndo(); });
-      $('copy').addEventListener('click', copyBackup);
+      $('copy').addEventListener('click', function () { h.onBackupRefresh(); copyBackup(); });
+      $('download').addEventListener('click', function () { h.onBackupRefresh(); downloadBackup(); });
+      $('backup-file').addEventListener('change', loadBackupFile);
+      document.querySelector('details.data').addEventListener('toggle', function () { if (this.open) h.onBackupRefresh(); });
+    }
+
+    /* Télécharger la sauvegarde dans un fichier : purement visuel (le texte est déjà dans la zone). */
+    function downloadBackup() {
+      var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+      var name = 'carnet-depenses-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.json';
+      var url = URL.createObjectURL(new Blob([$('json').value], { type: 'application/json' }));
+      var a = document.createElement('a'); a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      setDataMessage('Fichier « ' + name + ' » téléchargé : gardez-le en lieu sûr.');
+    }
+
+    /* Lire un fichier choisi : son texte est placé dans la zone, rien n'est restauré avant le clic sur « Restaurer ». */
+    function loadBackupFile() {
+      var f = this.files && this.files[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () { $('json').value = String(reader.result); setDataMessage('Fichier lu : cliquez sur « Restaurer » pour remplacer vos données par son contenu.'); };
+      reader.onerror = function () { setDataMessage('Ce fichier n\'a pas pu être lu.'); };
+      reader.readAsText(f);
+      this.value = '';
     }
 
     /* Copier la sauvegarde : purement visuel (presse-papiers), le contrôleur n'a pas à s'en mêler. */
@@ -287,6 +312,8 @@
     }
 
     /* ---------------- Message sous la sauvegarde, et petit bandeau « Annuler » ---------------- */
+    function setBackupText(text) { $('json').value = text; }
+    function reload() { root.location.reload(); }
     function setDataMessage(msg) { $('data-msg').textContent = msg; }
 
     function showToast(text) {
@@ -304,7 +331,7 @@
       bind: bind, render: render, renderForm: renderForm, renderFilters: renderFilters,
       readItemForm: readItemForm, setTransferTarget: setTransferTarget, setItemError: setItemError, afterItemAdded: afterItemAdded,
       setAccountError: setAccountError, afterAccountAdded: afterAccountAdded,
-      setDataMessage: setDataMessage, showToast: showToast, hideToast: hideToast, setDefaultDate: setDefaultDate
+      setDataMessage: setDataMessage, setBackupText: setBackupText, reload: reload, showToast: showToast, hideToast: hideToast, setDefaultDate: setDefaultDate
     };
   }
 

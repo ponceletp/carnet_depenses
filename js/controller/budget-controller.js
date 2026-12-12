@@ -25,7 +25,7 @@
     'invalid-opening': 'Entrez un solde valide, par exemple 1250,00.'
   };
 
-  function BudgetController(ledger, view) {
+  function BudgetController(ledger, view, backup) {
     /* État de l'écran (pas des données : celles-ci vivent dans le modèle). */
     var ui = {
       month: U.ym(new Date()),
@@ -42,6 +42,9 @@
       return ledger.accounts().map(function (a) { return { id: a.id, name: a.name }; });
     }
 
+    /* Texte de la sauvegarde : COMPLÈTE si le modèle de sauvegarde est fourni, sinon « Mes comptes » seulement. */
+    function backupText() { return backup ? backup.exportText() : ledger.exportJSON(); }
+
     function buildViewModel() {
       var summary = ledger.summary(ui.month);
       var stats = ledger.accountStats(ui.month);
@@ -50,7 +53,7 @@
       return {
         monthLabel: C.Format.month(ui.month),
         hasExamples: ledger.hasExamples(),
-        backup: ledger.exportJSON(),
+        backup: backupText(),
         focusEdit: ui.focusEdit,
         summary: summary,
         accounts: {
@@ -212,14 +215,30 @@
 
       onClearExamples: function () { ui.editingId = null; ui.confirmId = null; ledger.clearExamples(); },
 
+      /* La zone de texte est remise à jour quand on l'ouvre, la copie ou la télécharge : d'autres onglets ont pu changer des données. */
+      onBackupRefresh: function () { view.setBackupText(backupText()); },
+
       onRestore: function (text) {
+        var kind = backup ? backup.kind(text) : 'ledger';
+        if (kind === 'full') {
+          var full = backup.importText(text);
+          if (!full.ok) {
+            view.setDataMessage(full.error === 'too-new'
+              ? 'Cette sauvegarde vient d\'une version plus récente de l\'application : mettez l\'application à jour avant de la restaurer.'
+              : 'Cette sauvegarde est incomplète ou abîmée : rien n\'a été changé.');
+            return;
+          }
+          view.setDataMessage('Sauvegarde restaurée : rechargement de la page…');
+          view.reload();          // chaque partie relit ses données restaurées
+          return;
+        }
         var res = ledger.importJSON(text);
         if (res.ok) {
           ui.editingId = null; ui.confirmId = null; ui.filterAccount = '';
           render();                            // les anciens états d'écran ne s'appliquent plus aux nouvelles données
         }
         view.setDataMessage(res.ok
-          ? 'Données restaurées : ' + res.accounts + ' compte(s), ' + res.operations + ' opération(s).'
+          ? 'Données de « Mes comptes » restaurées : ' + res.accounts + ' compte(s), ' + res.operations + ' opération(s). Vos placements n\'ont pas été touchés.'
           : 'Ce texte n\'est pas une sauvegarde valide. Vérifiez qu\'il est complet.');
       },
 
