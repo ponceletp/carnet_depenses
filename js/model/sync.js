@@ -177,7 +177,7 @@
       });
     }
 
-    return { onChange: bus.on, info: info, ready: ready, configure: configure, signIn: signIn, signUp: signUp, signOut: signOut,
+    return { cloud: cloud, onChange: bus.on, info: info, ready: ready, configure: configure, signIn: signIn, signUp: signUp, signOut: signOut,
       disconnect: disconnect, setPassphrase: setPassphrase, markDirty: markDirty, sync: sync, resolve: resolve };
   }
 

@@ -4,7 +4,7 @@ var root = path.join(__dirname, '..', 'js') + path.sep;
 var webcrypto = require('crypto').webcrypto;
 var ctx = vm.createContext({ crypto: webcrypto, TextEncoder: TextEncoder, TextDecoder: TextDecoder, Uint8Array: Uint8Array, btoa: btoa, atob: atob, Promise: Promise, setTimeout: setTimeout, console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -438,7 +438,49 @@ function fakeServer() {
     }
     return res(500, {});
   }
-  return { fetch: fetchFn, rows: rows, log: log };
+  /* Décompte partagé : groupes, membres (2 au plus), lignes ; seuls les membres y accèdent (comme les règles du service). */
+  var groups = {}, members = {}, gentries = {}, gn = 0;
+  function groupFetch(url, o) {
+    var path = url.replace('https://fake.test', ''), body = o.body ? JSON.parse(o.body) : null, auth = (o.headers.Authorization || '').replace('Bearer ', '');
+    var isGroup = path.indexOf('/rest/v1/rpc/carnet_') === 0 || path.indexOf('/rest/v1/carnet_group_entries') === 0;
+    if (!isGroup) return fetchFn(url, o);
+    log.push(o.method + ' ' + path.split('?')[0]);
+    var uid = tokens[auth];
+    if (!uid) return res(401, { message: 'JWT' });
+    if (path.indexOf('/rpc/carnet_create_group') >= 0) {
+      var id = 'g' + (++gn), code = 'CODE' + String(gn).padStart(14, '0');
+      groups[id] = { id: id, code: code, check: body.p_check }; members[id] = [{ user: uid, side: 'a' }]; gentries[id] = {};
+      return res(200, { group_id: id, invite_code: code, side: 'a' });
+    }
+    if (path.indexOf('/rpc/carnet_join_group') >= 0) {
+      var g = Object.keys(groups).map(function (k) { return groups[k]; }).filter(function (x) { return x.code === body.p_code; })[0];
+      if (!g) return res(400, { message: 'carnet:invalid_code' });
+      var mine = members[g.id].filter(function (m) { return m.user === uid; })[0];
+      if (!mine) { if (members[g.id].length >= 2) return res(400, { message: 'carnet:full' }); mine = { user: uid, side: 'b' }; members[g.id].push(mine); }
+      return res(200, { group_id: g.id, side: mine.side, check: g.check });
+    }
+    var gid = (path.match(/group_id=eq\.([A-Za-z0-9_-]+)/) || [])[1];
+    var isMember = !!gid && members[gid] && members[gid].some(function (m) { return m.user === uid; });
+    if (o.method === 'GET') {
+      if (!isMember) return res(200, []);                                     // règle de sécurité : rien de visible pour un non-membre
+      var off = Number((path.match(/offset=(\d+)/) || [0, 0])[1]);
+      var all = Object.keys(gentries[gid]).sort().map(function (k) { return { entry_id: k, blob: gentries[gid][k].blob, deleted: gentries[gid][k].deleted }; });
+      return res(200, all.slice(off, off + 1000));
+    }
+    if (o.method === 'POST') {
+      if (!body.every(function (r) { return members[r.group_id] && members[r.group_id].some(function (m) { return m.user === uid; }); })) return res(403, { code: '42501' });
+      body.forEach(function (r) { if (!gentries[r.group_id][r.entry_id]) gentries[r.group_id][r.entry_id] = { blob: r.blob, deleted: false }; });
+      return res(201);
+    }
+    if (o.method === 'PATCH') {
+      if (!isMember) return res(200);
+      var ids = decodeURIComponent((path.match(/entry_id=in\.\(([^)]*)\)/) || [0, ''])[1]).split(',');
+      ids.forEach(function (i) { if (gentries[gid][i]) gentries[gid][i] = { blob: '', deleted: true }; });
+      return res(204);
+    }
+    return res(500, {});
+  }
+  return { fetch: groupFetch, rows: rows, log: log, groups: groups, members: members, gentries: gentries };
 }
 function device() {
   var st = { ledger: C.Storage.memory(), simulation: C.Storage.memory(), portfolio: C.Storage.memory(), holdings: C.Storage.memory(), shared: C.Storage.memory() };
@@ -523,6 +565,79 @@ var SYNC_KEY = 'a'.repeat(30), PASS = 'phrase secrete 1';
   var tabStore = C.Storage.memory();
   var T1 = new C.Sync(C.Storage.memory(), C1.backup, C.Vault, srv.fetch, undefined, tabStore); T1.setPassphrase(PASS, false);
   ok(new C.Sync(C.Storage.memory(), C1.backup, C.Vault, srv.fetch, undefined, tabStore).info().hasPassphrase, 'phrase gardée le temps de l\'onglet : pas à la retaper après un rechargement de la page');
+
+  /* ---------- Décompte partagé entre deux comptes ---------- */
+  var srv2 = fakeServer();
+  async function user(email) {
+    var d = device(), sy = d.make(srv2);
+    sy.configure('https://fake.test', SYNC_KEY);
+    await sy.signUp(email, 'motdepasse1'); await sy.signIn(email, 'motdepasse1');
+    d.gs = new C.GroupSync(d.shared, sy, C.Vault);
+    return d;
+  }
+  var U1 = await user('un@x.be'), U2 = await user('deux@x.be'), U3 = await user('trois@x.be');
+  var SHARE_PASS = 'phrase commune 7';
+
+  /* neutralisation des points de vue */
+  var gsT = U1.gs;
+  var le = { id: 'e1', type: 'expense', date: '2026-11-01', payer: 'me', amount: 6000, personalMe: 1000, personalOther: 0, myPct: 70, label: 'x' };
+  var rr = gsT.toRemote(le, 'b');
+  ok(rr.payer === 'b' && rr.personalB === 1000 && rr.personalA === 0 && rr.pctA === 30, 'ligne vue du côté B : exprimée en A / B');
+  var back = gsT.fromRemote(rr, 'a');
+  ok(back.payer === 'other' && back.personalOther === 1000 && back.myPct === 30, 'lue du côté A : « payé par l\'autre », sa part de 1 000 €, ma part 30 %');
+  ok(gsT.fromRemote(rr, 'b').payer === 'me' && gsT.fromRemote(rr, 'b').myPct === 70, 'et retraduite du côté B : identique à l\'original');
+
+  /* U1 crée un partage avec une personne déjà saisie (son historique est conservé et envoyé) */
+  var anna1 = U1.shared.addPerson('Léa').person;
+  U1.shared.addEntry({ personId: anna1.id, type: 'expense', date: '2026-11-10', payer: 'me', amount: 8000, personalMe: 2000, label: 'Resto' });
+  ok((await U1.gs.create(anna1.id, 'court')).error === 'short-passphrase', 'partage : phrase trop courte refusée');
+  var cr = await U1.gs.create(anna1.id, SHARE_PASS);
+  ok(cr.status === 'created' && /^CODE/.test(cr.code) && U1.shared.link(anna1.id).side === 'a', 'partage créé : code d\'invitation obtenu');
+  var rawBlob = JSON.stringify(srv2.gentries);
+  ok(rawBlob.indexOf('Resto') < 0 && Object.keys(srv2.gentries[U1.shared.link(anna1.id).groupId]).length === 1, 'en ligne : une ligne chiffrée par ligne, rien de lisible');
+  ok((await U1.gs.create(anna1.id, SHARE_PASS)).error === 'already-linked', 'une personne déjà partagée ne peut pas l\'être deux fois');
+
+  /* U2 rejoint */
+  ok((await U2.gs.join('mauvaiscode1234567', SHARE_PASS, { name: 'Moi' })).error === 'invalid-code', 'code inconnu refusé');
+  ok((await U2.gs.join(cr.code, 'mauvaise phrase 9', { name: 'Paul' })).error === 'bad-passphrase' && U2.shared.people().length === 0, 'mauvaise phrase commune : rien n\'est créé chez la personne qui rejoint');
+  var jn = await U2.gs.join(cr.code, SHARE_PASS, { name: 'Paul' });
+  ok(jn.status === 'joined' && U2.shared.link(jn.personId).side === 'b', 'la deuxième personne rejoint avec le code et la phrase');
+  var paulId = jn.personId;
+  var got = U2.shared.entries(paulId);
+  ok(got.length === 1, 'la ligne de U1 arrive chez U2')
+  ok(got[0].payer === 'other' && got[0].personalOther === 2000 && got[0].myPct === 50, 'chez U2 : « payé par l\'autre », 20 € pour l\'autre seul');
+  ok(U1.shared.summary(anna1.id).balance === 3000 && U2.shared.summary(paulId).balance === -3000, 'les deux soldes sont opposés : U1 est créditée de 30 €, U2 doit 30 €');
+  ok((await U3.gs.join(cr.code, SHARE_PASS, { name: 'Intrus' })).status === 'joined' ? false : true, 'une troisième personne est refusée (2 membres au plus)');
+  ok(U3.shared.people().length === 0, 'et rien n\'est créé chez elle');
+
+  /* ajouts simultanés des deux côtés : ils se cumulent */
+  U1.shared.addEntry({ personId: anna1.id, type: 'expense', date: '2026-11-11', payer: 'me', amount: 1000, label: 'Pain' });
+  U2.shared.addEntry({ personId: paulId, type: 'expense', date: '2026-11-12', payer: 'me', amount: 4000, myPct: 25, label: 'Essence' });
+  await U1.gs.syncAll(); await U2.gs.syncAll(); await U1.gs.syncAll();
+  ok(U1.shared.entries(anna1.id).length === 3 && U2.shared.entries(paulId).length === 3, 'ajouts faits en même temps : les deux côtés ont les trois lignes');
+  ok(U1.shared.summary(anna1.id).balance === -U2.shared.summary(paulId).balance, 'soldes toujours opposés après fusion (' + U1.shared.summary(anna1.id).balance + ')');
+  var ess = U1.shared.entries(anna1.id).filter(function (e) { return e.label === 'Essence'; })[0];
+  ok(ess.payer === 'other' && ess.myPct === 75, 'l\'essence payée par U2 à 25 % pour lui : chez U1, sa part est de 75 %');
+  ok((await U1.gs.syncAll()).status === 'uptodate', 'rien à faire : à jour');
+
+  /* suppression chez U2 -> disparaît chez U1 ; elle n'est pas « ressuscitée » */
+  var pain = U2.shared.entries(paulId).filter(function (e) { return e.label === 'Pain'; })[0];
+  U2.shared.removeEntry(pain.id);
+  await U2.gs.syncAll(); var s1 = await U1.gs.syncAll();
+  ok(s1.results[0].removedHere === 1 && U1.shared.entries(anna1.id).every(function (e) { return e.label !== 'Pain'; }), 'ligne supprimée par U2 : retirée aussi chez U1');
+  await U2.gs.syncAll(); await U1.gs.syncAll();
+  ok(U1.shared.entries(anna1.id).length === 2 && U2.shared.entries(paulId).length === 2, 'la ligne supprimée ne revient pas');
+  ok(JSON.stringify(srv2.gentries).indexOf('Pain') < 0 && Object.keys(srv2.gentries[U1.shared.link(anna1.id).groupId]).length === 3, 'en ligne : la ligne supprimée est vidée (3 lignes dont 1 marquée supprimée)');
+
+  /* arrêt du partage : les lignes restent, plus d'échange */
+  ok(U2.gs.unlink(paulId) && !U2.shared.link(paulId) && U2.shared.entries(paulId).length === 2, 'arrêt du partage : les lignes restent chez celui qui arrête');
+  U1.shared.addEntry({ personId: anna1.id, type: 'payment', date: '2026-11-13', payer: 'me', amount: 500 });
+  await U1.gs.syncAll();
+  ok(U2.shared.entries(paulId).length === 2, 'U2 ne reçoit plus rien après avoir arrêté');
+
+  /* sans connexion */
+  var off = device(); off.make(srv2); off.gs = new C.GroupSync(off.shared, off.sync, C.Vault);
+  ok((await off.gs.join(cr.code, SHARE_PASS, { name: 'X' })).status === 'not-signed-in', 'sans compte connecté : le partage demande d\'abord de se connecter');
   console.log(fails ? ('\nÉCHECS : ' + fails) : '\nTOUS LES TESTS DU MODÈLE PASSENT');
   process.exit(fails ? 1 : 0);
 })();

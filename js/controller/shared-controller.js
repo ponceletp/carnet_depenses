@@ -27,13 +27,28 @@
     'no-account': 'Ce compte n\'existe plus. Choisissez-en un autre.',
     'name-empty': 'Donnez un nom à la personne.',
     'name-duplicate': 'Cette personne existe déjà.',
+    'short-passphrase': 'La phrase secrète commune doit avoir 8 caractères au moins.',
+    'mismatch': 'Les deux phrases secrètes sont différentes.',
+    'invalid-code': 'Code d\'invitation inconnu ou mal recopié.',
+    'group-full': 'Ce décompte a déjà deux personnes : il ne peut plus accueillir personne.',
+    'bad-passphrase': 'Phrase secrète commune incorrecte pour ce décompte.',
+    'already-linked': 'Cette personne est déjà liée à un décompte partagé.',
+    'no-person': 'Cette personne n\'existe plus.',
+    'network': 'Pas de connexion au service. Vérifiez votre connexion internet.',
+    'auth': 'Connexion expirée : reconnectez-vous dans l\'onglet « Synchro ».',
+    'no-table': 'Le service est joignable mais le partage n\'est pas installé : exécutez le script SQL de docs/partage.md.',
+    'server': 'Le service a répondu par une erreur. Réessayez dans un moment.',
+    'unavailable': 'Le chiffrement n\'est pas disponible ici : ouvrez l\'application en https.',
+    'format': 'Les informations du partage sont illisibles.',
+    'unexpected': 'Erreur inattendue. Réessayez.',
     'max': 'Vous avez atteint le nombre maximum de personnes (' + C.Shared.MAX_PEOPLE + ').'
   };
 
-  function SharedController(shared, ledger, view) {
+  function SharedController(shared, ledger, view, group, sync) {
     var ui = {
       personId: null, type: 'expense', payer: 'me', accountId: null, category: 'Autre',
-      date: shared.today(), confirm: false, lastUndo: null
+      date: shared.today(), confirm: false, lastUndo: null,
+      shareForm: false, shareError: '', shareMessage: '', shareBusy: false, joinError: '', joinDone: false, timer: null
     };
 
     function current() {
@@ -125,15 +140,42 @@
       };
     }
 
+    function timeText(iso) {
+      if (!iso) return 'jamais';
+      var d = new Date(iso);
+      return F.date(iso.slice(0, 10)) + ' à ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    function shareModel(p) {
+      var l = p.link, signedIn = !!(sync && sync.info().signedIn);
+      var m = {
+        linked: !!l, canShare: !!group && signedIn, formOpen: ui.shareForm, busy: ui.shareBusy,
+        status: l ? (ui.shareBusy ? 'Synchronisation…' : 'Partagé') : 'Non partagé', error: ui.shareError, message: ui.shareMessage, rows: []
+      };
+      if (l) {
+        if (l.code) m.rows.push(['Code d\'invitation', l.code, true]);
+        m.rows.push(['Votre côté', l.side === 'a' ? 'A (a créé le partage)' : 'B (a rejoint le partage)']);
+        m.rows.push(['Dernière mise à jour', timeText(l.lastSyncAt)]);
+        m.rows.push(['Phrase secrète commune', 'enregistrée sur cet appareil et dans vos données']);
+      }
+      return m;
+    }
+
     function buildViewModel() {
       var p = current();
-      var vm = { people: shared.people().map(function (x) { return { id: x.id, name: x.name, selected: x.id === ui.personId }; }), current: null };
+      var vm = {
+        people: shared.people().map(function (x) { return { id: x.id, name: x.name, selected: x.id === ui.personId, shared: !!x.link }; }),
+        joinTargets: shared.people().filter(function (x) { return !x.link; }).map(function (x) { return { id: x.id, name: x.name }; }),
+        joinError: ui.joinError, joinDone: ui.joinDone, current: null
+      };
+      ui.joinDone = false;
       if (!p) return vm;
       var rows = shared.entries(p.id);
       vm.current = {
         name: p.name, totals: shared.summary(p.id), count: rows.length,
         confirm: ui.confirm, linked: ui.confirm ? linked(p.id).length : 0,
-        rows: rows.map(function (e) { return rowModel(e, p); })
+        rows: rows.map(function (e) { return rowModel(e, p); }),
+        share: shareModel(p)
       };
       return vm;
     }
@@ -220,6 +262,42 @@
         view.hideToast();
       },
 
+      /* ---- Partage à deux ---- */
+      onShareOpen: function () { ui.shareForm = true; ui.shareError = ''; ui.shareMessage = ''; render(); },
+      onShareCreate: function (a, b) {
+        var p = current();
+        if (!p || !group) return;
+        if (a !== b) { ui.shareError = MESSAGES.mismatch; render(); return; }
+        ui.shareBusy = true; ui.shareError = ''; ui.shareMessage = ''; render();
+        group.create(p.id, a).then(function (r) {
+          ui.shareBusy = false;
+          if (r.status === 'created') {
+            ui.shareForm = false; view.clearShareSecrets();
+            ui.shareMessage = 'Partage créé. Donnez à ' + p.name + ' le code d\'invitation ci-dessus ET la phrase secrète commune (par deux moyens différents si possible).';
+          } else ui.shareError = failText(r);
+          render();
+        });
+      },
+      onShareRefresh: function () { runGroupSync(true); },
+      onShareStop: function () {
+        var p = current();
+        if (!p) return;
+        group.unlink(p.id);
+        ui.shareMessage = 'Partage arrêté sur cet appareil : les lignes sont conservées, rien n\'est supprimé en ligne.'; ui.shareError = ''; ui.shareForm = false;
+        render();
+      },
+      onJoin: function (f) {
+        if (!group) return;
+        ui.joinError = ''; render();
+        group.join(f.code, f.pass, f.personId ? { personId: f.personId } : { name: f.name }).then(function (r) {
+          if (r.status === 'joined') { ui.personId = r.personId; ui.joinDone = true; ui.shareMessage = 'Décompte partagé rejoint.'; ui.shareError = ''; }
+          else ui.joinError = failText(r);
+          render();
+        });
+      },
+      onVisible: function () { runGroupSync(false); },
+      onTick: function () { runGroupSync(false); },
+
       /* Prépare un remboursement du solde actuel : le formulaire est rempli, il reste à valider. */
       onSettleUp: function () {
         var p = current();
@@ -232,12 +310,39 @@
       }
     };
 
+    function failText(r) {
+      if (r.status === 'not-signed-in') return 'Connectez-vous d\'abord dans l\'onglet « Synchro ».';
+      return (MESSAGES[r.error] || MESSAGES.unexpected) + (r.detail ? ' [Détail : ' + r.detail + ']' : '');
+    }
+
+    /* Synchronise les décomptes partagés. manual : demandé par le bouton (on affiche le résultat). */
+    function runGroupSync(manual) {
+      if (!group || !shared.people().some(function (p) { return p.link; })) return Promise.resolve();
+      clearTimeout(ui.timer); ui.timer = null;
+      ui.shareBusy = true; if (manual) { ui.shareError = ''; ui.shareMessage = ''; } render();
+      return group.syncAll().then(function (r) {
+        ui.shareBusy = false;
+        if (r.status === 'error') ui.shareError = failText(r);
+        else if (r.status === 'not-signed-in') { if (manual) ui.shareError = failText(r); }
+        else { ui.shareError = ''; if (manual) ui.shareMessage = r.status === 'synced' ? 'Décompte mis à jour.' : 'Tout est à jour.'; }
+        render();
+      });
+    }
+    /* Un changement local est envoyé quelques secondes plus tard. */
+    function scheduleGroupSync() {
+      if (!group) return;
+      clearTimeout(ui.timer);
+      ui.timer = setTimeout(function () { ui.timer = null; runGroupSync(false); }, 3000);
+    }
+
     function start() {
       view.bind(handlers);
       view.setDates(ui.date, shared.today());
-      shared.onChange(render);
+      shared.onChange(function () { render(); scheduleGroupSync(); });
       ledger.onChange(render);
       render();
+      if (sync) sync.onChange(render);          // connexion / déconnexion dans l'onglet « Synchro »
+      runGroupSync(false);
     }
 
     return { start: start };

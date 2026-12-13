@@ -300,3 +300,10 @@ label.filebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; cur
 .sync-step .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #y-conflict { margin-top: 14px; }
 #y-conflict .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ===== Entre nous : partage à deux ===== */
+details.join { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+details.join summary { cursor: pointer; font-weight: 500; }
+#s-share .kv dd { overflow-wrap: anywhere; }
+.people .person .tag { font-size: 0.75rem; opacity: 0.8; margin-left: 6px; }
+code.invite { font-family: ui-monospace, monospace; user-select: all; }

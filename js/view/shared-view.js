@@ -45,6 +45,17 @@
       $('s-confirm-no').addEventListener('click', function () { h.onRemovePersonCancel(); });
       $('s-settle').addEventListener('click', function () { h.onSettleUp(); });
       $('s-toast-undo').addEventListener('click', function () { h.onUndo(); });
+      $('s-share-open').addEventListener('click', function () { h.onShareOpen(); });
+      $('s-share-form').addEventListener('submit', function (ev) { ev.preventDefault(); h.onShareCreate($('s-share-pass1').value, $('s-share-pass2').value); });
+      $('s-share-refresh').addEventListener('click', function () { h.onShareRefresh(); });
+      $('s-share-stop').addEventListener('click', function () { h.onShareStop(); });
+      $('s-join-target').addEventListener('change', function () { $('s-join-name-field').hidden = this.value !== ''; });
+      $('s-join-form').addEventListener('submit', function (ev) {
+        ev.preventDefault(); h.onJoin({ code: $('s-join-code').value, pass: $('s-join-pass').value, personId: $('s-join-target').value, name: $('s-join-name').value });
+      });
+      /* Retour sur la page et vérification régulière : l'autre personne a pu ajouter des lignes. */
+      document.addEventListener('visibilitychange', function () { if (!document.hidden && h.onVisible) h.onVisible(); });
+      setInterval(function () { if (!document.hidden && h.onTick) h.onTick(); }, 45000);
     }
 
     /* Formulaire : f = { type, payer, otherName, accounts, accountId, categories, category, showAccount, showCategory } */
@@ -86,14 +97,22 @@
       box.textContent = '';
       vm.people.forEach(function (p) {
         var b = el('button', 'person', p.name); b.type = 'button';
+        if (p.shared) b.appendChild(el('span', 'tag', '⇄ partagé'));
         b.setAttribute('aria-pressed', p.selected ? 'true' : 'false');
         b.addEventListener('click', function () { h.onSelectPerson(p.id); });
         box.appendChild(b);
       });
+      /* choix de la personne à associer quand on rejoint un partage */
+      var keepTarget = $('s-join-target').value;
+      D.setOptions($('s-join-target'), [{ value: '', label: 'Une nouvelle personne' }].concat(vm.joinTargets.map(function (x) { return { value: x.id, label: x.name }; })), keepTarget);
+      $('s-join-name-field').hidden = $('s-join-target').value !== '';
+      $('s-join-err').textContent = vm.joinError;
+      if (vm.joinDone) { $('s-join-code').value = ''; $('s-join-pass').value = ''; $('s-join-name').value = ''; $('s-join-box').open = false; }
       if (!vm.people.length) box.appendChild(el('p', 'note', 'Ajoutez une personne (conjoint, ami, voyage…) pour commencer un décompte.'));
       $('s-main').hidden = !vm.current;
       if (!vm.current) return;
 
+      renderShare(vm.current.share, vm.current.name);
       var cur = vm.current, t = cur.totals, name = cur.name;
       $('s-name').textContent = 'Décompte avec ' + name;
       var sentence = $('s-sentence');
@@ -139,6 +158,31 @@
       });
     }
 
+    /* sh : { linked, canShare, formOpen, code, side, lastSyncAt, busy, status, error, message } */
+    function renderShare(sh, name) {
+      $('s-share-off').hidden = sh.linked;
+      $('s-share-on').hidden = !sh.linked;
+      $('s-share-form').hidden = sh.linked || !sh.formOpen;
+      $('s-share-open').hidden = sh.linked || sh.formOpen;
+      $('s-share-open').disabled = !sh.canShare;
+      $('s-share-status').textContent = sh.status;
+      $('s-share-note').textContent = sh.linked
+        ? 'Ce décompte est partagé : ' + name + ' voit et complète les mêmes lignes depuis son propre compte. Le reste de vos données reste privé.'
+        : sh.canShare ? 'Partagez ce décompte pour que ' + name + ' puisse le consulter et le compléter depuis son appareil. Seul le décompte est partagé, le reste de vos données reste privé.'
+          : 'Pour partager, connectez-vous d\'abord dans l\'onglet « Synchro » (service en ligne et compte).';
+      var dl = $('s-share-kv'); dl.textContent = '';
+      (sh.rows || []).forEach(function (r) {
+        dl.appendChild(el('dt', '', r[0]));
+        var dd = el('dd', '');
+        if (r[2]) dd.appendChild(el('code', 'invite', r[1])); else dd.textContent = r[1];
+        dl.appendChild(dd);
+      });
+      $('s-share-refresh').disabled = sh.busy;
+      $('s-share-err').textContent = sh.error;
+      $('s-share-msg').textContent = sh.message;
+    }
+    function clearShareSecrets() { $('s-share-pass1').value = ''; $('s-share-pass2').value = ''; }
+
     function showToast(text) {
       $('s-toast-text').textContent = text; $('s-toast').hidden = false;
       clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 6000);
@@ -147,7 +191,7 @@
 
     return { bind: bind, render: render, renderForm: renderForm, setPreview: setPreview, setError: setError,
       setPersonError: setPersonError, afterAdded: afterAdded, afterPersonAdded: afterPersonAdded, setDates: setDates,
-      fillAmount: fillAmount, showToast: showToast, hideToast: hideToast };
+      fillAmount: fillAmount, clearShareSecrets: clearShareSecrets, showToast: showToast, hideToast: hideToast };
   }
 
   C.SharedView = SharedView;

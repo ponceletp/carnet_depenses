@@ -139,7 +139,79 @@
       });
     }
 
-    return { signIn: signIn, signUp: signUp, refresh: refresh, pull: pull, push: push };
+    /* ---------------- Décompte partagé (voir docs/partage.md) ---------------- */
+    var GROUP_ENTRIES = 'carnet_group_entries';
+    var SAFE_ID = /^[A-Za-z0-9_-]+$/;
+
+    /* Appelle une fonction du service (création / adhésion à un partage). Renvoie { ok, data } ou { ok: false, error }. */
+    function rpc(name, args) {
+      return token().then(function (t) {
+        if (!t.ok) return t;
+        return request('POST', '/rest/v1/rpc/' + name, args, t.token).then(function (r) {
+          if (r.network) return dataError(r);
+          if (r.status >= 200 && r.status < 300) return { ok: true, data: r.data };
+          var m = msgOf(r.data);
+          if (m.indexOf('carnet:invalid_code') >= 0) return { ok: false, error: 'invalid-code', detail: r.detail };
+          if (m.indexOf('carnet:full') >= 0) return { ok: false, error: 'group-full', detail: r.detail };
+          if (r.status === 404) return { ok: false, error: 'no-table', detail: r.detail };
+          return dataError(r);
+        });
+      });
+    }
+
+    /* Toutes les lignes d'un partage : { ok, rows: [{ entry_id, blob, deleted }] } (lues par pages de 1000). */
+    function groupPull(groupId) {
+      if (!SAFE_ID.test(groupId)) return Promise.resolve({ ok: false, error: 'server' });
+      var all = [];
+      function page(offset) {
+        return token().then(function (t) {
+          if (!t.ok) return t;
+          var path = '/rest/v1/' + GROUP_ENTRIES + '?group_id=eq.' + groupId + '&select=entry_id,blob,deleted&order=entry_id&limit=1000&offset=' + offset;
+          return request('GET', path, undefined, t.token).then(function (r) {
+            if (r.network || r.status !== 200 || !Array.isArray(r.data)) return dataError(r);
+            all = all.concat(r.data);
+            return r.data.length === 1000 ? page(offset + 1000) : { ok: true, rows: all };
+          });
+        });
+      }
+      return page(0);
+    }
+
+    /* Ajoute des lignes (déjà chiffrées) : rows = [{ entry_id, blob }]. Une ligne déjà présente est ignorée, jamais écrasée. */
+    function groupPush(groupId, rows) {
+      if (!rows.length) return Promise.resolve({ ok: true });
+      if (!SAFE_ID.test(groupId)) return Promise.resolve({ ok: false, error: 'server' });
+      var chunks = [];
+      for (var i = 0; i < rows.length; i += 200) chunks.push(rows.slice(i, i + 200));
+      function next(k) {
+        if (k >= chunks.length) return Promise.resolve({ ok: true });
+        return token().then(function (t) {
+          if (!t.ok) return t;
+          var body = chunks[k].map(function (r) { return { group_id: groupId, entry_id: r.entry_id, blob: r.blob }; });
+          return request('POST', '/rest/v1/' + GROUP_ENTRIES + '?on_conflict=group_id,entry_id', body, t.token, { Prefer: 'resolution=ignore-duplicates,return=minimal' }).then(function (r) {
+            if (r.network || r.status >= 300) return dataError(r);
+            return next(k + 1);
+          });
+        });
+      }
+      return next(0);
+    }
+
+    /* Supprime des lignes (elles restent en ligne marquées « supprimées », vidées de leur contenu, pour que l'autre personne les retire aussi). */
+    function groupDelete(groupId, ids) {
+      if (!ids.length) return Promise.resolve({ ok: true });
+      if (!SAFE_ID.test(groupId) || !ids.every(function (x) { return SAFE_ID.test(x); })) return Promise.resolve({ ok: false, error: 'server' });
+      return token().then(function (t) {
+        if (!t.ok) return t;
+        var path = '/rest/v1/' + GROUP_ENTRIES + '?group_id=eq.' + groupId + '&entry_id=in.(' + ids.join(',') + ')';
+        return request('PATCH', path, { deleted: true, blob: '', updated_at: new Date(clock()).toISOString() }, t.token, { Prefer: 'return=minimal' }).then(function (r) {
+          return r.network || r.status >= 300 ? dataError(r) : { ok: true };
+        });
+      });
+    }
+
+    return { signIn: signIn, signUp: signUp, refresh: refresh, pull: pull, push: push,
+      rpc: rpc, groupPull: groupPull, groupPush: groupPush, groupDelete: groupDelete };
   }
 
   Cloud.TABLE = TABLE;

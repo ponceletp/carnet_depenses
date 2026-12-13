@@ -234,9 +234,47 @@
         <button class="btn" type="submit">Ajouter</button>
         <p class="err" id="s-person-err" role="alert"></p>
       </form>
+      <details class="join" id="s-join-box">
+        <summary>Rejoindre un décompte partagé par quelqu'un d'autre</summary>
+        <form class="sync-step" id="s-join-form" novalidate>
+          <p class="note">La personne qui a créé le partage vous donne un <strong>code d'invitation</strong> et une <strong>phrase secrète commune</strong>. Il faut d'abord vous connecter dans l'onglet « Synchro » (même service en ligne, votre propre compte).</p>
+          <label class="field"><span>Code d'invitation</span><input id="s-join-code" type="text" autocomplete="off" spellcheck="false"></label>
+          <label class="field"><span>Phrase secrète commune</span><input id="s-join-pass" type="password" autocomplete="off"></label>
+          <label class="field"><span>Associer à</span><select id="s-join-target"></select></label>
+          <label class="field" id="s-join-name-field"><span>Nom de cette personne</span><input id="s-join-name" type="text" maxlength="30" placeholder="ex. Anna"></label>
+          <button class="btn" type="submit" id="s-join-submit">Rejoindre</button>
+          <p class="err" id="s-join-err" role="alert"></p>
+        </form>
+      </details>
     </section>
 
     <div id="s-main">
+      <section class="panel" id="s-share" aria-label="Partage en ligne">
+        <div class="panel-head">
+          <h2>Partage en ligne</h2>
+          <span class="sum" id="s-share-status"></span>
+        </div>
+        <p class="note" id="s-share-note"></p>
+        <div class="sync-step" id="s-share-off" hidden>
+          <button class="btn ghost" type="button" id="s-share-open">Partager ce décompte avec cette personne…</button>
+          <form class="sync-step" id="s-share-form" novalidate hidden>
+            <label class="field"><span>Phrase secrète commune (8 caractères au moins)</span><input id="s-share-pass1" type="password" autocomplete="off"></label>
+            <label class="field"><span>Retapez-la</span><input id="s-share-pass2" type="password" autocomplete="off"></label>
+            <button class="btn" type="submit">Créer l'invitation</button>
+            <p class="note"><strong>Attention :</strong> choisissez une phrase DIFFÉRENTE de celle de votre compte, et communiquez-la à l'autre personne par un autre moyen que le code. Elle ne peut pas être retrouvée si vous l'oubliez toutes les deux.</p>
+          </form>
+        </div>
+        <div class="sync-step" id="s-share-on" hidden>
+          <dl class="kv" id="s-share-kv"></dl>
+          <div class="actions">
+            <button class="btn" type="button" id="s-share-refresh">Actualiser maintenant</button>
+            <button class="btn ghost small" type="button" id="s-share-stop">Arrêter le partage</button>
+          </div>
+        </div>
+        <p class="err" id="s-share-err" role="alert"></p>
+        <p class="note" id="s-share-msg" role="status"></p>
+      </section>
+
       <section class="panel summary" aria-label="Situation">
         <div class="total">
           <div class="k" id="s-name"></div>
@@ -277,7 +315,7 @@
             </div>
             <label class="field" id="s-account-field"><span id="s-account-label">Compte concerné</span><select id="s-account"></select></label>
             <label class="field" id="s-cat-field"><span>Catégorie dans « Mes comptes »</span><select id="s-cat"></select></label>
-            <p class="callout full" id="s-preview"></p>
+            <p class="callout full" id="s-preview" hidden></p>
             <p class="note full" id="s-help"></p>
             <p class="err full" id="s-err" role="alert"></p>
             <button class="btn full" type="submit" id="s-submit">Ajouter la dépense</button>
@@ -538,6 +576,7 @@
 <script src="js/model/vault.js"></script>
 <script src="js/model/cloud.js"></script>
 <script src="js/model/sync.js"></script>
+<script src="js/model/groupsync.js"></script>
 
 <script src="js/view/dom.js"></script>
 <script src="js/view/charts.js"></script>

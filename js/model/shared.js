@@ -26,26 +26,47 @@
   function isoOf(d) { return d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()); }
   function isCents(v) { return Number.isInteger(v) && v >= 0; }
 
+  /* Une ligne : la version nettoyée, ou null si elle est inutilisable. */
+  function cleanEntry(e) {
+    if (!e || typeof e.id !== 'string' || TYPES.indexOf(e.type) < 0 || PAYERS.indexOf(e.payer) < 0) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date) || !Number.isInteger(e.amount) || e.amount <= 0) return null;
+    var x = { id: e.id, personId: e.personId, type: e.type, date: e.date, payer: e.payer, amount: e.amount,
+              label: typeof e.label === 'string' ? e.label.slice(0, 60) : '' };
+    if (e.type === 'expense') {
+      x.personalMe = isCents(e.personalMe) ? e.personalMe : 0;
+      x.personalOther = isCents(e.personalOther) ? e.personalOther : 0;
+      x.myPct = Number.isInteger(e.myPct) && e.myPct >= 0 && e.myPct <= 100 ? e.myPct : S.DEFAULT_PCT;
+      if (x.personalMe + x.personalOther > x.amount) return null;
+    }
+    if (typeof e.ledgerItemId === 'string') x.ledgerItemId = e.ledgerItemId;
+    return x;
+  }
+
+  /* Le lien d'une personne avec un décompte partagé (voir groupsync.js), ou null. */
+  function cleanLink(l) {
+    if (!l || typeof l.groupId !== 'string' || (l.side !== 'a' && l.side !== 'b') || typeof l.pass !== 'string' || typeof l.check !== 'string') return null;
+    var x = { groupId: l.groupId, side: l.side, pass: l.pass, check: l.check,
+              known: Array.isArray(l.known) ? l.known.filter(function (i) { return typeof i === 'string'; }) : [] };
+    if (typeof l.code === 'string') x.code = l.code;
+    if (typeof l.lastSyncAt === 'string') x.lastSyncAt = l.lastSyncAt;
+    return x;
+  }
+
   function cleanState(raw) {
     var s = { people: [], entries: [] };
     if (!raw || !Array.isArray(raw.people) || !Array.isArray(raw.entries)) return s;
     raw.people.forEach(function (p) {
-      if (p && typeof p.id === 'string' && typeof p.name === 'string') s.people.push({ id: p.id, name: p.name.slice(0, 30) });
+      if (p && typeof p.id === 'string' && typeof p.name === 'string') {
+        var person = { id: p.id, name: p.name.slice(0, 30) };
+        var link = cleanLink(p.link);
+        if (link) person.link = link;
+        s.people.push(person);
+      }
     });
     raw.entries.forEach(function (e) {
-      if (!e || typeof e.id !== 'string' || TYPES.indexOf(e.type) < 0 || PAYERS.indexOf(e.payer) < 0) return;
-      if (!s.people.some(function (p) { return p.id === e.personId; })) return;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date) || !Number.isInteger(e.amount) || e.amount <= 0) return;
-      var x = { id: e.id, personId: e.personId, type: e.type, date: e.date, payer: e.payer, amount: e.amount,
-                label: typeof e.label === 'string' ? e.label.slice(0, 60) : '' };
-      if (e.type === 'expense') {
-        x.personalMe = isCents(e.personalMe) ? e.personalMe : 0;
-        x.personalOther = isCents(e.personalOther) ? e.personalOther : 0;
-        x.myPct = Number.isInteger(e.myPct) && e.myPct >= 0 && e.myPct <= 100 ? e.myPct : S.DEFAULT_PCT;
-        if (x.personalMe + x.personalOther > x.amount) return;
-      }
-      if (typeof e.ledgerItemId === 'string') x.ledgerItemId = e.ledgerItemId;
-      s.entries.push(x);
+      if (!e || !s.people.some(function (p) { return p.id === e.personId; })) return;
+      var x = cleanEntry(e);
+      if (x) s.entries.push(x);
     });
     return s;
   }
@@ -73,6 +94,45 @@
 
     /* Situation avec une personne (voir Settlement.totals). */
     function summary(personId) { return S.totals(entriesOf(personId)); }
+
+    /* ---------------- Partage avec une autre personne (utilisé par groupsync.js) ---------------- */
+    function link(personId) { var p = findPerson(personId); return p && p.link ? copy(p.link) : null; }
+
+    /* Enregistre (ou retire, avec null) le lien. Rien n'est écrit ni signalé si rien ne change. */
+    function setLink(personId, l) {
+      var p = findPerson(personId);
+      if (!p) return false;
+      var clean = l ? cleanLink(l) : null;
+      if (JSON.stringify(clean) === JSON.stringify(p.link || null)) return true;
+      if (clean) p.link = clean; else delete p.link;
+      commit();
+      return true;
+    }
+
+    /* Ajoute des lignes venues de l'autre personne (déjà exprimées de notre point de vue). Les identifiants déjà présents
+     * sont ignorés. Renvoie le nombre de lignes ajoutées. */
+    function importEntries(personId, list) {
+      if (!findPerson(personId)) return 0;
+      var added = 0;
+      list.forEach(function (raw) {
+        var x = cleanEntry(Object.assign({}, raw, { personId: personId }));
+        if (!x || state.entries.some(function (e) { return e.id === x.id; })) return;
+        delete x.ledgerItemId;
+        state.entries.push(x);
+        added++;
+      });
+      if (added) commit();
+      return added;
+    }
+
+    /* Retire des lignes par identifiant, sans reçu (suppression faite par l'autre personne). Renvoie le nombre retiré. */
+    function dropEntries(ids) {
+      var before = state.entries.length;
+      state.entries = state.entries.filter(function (e) { return ids.indexOf(e.id) < 0; });
+      var n = before - state.entries.length;
+      if (n) commit();
+      return n;
+    }
 
     /* ---------------- Personnes ---------------- */
     function addPerson(name) {
@@ -159,6 +219,7 @@
     return {
       onChange: bus.on, today: today,
       people: people, person: person, entry: entry, entries: entries, summary: summary,
+      link: link, setLink: setLink, importEntries: importEntries, dropEntries: dropEntries,
       addPerson: addPerson, removePerson: removePerson,
       checkEntry: checkEntry, addEntry: addEntry, removeEntry: removeEntry, undo: undo
     };

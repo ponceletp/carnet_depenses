@@ -52,6 +52,7 @@ js/model/backup.js               la sauvegarde COMPLÈTE (toutes les parties en 
 js/model/vault.js                chiffrer / déchiffrer un texte avec une phrase secrète (AES-256)
 js/model/cloud.js                le client du service en ligne (Supabase) : connexion, lecture, écriture conditionnelle
 js/model/sync.js                 la synchronisation entre appareils (quand envoyer, reprendre, signaler un conflit)
+js/model/groupsync.js            le partage d'un décompte « Entre nous » entre deux personnes (fusion des lignes)
 
 js/view/dom.js                   petits outils pour fabriquer des éléments de page
 js/view/budget-view.js           l'onglet « Mes comptes »
@@ -100,6 +101,8 @@ Pour retrouver les mêmes données sur l'ordinateur et le téléphone : un servi
 Un décompte par personne (conjoint, ami, voyage…). Pour chaque **dépense**, indiquez qui a payé et le montant **total** ; puis, s'il y a lieu, la part qui ne concerne **qu'une personne** (achat pour soi seul, tarif préférentiel sur une entrée…) : elle n'est pas remboursée. Le reste (la partie commune) est partagé 50/50 par défaut, ou selon le pourcentage choisi pour cette dépense. L'application indique en haut qui doit combien ; un **remboursement** fait baisser la dette (le bouton « Enregistrer le remboursement » préremplit le solde).
 
 Lien avec « Mes comptes » : une dépense payée par vous crée une dépense du montant total dans le compte choisi ; un remboursement que vous faites est une dépense (catégorie « Autre »), un remboursement reçu est un revenu (catégorie « Remboursement »). Choisissez « Aucun » pour ne rien enregistrer dans vos comptes. Supprimer une ligne retire aussi l'opération liée (et « Annuler » remet les deux).
+
+**À deux personnes** : un décompte peut être partagé avec l'autre personne, chacune avec **son propre compte** de synchronisation. Vous créez une invitation (un code + une **phrase secrète propre à ce décompte**, différente de celle de votre compte, à transmettre séparément) ; l'autre la saisit dans « Rejoindre un décompte ». Chacun peut ajouter et supprimer des lignes ; tout est chiffré sur l'appareil. Un décompte déjà saisi peut être partagé en gardant son historique. Mise en place : **docs/partage.md** (script SQL : docs/partage.sql).
 
 ## L'onglet « Placements » : mes placements réels
 

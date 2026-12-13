@@ -44,8 +44,9 @@
 
   var investController = new C.InvestController(portfolio, investView);
   var trackingController = new C.TrackingController(holdings, ledger, trackingView);   // relie placements réels ET comptes
-  var sharedController = new C.SharedController(shared, ledger, sharedView);   // relie « Entre nous » ET comptes
   var sync = new C.Sync(syncState, backup, C.Vault, undefined, undefined, C.Storage.session('carnet-synchro-phrase'));
+  var group = new C.GroupSync(shared, sync, C.Vault);       // « Entre nous » partagé à deux, avec le compte de la synchronisation
+  var sharedController = new C.SharedController(shared, ledger, sharedView, group, sync);   // relie « Entre nous » ET comptes
   var syncController = new C.SyncController(sync, syncView, [ledger, simulation, portfolio, holdings, shared]);   // envoie tout changement
 
   budgetController.start();
