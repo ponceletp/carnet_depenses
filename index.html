@@ -104,7 +104,15 @@
           <select id="filter-cat" aria-label="Filtrer par catégorie"></select>
         </div>
       </div>
+      <fieldset class="seg two display" id="display-seg">
+        <legend>Affichage</legend>
+        <div class="opts">
+          <label><input type="radio" name="f-display" value="list" checked><span>Liste</span></label>
+          <label><input type="radio" name="f-display" value="chart"><span>Graphique du mois</span></label>
+        </div>
+      </fieldset>
       <ul class="list" id="list"></ul>
+      <div class="chart" id="month-chart" hidden></div>
     </section>
   </div>
 

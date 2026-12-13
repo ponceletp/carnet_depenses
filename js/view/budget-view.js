@@ -52,6 +52,9 @@
       $('budget').addEventListener('change', function () { h.onBudgetChange(this.value); });
       $('filter-cat').addEventListener('change', function () { h.onFilterCategory(this.value); });
       $('filter-acc').addEventListener('change', function () { h.onFilterAccount(this.value); });
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="f-display"]'), function (r) {
+        r.addEventListener('change', function () { if (r.checked) h.onDisplayChange(r.value); });
+      });
       $('clear-examples').addEventListener('click', function () { h.onClearExamples(); });
       $('restore').addEventListener('click', function () { h.onRestore($('json').value); });
       $('toast-undo').addEventListener('click', function () { h.onUndo(); });
@@ -166,7 +169,7 @@
       renderSummary(vm.summary);
       renderAccounts(vm.accounts);
       renderBars(vm.bars);
-      renderRows(vm.rows, vm.rowsEmpty);
+      renderDisplay(vm);
       $('banner').hidden = !vm.hasExamples;
       $('json').value = vm.backup;
       if (vm.focusEdit) {
@@ -279,6 +282,22 @@
         li.appendChild(el('span', '', b.category)); li.appendChild(val); li.appendChild(track);
         ul.appendChild(li);
       });
+    }
+
+    /* Liste des opérations OU graphique des dépenses du mois (vm.display : 'list' | 'chart'). */
+    function renderDisplay(vm) {
+      var chart = vm.display === 'chart';
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="f-display"]'), function (r) { r.checked = r.value === vm.display; });
+      $('list').hidden = chart;
+      $('month-chart').hidden = !chart;
+      if (chart) {
+        $('month-chart').className = 'chart month-chart';
+        C.Charts.stackedBars($('month-chart'), {
+          rows: vm.dayBars,
+          ariaLabel: 'Dépenses de chaque jour du mois',
+          emptyText: 'Aucune dépense à afficher pour ce mois (avec ces filtres).'
+        });
+      } else renderRows(vm.rows, vm.rowsEmpty);
     }
 
     function renderRows(rows, emptyReason) {

@@ -307,3 +307,8 @@ details.join summary { cursor: pointer; font-weight: 500; }
 #s-share .kv dd { overflow-wrap: anywhere; }
 .people .person .tag { font-size: 0.75rem; opacity: 0.8; margin-left: 6px; }
 code.invite { font-family: ui-monospace, monospace; user-select: all; }
+
+/* Opérations : choix Liste / Graphique du mois */
+.seg.display { margin: 0 0 12px; }
+.seg.display .opts { max-width: 360px; }
+.chart.month-chart svg { width: 100%; height: auto; }

@@ -27,7 +27,10 @@
 
   function BudgetController(ledger, view, backup) {
     /* État de l'écran (pas des données : celles-ci vivent dans le modèle). */
+    var displayStore = C.Storage && C.Storage.local ? C.Storage.local('carnet-affichage-v1') : null;
+    var saved = displayStore ? displayStore.read() : null;
     var ui = {
+      display: saved && saved.display === 'chart' ? 'chart' : 'list',   // « Liste » ou « Graphique du mois » (mémorisé)
       month: U.ym(new Date()),
       filterCategory: '',
       filterAccount: '',
@@ -45,12 +48,30 @@
     /* Texte de la sauvegarde : COMPLÈTE si le modèle de sauvegarde est fourni, sinon « Mes comptes » seulement. */
     function backupText() { return backup ? backup.exportText() : ledger.exportJSON(); }
 
+    /* Dépenses de chaque jour du mois affiché (filtres respectés) : une barre par jour. */
+    function dayBars(rows) {
+      var parts = ui.month.split('-'), days = new Date(+parts[0], +parts[1], 0).getDate();
+      var totals = [];
+      for (var d = 0; d < days; d++) totals.push(0);
+      rows.forEach(function (x) {
+        if (x.type !== 'expense') return;
+        var day = parseInt(String(x.date).slice(8, 10), 10);
+        if (day >= 1 && day <= days) totals[day - 1] += x.amount;
+      });
+      if (!totals.some(function (t) { return t > 0; })) return [];
+      return totals.map(function (t, i) {
+        return { label: String(i + 1), a: t / 100, b: 0, tip: (i + 1) + ' ' + C.Format.month(ui.month) + ' : ' + C.Format.cents(t) };
+      });
+    }
+
     function buildViewModel() {
       var summary = ledger.summary(ui.month);
       var stats = ledger.accountStats(ui.month);
       var rows = ledger.itemsForMonth(ui.month, { category: ui.filterCategory, accountId: ui.filterAccount });
 
       return {
+        display: ui.display,
+        dayBars: ui.display === 'chart' ? dayBars(rows) : [],
         monthLabel: C.Format.month(ui.month),
         hasExamples: ledger.hasExamples(),
         backup: backupText(),
@@ -175,6 +196,11 @@
         else render();                         // texte invalide : on remet la valeur enregistrée
       },
 
+      onDisplayChange: function (value) {
+        ui.display = value === 'chart' ? 'chart' : 'list';
+        if (displayStore) displayStore.write({ display: ui.display });
+        render();
+      },
       onFilterCategory: function (value) { ui.filterCategory = value; render(); },
       onFilterAccount: function (value) { ui.filterAccount = value; render(); },
 
