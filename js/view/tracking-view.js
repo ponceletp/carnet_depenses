@@ -148,6 +148,7 @@
       renderChart(vm.points, vm.chartHiddenNames.length > 0, vm.real);
       renderPick(vm.pick);
       renderCards(vm.cards, vm.kinds, vm.real);
+      renderHiddenNote(vm.hiddenCount, vm.cards.length);
       renderBars(vm.cards);
       renderFilter(vm.filter);
       renderRows(vm.rows, vm.rowsEmpty);
@@ -165,11 +166,11 @@
         kvRow(dl, vm.real ? 'Coût réel (versé net + frais)' : 'Versé net (versements − retraits)', F.cents(t.netInvested));
         if (t.fees) kvRow(dl, 'Frais payés (entrée et sortie)', F.cents(t.fees));
         kvRow(dl, vm.real ? 'Gain réel (frais compris)' : 'Gain ou perte', signed(t.gain) + (t.gainPct === null ? '' : ' (' + pct(t.gainPct) + ')'), cls(t.gain));
-        var anyValue = vm.cards.some(function (c) { return c.position.hasValue; });
+        var anyValue = vm.allCards.some(function (c) { return c.position.hasValue; });
         kvRow(dl, 'Rendement annualisé', annualText(vm.annual, anyValue), vm.annual.rate === null || !anyValue ? '' : cls(vm.annual.rate));
       }
       var notes = $('t-notes'); notes.textContent = '';
-      var missing = vm.cards.filter(function (c) { return c.count && !c.position.hasValue; });
+      var missing = vm.allCards.filter(function (c) { return c.count && !c.position.hasValue; });
       if (missing.length) {
         notes.appendChild(el('p', '', 'Sans relevé de valeur, un placement vaut simplement ce que vous y avez versé : gain nul. ' +
           'Ajoutez un relevé pour ' + missing.map(function (c) { return c.name; }).join(', ') + '.'));
@@ -245,7 +246,7 @@
     function renderCards(cards, kinds, real) {
       var ul = $('t-holdings');
       ul.textContent = '';
-      if (!cards.length) ul.appendChild(el('li', 'empty', 'Aucun placement. Ajoutez-en un ci-dessous, puis enregistrez vos versements et vos relevés.'));
+      if (!cards.length) ul.appendChild(el('li', 'empty', 'Aucun placement à afficher. Ajoutez-en un ci-dessous, ou choisissez-en avec « Placements affichés ».'));
       cards.forEach(function (c) {
         var p = c.position;
         var li = el('li', 'acc');
@@ -294,6 +295,13 @@
         }
         ul.appendChild(li);
       });
+    }
+
+    function renderHiddenNote(hidden, shown) {
+      var n = $('t-hidden-note');
+      n.hidden = !hidden;
+      n.textContent = hidden ? (hidden === 1 ? '1 placement est masqué' : hidden + ' placements sont masqués') +
+        (shown ? '' : ' (aucun n\'est affiché)') + ' ici, dans la répartition et dans l\'historique. Le total en haut les compte tous. Changez le choix avec « Placements affichés » dans l\'évolution.' : '';
     }
 
     function renderBars(cards) {

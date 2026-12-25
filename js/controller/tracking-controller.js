@@ -77,8 +77,11 @@
 
     function buildViewModel() {
       var s = holdings.summary(ui.date);
-      if (ui.filter && !holdings.holding(ui.filter)) ui.filter = '';
-      var rows = holdings.entries(ui.filter);
+      /* Le choix « Placements affichés » (menu de l'évolution) vaut aussi pour les cartes, la répartition et l'historique. */
+      var visible = {};
+      holdings.holdings().forEach(function (x) { if (!x.chartHidden) visible[x.id] = true; });
+      if (ui.filter && (!holdings.holding(ui.filter) || !visible[ui.filter])) ui.filter = '';
+      var rows = holdings.entries(ui.filter).filter(function (e) { return visible[e.holdingId]; });
       return {
         date: s.date,
         hasHoldings: s.list.length > 0,
@@ -88,7 +91,9 @@
         chartHiddenNames: holdings.holdings().filter(function (x) { return x.chartHidden; }).map(function (x) { return x.name; }),
         total: s.total,
         annual: s.annual,
-        cards: s.list.map(function (x) {
+        allCards: s.list.map(function (x) { return { name: x.holding.name, count: x.count, position: x.position }; }),
+        hiddenCount: s.list.filter(function (x) { return !visible[x.holding.id]; }).length,
+        cards: s.list.filter(function (x) { return visible[x.holding.id]; }).map(function (x) {
           var flows = holdings.entries(x.holding.id).filter(function (e) { return e.type !== 'value'; });
           return {
             id: x.holding.id, name: x.holding.name, position: x.position, annual: x.annual, share: x.share, count: x.count,
@@ -101,7 +106,7 @@
           };
         }),
         points: holdings.series(ui.date),
-        filter: { holdings: holdings.holdings(), selected: ui.filter },
+        filter: { holdings: holdings.holdings().filter(function (x) { return visible[x.id]; }), selected: ui.filter },
         rows: rows.map(function (e) {
           var item = e.ledgerItemId ? ledger.item(e.ledgerItemId) : null;
           var acc = item ? ledger.account(item.accountId) : null;
