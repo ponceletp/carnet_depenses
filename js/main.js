@@ -19,18 +19,21 @@
     simulation: C.Storage.local('carnet-simulation-v1'),
     portfolio: C.Storage.local('carnet-placements-v1'),
     holdings: C.Storage.local('carnet-suivi-placements-v1'),
-    shared: C.Storage.local('carnet-entre-nous-v1')
+    shared: C.Storage.local('carnet-entre-nous-v1'),
+    recurring: C.Storage.local('carnet-recurrentes-v1')
   };
   var ledger = new C.Ledger(stores.ledger);
   var simulation = new C.Simulation(stores.simulation);
   var portfolio = new C.Portfolio(stores.portfolio);
   var holdings = new C.Holdings(stores.holdings);
   var shared = new C.Shared(stores.shared);
+  var recurring = new C.Recurring(stores.recurring);
   var syncState = C.Storage.local('carnet-synchro-v1');      // réglages de synchronisation : SUR CET APPAREIL seulement, jamais dans la sauvegarde
-  var backup = new C.Backup(stores);          // sauvegarde complète : lit et remet en place les cinq stockages
+  var backup = new C.Backup(stores);          // sauvegarde complète : lit et remet en place tous les stockages
 
   /* 2. Vues. */
   var budgetView = new C.BudgetView();
+  var recurringView = new C.RecurringView();
   var simulationView = new C.SimulationView();
   var investView = new C.InvestView();
   var trackingView = new C.TrackingView();
@@ -47,7 +50,9 @@
   var sync = new C.Sync(syncState, backup, C.Vault, undefined, undefined, C.Storage.session('carnet-synchro-phrase'));
   var group = new C.GroupSync(shared, sync, C.Vault);       // « Entre nous » partagé à deux, avec le compte de la synchronisation
   var sharedController = new C.SharedController(shared, ledger, sharedView, group, sync);   // relie « Entre nous » ET comptes
-  var syncController = new C.SyncController(sync, syncView, [ledger, simulation, portfolio, holdings, shared]);   // envoie tout changement
+  var syncController = new C.SyncController(sync, syncView, [ledger, simulation, portfolio, holdings, shared, recurring]);   // envoie tout changement
+
+  var recurringController = new C.RecurringController(recurring, ledger, holdings, recurringView, function () { return sync.ready(); });   // ajoute à leur date les opérations récurrentes
 
   budgetController.start();
   simulationController.start();
@@ -55,4 +60,5 @@
   trackingController.start();
   sharedController.start();
   syncController.start();
+  recurringController.start();      // en dernier : tout est prêt, et la synchronisation voit les opérations ajoutées
 })();

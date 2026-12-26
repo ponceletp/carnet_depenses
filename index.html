@@ -29,6 +29,10 @@
   </div>
 
   <div class="view" id="view-budget" role="tabpanel" aria-labelledby="tab-budget">
+  <div class="callout" id="rec-news" hidden role="status">
+    <span id="rec-news-text"></span>
+    <button class="btn ghost small" id="rec-news-ok" type="button">OK</button>
+  </div>
   <div class="banner" id="banner" hidden>
     <span>Les comptes et les lignes marqués « exemple » servent à montrer l'application. Supprimez-les pour partir de zéro.</span>
     <button class="btn ghost small" id="clear-examples" type="button">Supprimer les exemples</button>
@@ -94,6 +98,37 @@
       <section class="panel" aria-label="Répartition des dépenses par catégorie">
         <h2>Répartition des dépenses</h2>
         <ul class="bars" id="bars"></ul>
+      </section>
+
+      <section class="panel" aria-label="Opérations récurrentes">
+        <details class="fold" id="rec-box">
+          <summary><h2>Opérations récurrentes</h2><span class="sum" id="rec-sum"></span></summary>
+          <p class="note">Loyer, abonnements, salaire, versement vers un placement : définissez-les une fois. Elles sont ajoutées toutes seules, à leur date, dès que vous ouvrez l'application (si vous êtes absent plusieurs mois, les mois manqués sont ajoutés aussi).</p>
+          <ul class="catlist" id="rec-list"></ul>
+          <form class="add" id="rec-form" novalidate>
+            <label class="field full"><span>Type</span>
+              <select id="r-kind">
+                <option value="expense">Dépense</option>
+                <option value="income">Revenu</option>
+                <option value="transfer">Transfert entre comptes</option>
+                <option value="invest">Versement vers un placement</option>
+              </select>
+            </label>
+            <label class="field"><span>Montant (€)</span><input id="r-amount" class="num" type="text" inputmode="decimal" placeholder="87,50"></label>
+            <label class="field"><span id="r-acc-label">Compte</span><select id="r-acc"></select></label>
+            <label class="field full" id="r-to-field" hidden><span>Vers le compte</span><select id="r-to"></select></label>
+            <label class="field full" id="r-cat-field"><span>Catégorie</span><select id="r-cat"></select></label>
+            <label class="field full" id="r-hold-field" hidden><span>Placement</span><select id="r-hold"></select></label>
+            <label class="field full"><span>Description</span><input id="r-label" type="text" maxlength="80" placeholder="ex. Épargne pension"></label>
+            <label class="field"><span>Jour du mois</span><input id="r-day" class="num" type="text" inputmode="numeric" value="1"></label>
+            <label class="field"><span>Répétition</span>
+              <select id="r-every"><option value="1">chaque mois</option><option value="3">tous les 3 mois</option><option value="6">tous les 6 mois</option><option value="12">chaque année</option></select>
+            </label>
+            <label class="field full"><span>Premier mois</span><input id="r-start" type="month"></label>
+            <p class="err full" id="r-err" role="alert"></p>
+            <button class="btn full" type="submit">Ajouter l'opération récurrente</button>
+          </form>
+        </details>
       </section>
 
       <section class="panel" aria-label="Mes catégories">
@@ -619,6 +654,7 @@
 <script src="js/model/holdings.js"></script>
 <script src="js/model/settlement.js"></script>
 <script src="js/model/shared.js"></script>
+<script src="js/model/recurring.js"></script>
 <script src="js/model/backup.js"></script>
 <script src="js/model/vault.js"></script>
 <script src="js/model/cloud.js"></script>
@@ -628,6 +664,7 @@
 <script src="js/view/dom.js"></script>
 <script src="js/view/charts.js"></script>
 <script src="js/view/budget-view.js"></script>
+<script src="js/view/recurring-view.js"></script>
 <script src="js/view/simulation-view.js"></script>
 <script src="js/view/invest-view.js"></script>
 <script src="js/view/tracking-view.js"></script>
@@ -636,6 +673,7 @@
 <script src="js/view/tabs-view.js"></script>
 
 <script src="js/controller/budget-controller.js"></script>
+<script src="js/controller/recurring-controller.js"></script>
 <script src="js/controller/simulation-controller.js"></script>
 <script src="js/controller/invest-controller.js"></script>
 <script src="js/controller/tracking-controller.js"></script>

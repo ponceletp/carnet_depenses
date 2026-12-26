@@ -4,7 +4,7 @@ var root = path.join(__dirname, '..', 'js') + path.sep;
 var webcrypto = require('crypto').webcrypto;
 var ctx = vm.createContext({ crypto: webcrypto, TextEncoder: TextEncoder, TextDecoder: TextDecoder, Uint8Array: Uint8Array, btoa: btoa, atob: atob, Promise: Promise, setTimeout: setTimeout, console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -110,6 +110,38 @@ ok(rm.ok && rm.moved === 1 && E.item(ev.id).cat === 'Autre' && E.customCategorie
 ok(E.addCategory('income', 'Prime').ok && E.categories('income').join() === 'Salaire,Allocations,Remboursement,Prime,Autre revenu', 'catégorie de revenu');
 for (var ci = 0; ci < 25; ci++) E.addCategory('expense', 'Cat' + ci);
 ok(E.customCategories().expense.length === 20, 'au plus 20 catégories à soi par type');
+
+/* Opérations récurrentes */
+var RT = new Date(2026, 11, 26);   // 26 décembre 2026
+var RS = C.Storage.memory();
+var R = new C.Recurring(RS, RT);
+var rr = R.addRule({ kind: 'invest', amount: 8750, accountId: 'a1', holdingId: 'h1', label: 'Epargne pension', day: 5, every: 1, start: '2026-10' });
+ok(rr.ok && R.rules().length === 1, 'règle créée (versement de 87,50 € vers un placement)');
+var dueNow = R.due();
+ok(dueNow.length === 3 && dueNow[0].date === '2026-10-05' && dueNow[2].date === '2026-12-05', 'rattrapage : octobre, novembre et décembre sont dus (aujourd\'hui = 26/12)');
+R.advance(rr.rule.id, '2026-10'); R.advance(rr.rule.id, '2026-12');
+ok(R.due().length === 2 && R.rule(rr.rule.id).next === '2026-11', 'avancer un mois déjà passé ou hors ordre ne change rien d\'inattendu');
+R.advance(rr.rule.id, '2026-11'); R.advance(rr.rule.id, '2026-12');
+ok(R.due().length === 0 && R.rule(rr.rule.id).next === '2027-01' && R.nextDate(R.rule(rr.rule.id)) === '2027-01-05', 'tout est à jour : prochaine occurrence en janvier');
+var rl = R.addRule({ kind: 'expense', amount: 1000, accountId: 'a1', category: 'Logement', label: 'Fin de mois', day: 31, every: 1, start: '2027-02' });
+ok(R.nextDate(R.rule(rl.rule.id)) === '2027-02-28', 'jour 31 : un mois court prend son dernier jour');
+var rq = R.addRule({ kind: 'expense', amount: 5000, accountId: 'a1', label: 'Assurance', day: 10, every: 3, start: '2026-06' });
+ok(R.due().map(function (d) { return d.date; }).join() === '2026-06-10,2026-09-10,2026-12-10', 'tous les 3 mois : juin, septembre, décembre');
+R.setActive(rq.rule.id, false);
+ok(R.due().length === 0, 'une règle en pause ne produit rien');
+R.setActive(rq.rule.id, true);
+ok(R.rule(rq.rule.id).next === '2026-12' && R.due().length === 1, 'reprise : on ne rattrape pas ce qui a eu lieu pendant la pause');
+R.suspend(rq.rule.id, 'account');
+ok(R.rule(rq.rule.id).active === false && R.rule(rq.rule.id).problem === 'account', 'suspension automatique avec sa raison');
+ok(R.addRule({ kind: 'transfer', amount: 100, accountId: 'a1', toAccountId: 'a1', day: 1, every: 1, start: '2026-12' }).error === 'same-account' && R.addRule({ kind: 'expense', amount: 0, accountId: 'a1', day: 1, every: 1, start: '2026-12' }).error === 'invalid-amount' && R.addRule({ kind: 'expense', amount: 5, accountId: 'a1', day: 40, every: 1, start: '2026-12' }).error === 'rec-day' && R.addRule({ kind: 'expense', amount: 5, accountId: 'a1', day: 4, every: 2, start: '2026-12' }).error === 'rec-invalid', 'règles invalides refusées');
+var R2 = new C.Recurring(RS, RT);
+ok(R2.rules().length === R.rules().length && R2.rule(rr.rule.id).next === '2027-01', 'les règles sont conservées après rechargement');
+ok(R.remove(rl.rule.id) && R.rules().length === 2, 'suppression d\'une règle');
+var bkR = new C.Backup({ recurring: RS }, RT);
+var txR = bkR.exportText();
+ok(JSON.parse(txR).data.recurring.rules.length === 2, 'sauvegarde complète : règles récurrentes incluses');
+var RS3 = C.Storage.memory();
+ok(new C.Backup({ recurring: RS3 }).importText(txR).ok && RS3.read().rules.length === 2, 'restauration des règles récurrentes');
 
 /* Filtres de liste */
 var all = L.itemsForMonth(m);
