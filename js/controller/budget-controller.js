@@ -30,7 +30,7 @@
     'no-item': 'Cette opération n\'existe plus.'
   };
 
-  function BudgetController(ledger, view, backup, isLinked) {
+  function BudgetController(ledger, view, backup, isLinked, onCategoryRenamed) {
     isLinked = isLinked || function () { return false; };
     /* État de l'écran (pas des données : celles-ci vivent dans le modèle). */
     var displayStore = C.Storage && C.Storage.local ? C.Storage.local('carnet-affichage-v1') : null;
@@ -227,6 +227,7 @@
         var res = ledger.renameCategory(type, name, raw);
         if (!res.ok) { ui.catEdit.raw = raw; ui.catEditError = MESSAGES[res.error]; render(); return; }
         if (ui.filterCategory === name) ui.filterCategory = res.name;
+        if (type === 'expense' && onCategoryRenamed) onCategoryRenamed(name, res.name);   // son budget la suit
         ui.catEdit = null; ui.catEditError = ''; render();
       },
       onCategoryDelete: function (type, name) { ui.catConfirm = { type: type, name: name }; ui.catEdit = null; render(); },

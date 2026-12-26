@@ -388,3 +388,21 @@ details.pick > summary { border-radius: 99px; }
 .panel.slim details.fold > summary h2 { font-size: 0.95rem; margin: 0; font-weight: 600; }
 .panel.slim details.fold > summary .sum { font-size: 0.8rem; }
 .panel.slim details.fold + details.fold { border-top: 1px solid var(--line); }
+
+/* Tableau de bord */
+.panel .sub-title { font-size: 0.95rem; margin: 18px 0 10px; }
+label.inline { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); }
+label.inline select, label.inline input { width: auto; }
+.budlist { gap: 14px; }
+.budlist li.bud { display: block; list-style: none; }
+.bud-head { display: flex; align-items: center; gap: 10px; }
+.bud-head .nm { flex: 1; font-weight: 600; }
+.budlist .meter { margin-top: 6px; }
+.budlist .msg { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+.budlist .msg.warn { color: var(--warn); }
+.budlist .msg.over { color: var(--crit); font-weight: 600; }
+#d-bud-form { margin-top: 16px; align-items: end; }
+.tab.alert::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--crit); vertical-align: 1px; }
+.tab.alert[aria-selected="true"]::after { background: var(--accent-fg); }
+#bud-alerts { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; background: var(--accent-soft); }
+#d-y-chart svg, #d-nw-chart svg { max-height: 300px; }

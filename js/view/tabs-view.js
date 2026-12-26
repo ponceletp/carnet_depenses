@@ -11,6 +11,7 @@
   /* Pour ajouter un onglet : une ligne ici, et le bouton + le panneau correspondants dans index.html. */
   var TABS = [
     { key: 'budget', tab: 'tab-budget', panel: 'view-budget' },
+    { key: 'dash',   tab: 'tab-dash',   panel: 'view-dash' },
     { key: 'sim',    tab: 'tab-sim',    panel: 'view-sim' },
     { key: 'invest', tab: 'tab-invest', panel: 'view-invest' },
     { key: 'shared', tab: 'tab-shared', panel: 'view-shared' },

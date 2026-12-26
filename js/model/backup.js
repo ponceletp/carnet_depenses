@@ -7,7 +7,7 @@
  * modèle relit et nettoie lui-même ses données (comme pour des données d'une ancienne version).
  *
  * Format du texte :
- *   { "app": "carnet-depenses", "version": 1, "savedAt": "AAAA-MM-JJ", "data": { ledger, simulation, portfolio, holdings, shared, recurring } }
+ *   { "app": "carnet-depenses", "version": 1, "savedAt": "AAAA-MM-JJ", "data": { ledger, simulation, portfolio, holdings, shared, recurring, budgets } }
  * `version` est le numéro du FORMAT de sauvegarde : s'il change un jour, importText saura convertir les anciennes.
  *
  * Restauration : tout est vérifié AVANT d'écrire quoi que ce soit ; si le texte est invalide, rien ne change.
@@ -22,7 +22,7 @@
 
   var APP = 'carnet-depenses';
   var VERSION = 1;
-  var PARTS = ['ledger', 'simulation', 'portfolio', 'holdings', 'shared', 'recurring'];
+  var PARTS = ['ledger', 'simulation', 'portfolio', 'holdings', 'shared', 'recurring', 'budgets'];
 
   /* Ce que doit contenir chaque partie pour être acceptée (le contenu détaillé est nettoyé par le modèle au rechargement). */
   var CHECKS = {
@@ -31,13 +31,14 @@
     portfolio: function (d) { return Array.isArray(d.placements); },
     holdings: function (d) { return Array.isArray(d.holdings) && Array.isArray(d.entries); },
     shared: function (d) { return Array.isArray(d.people) && Array.isArray(d.entries); },
-    recurring: function (d) { return Array.isArray(d.rules); }
+    recurring: function (d) { return Array.isArray(d.rules); },
+    budgets: function (d) { return !!d.limits && typeof d.limits === 'object' && !Array.isArray(d.limits); }
   };
 
   function isObject(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
   function isoOf(d) { return d.getFullYear() + '-' + C.Util.pad(d.getMonth() + 1) + '-' + C.Util.pad(d.getDate()); }
 
-  /* stores : { ledger, simulation, portfolio, holdings, shared, recurring } : des stockages (read / write). */
+  /* stores : { ledger, simulation, portfolio, holdings, shared, recurring, budgets } : des stockages (read / write). */
   function Backup(stores, now) {
     function exportText() {
       var data = {};

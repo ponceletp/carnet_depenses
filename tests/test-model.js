@@ -4,7 +4,7 @@ var root = path.join(__dirname, '..', 'js') + path.sep;
 var webcrypto = require('crypto').webcrypto;
 var ctx = vm.createContext({ crypto: webcrypto, TextEncoder: TextEncoder, TextDecoder: TextDecoder, Uint8Array: Uint8Array, btoa: btoa, atob: atob, Promise: Promise, setTimeout: setTimeout, console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -142,6 +142,58 @@ var txR = bkR.exportText();
 ok(JSON.parse(txR).data.recurring.rules.length === 2, 'sauvegarde complète : règles récurrentes incluses');
 var RS3 = C.Storage.memory();
 ok(new C.Backup({ recurring: RS3 }).importText(txR).ok && RS3.read().rules.length === 2, 'restauration des règles récurrentes');
+
+/* Tableau de bord : budgets par catégorie, année, patrimoine net */
+var DN = new Date(2026, 11, 20);   // 20 décembre 2026
+var dl = new C.Ledger(C.Storage.memory(), DN); dl.clearExamples();
+var da = dl.addAccount('Courant', 100000).account, db = dl.addAccount('Épargne', 50000).account;
+dl.addItem({ type: 'income', date: '2026-11-25', amount: 300000, accountId: da.id, category: 'Salaire', label: 's' });
+dl.addItem({ type: 'expense', date: '2026-11-03', amount: 40000, accountId: da.id, category: 'Courses', label: 'c1' });
+dl.addItem({ type: 'expense', date: '2026-12-02', amount: 35000, accountId: da.id, category: 'Courses', label: 'c2' });
+dl.addItem({ type: 'expense', date: '2026-12-10', amount: 12000, accountId: da.id, category: 'Loisirs', label: 'l' });
+dl.addItem({ type: 'transfer', date: '2026-12-11', amount: 20000, accountId: da.id, toAccountId: db.id, label: 'virement' });
+dl.addItem({ type: 'expense', date: '2025-06-01', amount: 5000, accountId: da.id, category: 'Santé', label: 'vieux' });
+var dh = new C.Holdings(C.Storage.memory(), DN); var dp = dh.addHolding('Pension').holding;
+dh.addEntry({ holdingId: dp.id, type: 'deposit', date: '2026-09-15', amount: 100000 });
+dh.addEntry({ holdingId: dp.id, type: 'value', date: '2026-12-15', amount: 110000 });
+var dbud = new C.Budgets(C.Storage.memory());
+var DB = new C.Dashboard(dl, dh, dbud, DN);
+var nw = DB.netWorth();
+ok(nw.accounts === 100000 + 50000 + 300000 - 40000 - 35000 - 12000 - 5000 && nw.placements === 110000 && nw.total === nw.accounts + nw.placements, 'patrimoine net = comptes (virements neutres) + placements : ' + nw.total);
+ok(DB.netWorth('2026-10-31').accounts === 150000 - 5000, 'patrimoine à une date passée (octobre)');
+var nws = DB.netWorthSeries(3);
+ok(nws.length === 3 && nws[0].month === '2026-10' && nws[2].month === '2026-12' && nws[2].date === '2026-12-20' && nws[1].date === '2026-11-30', 'évolution sur 3 mois, le mois en cours s\'arrête à aujourd\'hui');
+ok(nws[2].total === nw.total, 'le dernier point = le patrimoine d\'aujourd\'hui');
+var yr = DB.year(2026);
+ok(yr.income === 300000 && yr.expense === 40000 + 35000 + 12000 && yr.net === 300000 - 87000, 'année 2026 : revenus, dépenses, solde');
+ok(yr.months.length === 12 && yr.months[10].income === 300000 && yr.months[11].expense === 47000, '12 mois détaillés');
+ok(yr.byCategory[0].category === 'Courses' && yr.byCategory[0].amount === 75000, 'catégorie la plus chère de l\'année : Courses');
+ok(near(yr.savingRate, 213000 / 300000), 'taux d\'épargne');
+ok(yr.avgExpense === Math.round(87000 / 2), 'dépense moyenne = sur les mois qui ont de l\'activité jusqu\'à aujourd\'hui : ' + yr.avgExpense);
+ok(DB.year(2024).savingRate === null && DB.year(2024).expense === 0, 'année vide : pas de taux d\'épargne');
+ok(DB.years().join() === '2026,2025', 'années proposées : 2026, 2025');
+ok(dbud.setLimit('Courses', 40000).ok && dbud.setLimit('Loisirs', 12000).ok && dbud.setLimit('Transport', 5000).ok, 'trois budgets créés');
+ok(dbud.setLimit('Courses', 0).error === 'invalid-amount' && dbud.setLimit(' ', 100).error === 'cat-empty', 'budgets invalides refusés');
+var bs = DB.budgetStatus('2026-12');
+ok(bs[0].category === 'Loisirs' && bs[0].status === 'warn' && bs[0].percent === 100 && bs[0].remaining === 0, 'Loisirs : 100 % exactement = à surveiller, pas dépassé');
+var bc = bs.filter(function (b) { return b.category === 'Courses'; })[0];
+ok(bc.spent === 35000 && bc.percent === 88 && bc.status === 'warn' && bc.remaining === 5000, 'Courses : 350 € sur 400 € = 88 %, à surveiller');
+ok(bs.filter(function (b) { return b.category === 'Transport'; })[0].status === 'ok', 'Transport : rien dépensé, tout va bien');
+dl.addItem({ type: 'expense', date: '2026-12-12', amount: 6000, accountId: da.id, category: 'Courses', label: 'c3' });
+var bc2 = DB.budgetStatus('2026-12').filter(function (b) { return b.category === 'Courses'; })[0];
+ok(bc2.status === 'over' && bc2.overBy === 1000 && DB.alerts('2026-12').length === 2, 'Courses dépassé de 10 € : 2 alertes (Courses, Loisirs)');
+ok(DB.alerts('2026-11').length === 1 && DB.alerts('2026-11')[0].category === 'Courses', 'novembre : Courses à 100 %, une seule alerte');
+dbud.rename('Courses', 'Alimentation');
+ok(dbud.limit('Alimentation') === 40000 && dbud.limit('Courses') === 0, 'renommer une catégorie : son budget la suit');
+ok(DB.budgetStatus('2026-12').filter(function (b) { return b.category === 'Alimentation'; })[0].orphan === true, 'budget d\'une catégorie qui n\'existe plus : repéré');
+ok(dbud.remove('Alimentation') && !dbud.remove('Alimentation') && dbud.list().length === 2, 'suppression d\'un budget');
+var dbs = C.Storage.memory(); var dbud2 = new C.Budgets(dbs); dbud2.setLimit('Loisirs', 12345);
+ok(new C.Budgets(dbs).limit('Loisirs') === 12345, 'les budgets sont conservés après rechargement');
+var dbs3 = C.Storage.memory(); dbs3.write({ limits: { Courses: 5000, Faux: -4, Autre: 'x', '': 100 } });
+ok(new C.Budgets(dbs3).list().length === 1, 'données abîmées : seules les valeurs correctes sont gardées');
+var txB = new C.Backup({ budgets: dbs }, DN).exportText();
+var dbs4 = C.Storage.memory();
+ok(JSON.parse(txB).data.budgets.limits.Loisirs === 12345 && new C.Backup({ budgets: dbs4 }).importText(txB).ok && dbs4.read().limits.Loisirs === 12345, 'sauvegarde complète : budgets inclus et restaurés');
 
 /* Filtres de liste */
 var all = L.itemsForMonth(m);

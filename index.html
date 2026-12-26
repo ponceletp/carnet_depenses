@@ -22,6 +22,7 @@
 
   <div class="tabs" role="tablist" aria-label="Sections">
     <button class="tab" role="tab" type="button" id="tab-budget" aria-controls="view-budget" aria-selected="true">Mes comptes</button>
+    <button class="tab" role="tab" type="button" id="tab-dash" aria-controls="view-dash" aria-selected="false" tabindex="-1">Tableau de bord</button>
     <button class="tab" role="tab" type="button" id="tab-sim" aria-controls="view-sim" aria-selected="false" tabindex="-1">Simulation immobilière</button>
     <button class="tab" role="tab" type="button" id="tab-invest" aria-controls="view-invest" aria-selected="false" tabindex="-1">Placements</button>
     <button class="tab" role="tab" type="button" id="tab-shared" aria-controls="view-shared" aria-selected="false" tabindex="-1">Entre nous</button>
@@ -32,6 +33,10 @@
   <div class="callout" id="rec-news" hidden role="status">
     <span id="rec-news-text"></span>
     <button class="btn ghost small" id="rec-news-ok" type="button">OK</button>
+  </div>
+  <div class="callout" id="bud-alerts" hidden role="status">
+    <span id="bud-alerts-text"></span>
+    <button class="btn ghost small" id="bud-alerts-go" type="button">Voir les budgets</button>
   </div>
   <div class="banner" id="banner" hidden>
     <span>Les comptes et les lignes marqués « exemple » servent à montrer l'application. Supprimez-les pour partir de zéro.</span>
@@ -181,6 +186,60 @@
       </div>
     </details>
   </section>
+  </div>
+
+  <div class="view" id="view-dash" role="tabpanel" aria-labelledby="tab-dash" hidden>
+    <section class="panel summary" aria-label="Patrimoine net">
+      <div class="total">
+        <div class="k">Patrimoine net</div>
+        <div class="v num" id="d-total">0,00 €</div>
+        <div class="sub" id="d-sub"></div>
+      </div>
+      <div>
+        <div class="chart" id="d-nw-chart"></div>
+        <div class="legend">
+          <span><i class="sw" style="background: var(--accent)"></i>Patrimoine net (comptes + placements)</span>
+          <span><i class="sw" style="background: var(--s2)"></i>Comptes seuls</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Vue annuelle">
+      <div class="panel-head">
+        <h2>Vue annuelle</h2>
+        <label class="inline">Année <select id="d-year"></select></label>
+      </div>
+      <dl class="flow">
+        <div><dt>Revenus</dt><dd class="num" id="d-y-income">0,00 €</dd></div>
+        <div><dt>Dépenses</dt><dd class="num" id="d-y-expense">0,00 €</dd></div>
+        <div><dt>Solde de l'année</dt><dd id="d-y-net">0,00 €</dd></div>
+        <div><dt>Part des revenus mise de côté</dt><dd class="num" id="d-y-rate">—</dd></div>
+        <div><dt>Dépense moyenne par mois</dt><dd class="num" id="d-y-avg">—</dd></div>
+      </dl>
+      <p class="note">Les virements entre vos comptes et les versements vers vos placements ne comptent ni comme revenu ni comme dépense.</p>
+      <div class="chart" id="d-y-chart"></div>
+      <div class="legend" id="d-y-legend">
+        <span><i class="sw" style="background: var(--accent)"></i>Revenus</span>
+        <span><i class="sw" style="background: var(--s2)"></i>Dépenses</span>
+      </div>
+      <h3 class="sub-title">Où part l'argent</h3>
+      <ul class="bars" id="d-y-cats"></ul>
+    </section>
+
+    <section class="panel" aria-label="Budgets par catégorie" id="d-budget-panel">
+      <div class="panel-head">
+        <h2>Budgets par catégorie</h2>
+        <label class="inline">Mois <input type="month" id="d-month"></label>
+      </div>
+      <p class="note">Un budget est un plafond de dépenses <strong>par mois</strong> pour une catégorie. Il vaut pour tous les mois ; l'application vous prévient dès 80 % et quand il est dépassé.</p>
+      <ul class="catlist budlist" id="d-budgets"></ul>
+      <form class="newacc" id="d-bud-form" novalidate>
+        <label class="field"><span>Catégorie</span><select id="d-bud-cat"></select></label>
+        <label class="field"><span>Plafond par mois (€)</span><input id="d-bud-amount" class="num" type="text" inputmode="decimal" placeholder="ex. 400"></label>
+        <button class="btn" type="submit">Fixer le budget</button>
+      </form>
+      <p class="err" id="d-bud-err" role="alert"></p>
+    </section>
   </div>
 
   <div class="view" id="view-sim" role="tabpanel" aria-labelledby="tab-sim" hidden>
@@ -652,6 +711,8 @@
 <script src="js/model/settlement.js"></script>
 <script src="js/model/shared.js"></script>
 <script src="js/model/recurring.js"></script>
+<script src="js/model/budgets.js"></script>
+<script src="js/model/dashboard.js"></script>
 <script src="js/model/backup.js"></script>
 <script src="js/model/vault.js"></script>
 <script src="js/model/cloud.js"></script>
@@ -662,6 +723,7 @@
 <script src="js/view/charts.js"></script>
 <script src="js/view/budget-view.js"></script>
 <script src="js/view/recurring-view.js"></script>
+<script src="js/view/dashboard-view.js"></script>
 <script src="js/view/simulation-view.js"></script>
 <script src="js/view/invest-view.js"></script>
 <script src="js/view/tracking-view.js"></script>
@@ -671,6 +733,7 @@
 
 <script src="js/controller/budget-controller.js"></script>
 <script src="js/controller/recurring-controller.js"></script>
+<script src="js/controller/dashboard-controller.js"></script>
 <script src="js/controller/simulation-controller.js"></script>
 <script src="js/controller/invest-controller.js"></script>
 <script src="js/controller/tracking-controller.js"></script>

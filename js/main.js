@@ -20,7 +20,8 @@
     portfolio: C.Storage.local('carnet-placements-v1'),
     holdings: C.Storage.local('carnet-suivi-placements-v1'),
     shared: C.Storage.local('carnet-entre-nous-v1'),
-    recurring: C.Storage.local('carnet-recurrentes-v1')
+    recurring: C.Storage.local('carnet-recurrentes-v1'),
+    budgets: C.Storage.local('carnet-budgets-categories-v1')
   };
   var ledger = new C.Ledger(stores.ledger);
   var simulation = new C.Simulation(stores.simulation);
@@ -28,21 +29,23 @@
   var holdings = new C.Holdings(stores.holdings);
   var shared = new C.Shared(stores.shared);
   var recurring = new C.Recurring(stores.recurring);
+  var budgets = new C.Budgets(stores.budgets);
   var syncState = C.Storage.local('carnet-synchro-v1');      // réglages de synchronisation : SUR CET APPAREIL seulement, jamais dans la sauvegarde
   var backup = new C.Backup(stores);          // sauvegarde complète : lit et remet en place tous les stockages
 
   /* 2. Vues. */
   var budgetView = new C.BudgetView();
   var recurringView = new C.RecurringView();
+  var dashboardView = new C.DashboardView();
   var simulationView = new C.SimulationView();
   var investView = new C.InvestView();
   var trackingView = new C.TrackingView();
   var sharedView = new C.SharedView();
   var syncView = new C.SyncView();
-  new C.TabsView();
+  var tabs = new C.TabsView();
 
   /* 3. Contrôleurs : ils relient chaque vue à son modèle, puis démarrent. */
-  var budgetController = new C.BudgetController(ledger, budgetView, backup, function (id) { return shared.usesLedgerItem(id) || holdings.usesLedgerItem(id); });
+  var budgetController = new C.BudgetController(ledger, budgetView, backup, function (id) { return shared.usesLedgerItem(id) || holdings.usesLedgerItem(id); }, function (from, to) { budgets.rename(from, to); });
   var simulationController = new C.SimulationController(simulation, simulationView, ledger, budgetController.currentMonth);
 
   var investController = new C.InvestController(portfolio, investView, holdings);
@@ -50,9 +53,12 @@
   var sync = new C.Sync(syncState, backup, C.Vault, undefined, undefined, C.Storage.session('carnet-synchro-phrase'));
   var group = new C.GroupSync(shared, sync, C.Vault);       // « Entre nous » partagé à deux, avec le compte de la synchronisation
   var sharedController = new C.SharedController(shared, ledger, sharedView, group, sync);   // relie « Entre nous » ET comptes
-  var syncController = new C.SyncController(sync, syncView, [ledger, simulation, portfolio, holdings, shared, recurring]);   // envoie tout changement
+  var syncController = new C.SyncController(sync, syncView, [ledger, simulation, portfolio, holdings, shared, recurring, budgets]);   // envoie tout changement
 
   var recurringController = new C.RecurringController(recurring, ledger, holdings, recurringView, function () { return sync.ready(); });   // ajoute à leur date les opérations récurrentes
+
+  var dashboard = new C.Dashboard(ledger, holdings, budgets);
+  var dashboardController = new C.DashboardController(dashboard, budgets, ledger, holdings, dashboardView, function () { tabs.show('dash'); });   // chiffres et budgets par catégorie
 
   budgetController.start();
   simulationController.start();
@@ -60,5 +66,6 @@
   trackingController.start();
   sharedController.start();
   syncController.start();
+  dashboardController.start();
   recurringController.start();      // en dernier : tout est prêt, et la synchronisation voit les opérations ajoutées
 })();
