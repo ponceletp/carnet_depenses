@@ -381,3 +381,10 @@ details.pick > summary { border-radius: 99px; }
 #rec-list .cat .nm { flex: 1 1 14em; }
 #rec-list .cat .nm .use { display: block; font-weight: 400; }
 #rec-list .cat .confirm { flex: 1 1 100%; margin: 0; font-size: 0.85rem; }
+
+/* Réglages (récurrentes + catégories) : discrets, une ligne chacun */
+.panel.slim { padding-top: 4px; padding-bottom: 4px; }
+.panel.slim details.fold > summary { padding: 8px 0; }
+.panel.slim details.fold > summary h2 { font-size: 0.95rem; margin: 0; font-weight: 600; }
+.panel.slim details.fold > summary .sum { font-size: 0.8rem; }
+.panel.slim details.fold + details.fold { border-top: 1px solid var(--line); }
