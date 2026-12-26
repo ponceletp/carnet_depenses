@@ -147,7 +147,7 @@
       $('t-legend-invested').textContent = vm.real ? 'Coût réel (versé net + frais)' : 'Montant versé (moins les retraits)';
       renderChart(vm.points, vm.chartHiddenNames.length > 0, vm.real);
       renderPick(vm.pick);
-      renderCards(vm.cards, vm.kinds, vm.real);
+      renderCards(vm.cards, vm.kinds, vm.real, vm.hasHoldings);
       renderHiddenNote(vm.hiddenCount, vm.cards.length);
       renderBars(vm.cards);
       renderFilter(vm.filter);
@@ -244,10 +244,12 @@
       return f;
     }
 
-    function renderCards(cards, kinds, real) {
+    function renderCards(cards, kinds, real, hasAny) {
       var ul = $('t-holdings');
       ul.textContent = '';
-      if (!cards.length) ul.appendChild(el('li', 'empty', 'Aucun placement à afficher. Ajoutez-en un ci-dessous, ou choisissez-en avec « Placements affichés ».'));
+      if (!cards.length) ul.appendChild(el('li', 'empty', hasAny
+        ? 'Aucun placement à afficher : choisissez-en avec « Placements affichés » en haut.'
+        : 'Aucun placement. Ajoutez-en un ci-dessous, puis enregistrez vos versements et vos relevés.'));
       cards.forEach(function (c) {
         var p = c.position;
         var li = el('li', 'acc');

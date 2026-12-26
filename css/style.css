@@ -1,51 +1,52 @@
 /* Mise en page : une colonne étroite sur téléphone ; les comptes sont en tête, puis saisie et répartition à gauche et relevé des opérations à droite sur grand écran. */
+/* Thème « papier chaleureux » : fond crème, accent terre cuite, titres à empattements. */
 :root {
-  --bg: #eef1f3;
-  --surface: #ffffff;
-  --surface-2: #e6ebee;
-  --fg: #152127;
-  --muted: #55646c;
-  --line: #d3dbe0;
-  --accent: #0b6e8a;
-  --accent-fg: #ffffff;
-  --accent-soft: #cfe6ed;
-  --ok: #2b7a4b;
+  --bg: #f7f1e6;
+  --surface: #fffaf0;
+  --surface-2: #eadfc9;
+  --fg: #2f2a22;
+  --muted: #5b5242;
+  --line: #ddd0b8;
+  --accent: #a8431f;
+  --accent-fg: #fffaf0;
+  --accent-soft: #f1dccd;
+  --ok: #2f7a4d;
   --warn: #a8610a;
   --crit: #b3261e;
-  --s2: #b7791f;
-  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
-  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --s2: #2f6f8f;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-body: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0f171b;
-    --surface: #172228;
-    --surface-2: #1f2d34;
-    --fg: #e6edf0;
-    --muted: #9db0b8;
-    --line: #2b3b43;
-    --accent: #4cb8d4;
-    --accent-fg: #07161b;
-    --accent-soft: #1c3d49;
-    --ok: #62c28a;
+    --bg: #1d1814;
+    --surface: #272019;
+    --surface-2: #342b21;
+    --fg: #f1e8d8;
+    --muted: #b8aa92;
+    --line: #43382b;
+    --accent: #e08a5c;
+    --accent-fg: #1d1208;
+    --accent-soft: #4a2c1d;
+    --ok: #7fcf9b;
     --warn: #e5a14a;
-    --crit: #f08a82; --s2: #e0a64a;
+    --crit: #f08a82; --s2: #6fb4d6;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0f171b;
-  --surface: #172228;
-  --surface-2: #1f2d34;
-  --fg: #e6edf0;
-  --muted: #9db0b8;
-  --line: #2b3b43;
-  --accent: #4cb8d4;
-  --accent-fg: #07161b;
-  --accent-soft: #1c3d49;
-  --ok: #62c28a;
+  --bg: #1d1814;
+  --surface: #272019;
+  --surface-2: #342b21;
+  --fg: #f1e8d8;
+  --muted: #b8aa92;
+  --line: #43382b;
+  --accent: #e08a5c;
+  --accent-fg: #1d1208;
+  --accent-soft: #4a2c1d;
+  --ok: #7fcf9b;
   --warn: #e5a14a;
-  --crit: #f08a82; --s2: #e0a64a;
+  --crit: #f08a82; --s2: #6fb4d6;
   color-scheme: dark;
 }
 
@@ -326,3 +327,29 @@ details.fold.sub { margin-top: 14px; border-top: 1px solid var(--line); padding-
 details.fold.sub > summary { font-weight: 500; }
 details.fold.sub[open] > summary { margin-bottom: 8px; }
 .budget details.pick { margin-top: 8px; }
+
+/* Thème chaleureux : formes plus rondes */
+h1 { font-size: 1.9rem; }
+.panel { border-radius: 22px; padding: 22px 24px; }
+.acc { border-radius: 16px; padding: 16px 18px; background: var(--surface); }
+.acc .name { color: var(--accent); }
+.acc .bal { font-size: 1.75rem; }
+input, select { border-radius: 12px; background: var(--surface); border-color: #d2c4aa; }
+.btn { border-radius: 99px; }
+.btn.small { padding: 0 14px; }
+.iconbtn { width: 40px; height: 40px; border-radius: 50%; background: var(--surface); }
+.monthnav .label { font-size: 1.1rem; font-weight: 500; min-width: 11ch; }
+.banner { border-radius: 14px; }
+.callout { border-radius: 14px; }
+.total .v { font-size: 2.8rem; }
+.meter { height: 14px; }
+.tabs { gap: 8px; border-bottom: 0; flex-wrap: wrap; overflow-x: visible; }
+.tab { border: 1px solid var(--line); border-radius: 99px; margin-bottom: 0; padding: 9px 18px; }
+.tab:hover { background: var(--surface); }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+.seg span { border-radius: 99px; background: var(--surface); }
+
+.list .row, .bars .track { border-color: var(--line); }
+details.pick > summary { border-radius: 99px; }
+.subnav { border-radius: 99px; }
+.subtab { border-radius: 99px; }
