@@ -300,7 +300,7 @@
     }
 
     return {
-      onChange: bus.on, today: today, realGain: realGain, setRealGain: setRealGain,
+      onChange: bus.on, today: today, usesLedgerItem: function (itemId) { return state.entries.some(function (e) { return e.ledgerItemId === itemId; }); }, realGain: realGain, setRealGain: setRealGain,
       holdings: holdings, holding: holding, entries: entries, entry: entry, summary: summary, series: series, forSimulation: forSimulation,
       addHolding: addHolding, updateHolding: updateHolding, setChartHidden: setChartHidden, setChartVisible: setChartVisible, removeHolding: removeHolding,
       checkEntry: checkEntry, addEntry: addEntry, setShares: setShares, setAccountAmount: setAccountAmount, removeEntry: removeEntry, undo: undo

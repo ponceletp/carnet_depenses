@@ -44,6 +44,11 @@
         r.addEventListener('change', function () { h.onTypeChange(currentType()); });
       });
       $('f-acc').addEventListener('change', function () { h.onFromChange(); });
+      $('f-cancel').addEventListener('click', function () { h.onCancelEdit(); });
+      $('cat-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        h.onCategoryAdd($('cat-type').value, $('cat-name').value);
+      });
       $('add-form').addEventListener('submit', function (ev) { ev.preventDefault(); h.onSubmitItem(readItemForm()); });
       $('acc-form').addEventListener('submit', function (ev) {
         ev.preventDefault();
@@ -105,7 +110,11 @@
       $('cat-field').hidden = isTransfer;
       $('to-field').hidden = !isTransfer;
       $('f-acc-label').textContent = isTransfer ? 'Depuis le compte' : 'Compte';
-      $('f-submit').textContent = isTransfer ? 'Faire le transfert' : f.type === 'income' ? 'Ajouter le revenu' : 'Ajouter la dépense';
+      $('f-submit').textContent = f.editing ? 'Enregistrer la modification'
+        : isTransfer ? 'Faire le transfert' : f.type === 'income' ? 'Ajouter le revenu' : 'Ajouter la dépense';
+      $('f-title').textContent = f.editing ? 'Modifier l\'opération' : 'Nouvelle opération';
+      $('f-cancel').hidden = !f.editing;
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="f-type"]'), function (r) { r.disabled = !!f.editing; });
       $('f-label').placeholder = isTransfer ? 'ex. Retrait d\'espèces' : f.type === 'income' ? 'ex. Salaire de novembre' : 'ex. Courses au Delhaize';
 
       var from = $('f-acc'), to = $('f-to');
@@ -120,6 +129,17 @@
         from.disabled = false; to.disabled = false; $('f-submit').disabled = false;
       }
     }
+
+    /* Mode « modifier » : remplit le formulaire avec l'opération choisie (values : textes déjà prêts) et le met sous les yeux. */
+    function fillItemForm(v) {
+      $('f-date').value = v.date; $('f-amount').value = v.amount; $('f-acc').value = v.accountId;
+      if (v.toAccountId) $('f-to').value = v.toAccountId;
+      if (v.category) $('f-cat').value = v.category;
+      $('f-label').value = v.label;
+      $('add-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $('f-amount').focus();
+    }
+    function resetItemForm() { $('f-amount').value = ''; $('f-label').value = ''; }
 
     function setTransferTarget(accountId) { $('f-to').value = accountId; }
     function setItemError(msg) { $('f-err').textContent = msg; }
@@ -169,6 +189,7 @@
       renderSummary(vm.summary);
       renderAccounts(vm.accounts);
       renderBars(vm.bars);
+      renderCategories(vm.cats);
       renderDisplay(vm);
       $('banner').hidden = !vm.hasExamples;
       $('json').value = vm.backup;
@@ -268,6 +289,57 @@
       return acts;
     }
 
+    /* groups : [{ type, label, items: [{ name, usage, mode: 'view'|'edit'|'confirm', raw, error }] }] */
+    function renderCategories(groups) {
+      var box = $('cat-lists');
+      var focusName = null;
+      var active = document.activeElement;
+      if (active && box.contains(active) && active.getAttribute('data-cat')) focusName = active.getAttribute('data-cat');
+      box.textContent = '';
+      groups.forEach(function (g) {
+        box.appendChild(el('h3', 'grp-title', g.label));
+        if (!g.items.length) { box.appendChild(el('p', 'note', 'Aucune catégorie à vous pour l\'instant.')); return; }
+        var ul = el('ul', 'catlist');
+        g.items.forEach(function (c) {
+          var li = el('li', 'cat');
+          if (c.mode === 'edit') {
+            var f = el('form', 'acc-edit'); f.noValidate = true;
+            var inp = el('input'); inp.type = 'text'; inp.maxLength = 30; inp.value = c.raw; inp.setAttribute('data-cat', c.name);
+            inp.setAttribute('aria-label', 'Nouveau nom de la catégorie ' + c.name);
+            var ok = el('button', 'btn small', 'Enregistrer'); ok.type = 'submit';
+            var no = el('button', 'btn ghost small', 'Annuler'); no.type = 'button';
+            var err = el('p', 'err', c.error); err.setAttribute('role', 'alert');
+            f.appendChild(inp); f.appendChild(ok); f.appendChild(no); f.appendChild(err);
+            f.addEventListener('submit', function (ev) { ev.preventDefault(); h.onCategoryEditSave(g.type, c.name, inp.value); });
+            no.addEventListener('click', function () { h.onCategoryEditCancel(); });
+            li.appendChild(f);
+            setTimeout(function () { inp.focus(); inp.select(); }, 0);
+          } else if (c.mode === 'confirm') {
+            li.appendChild(el('p', 'confirm', 'Supprimer « ' + c.name + ' » ? ' + (c.usage ? c.usage + ' opération(s) passeront dans « ' + c.fallback + ' ».' : 'Aucune opération ne l\'utilise.')));
+            var yes = el('button', 'btn danger solid small', 'Supprimer'); yes.type = 'button';
+            var cancel = el('button', 'btn ghost small', 'Annuler'); cancel.type = 'button';
+            yes.addEventListener('click', function () { h.onCategoryDeleteConfirm(g.type, c.name); });
+            cancel.addEventListener('click', function () { h.onCategoryDeleteCancel(); });
+            var acts = el('div', 'actions'); acts.appendChild(yes); acts.appendChild(cancel); li.appendChild(acts);
+          } else {
+            li.appendChild(el('span', 'nm', c.name));
+            li.appendChild(el('span', 'use num', c.usage ? c.usage + ' opération(s)' : 'inutilisée'));
+            var ren = el('button', 'btn ghost small', 'Renommer'); ren.type = 'button'; ren.setAttribute('data-cat', c.name);
+            ren.setAttribute('aria-label', 'Renommer la catégorie ' + c.name);
+            var del = el('button', 'btn danger small', 'Supprimer'); del.type = 'button';
+            del.setAttribute('aria-label', 'Supprimer la catégorie ' + c.name);
+            ren.addEventListener('click', function () { h.onCategoryEdit(g.type, c.name); });
+            del.addEventListener('click', function () { h.onCategoryDelete(g.type, c.name); });
+            li.appendChild(ren); li.appendChild(del);
+          }
+          ul.appendChild(li);
+        });
+        box.appendChild(ul);
+      });
+    }
+    function setCategoryError(msg) { $('cat-err').textContent = msg; }
+    function afterCategoryAdded() { $('cat-name').value = ''; $('cat-name').focus(); }
+
     function renderBars(bars) {
       var ul = $('bars');
       ul.textContent = '';
@@ -312,7 +384,7 @@
           lastDay = x.date;
           list.appendChild(el('li', 'day', F.day(x.date)));
         }
-        var li = el('li', 'row');
+        var li = el('li', 'row ledger');
         var what = el('div', 'what');
         var title = el('span', '', x.label || x.category);
         if (x.example) title.appendChild(el('span', 'ex', 'exemple'));
@@ -325,7 +397,17 @@
         var del = el('button', 'del', '×'); del.type = 'button';
         del.setAttribute('aria-label', 'Supprimer ' + (x.label || x.category));
         del.addEventListener('click', function () { h.onDeleteItem(x.id); });
-        li.appendChild(what); li.appendChild(amt); li.appendChild(del);
+        li.appendChild(what); li.appendChild(amt);
+        if (x.editable) {
+          var ed = el('button', 'del edit', '✎'); ed.type = 'button';
+          ed.setAttribute('aria-label', 'Modifier ' + (x.label || x.category));
+          ed.addEventListener('click', function () { h.onEditItem(x.id); });
+          li.appendChild(ed);
+        } else {
+          var lk = el('span', 'lock', 'liée'); lk.setAttribute('title', 'Liée à « Entre nous » ou « Placements » : à modifier là-bas');
+                    li.appendChild(lk);
+        }
+        li.appendChild(del);
         list.appendChild(li);
       });
     }
@@ -350,6 +432,7 @@
       bind: bind, render: render, renderForm: renderForm, renderFilters: renderFilters,
       readItemForm: readItemForm, setTransferTarget: setTransferTarget, setItemError: setItemError, afterItemAdded: afterItemAdded,
       setAccountError: setAccountError, afterAccountAdded: afterAccountAdded,
+      fillItemForm: fillItemForm, resetItemForm: resetItemForm, setCategoryError: setCategoryError, afterCategoryAdded: afterCategoryAdded,
       setDataMessage: setDataMessage, setBackupText: setBackupText, reload: reload, showToast: showToast, hideToast: hideToast, setDefaultDate: setDefaultDate
     };
   }

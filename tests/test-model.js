@@ -81,6 +81,36 @@ L.setOpening(cc.id, 0); ok(L.balance(cc.id) === balCC - 100000, 'solde de dépar
 L.setBudget(0); ok(L.summary(m).budget.status === 'none', 'budget à 0 : pas de suivi');
 L.setBudget(50000); ok(L.summary(m).budget.status === 'over' && L.summary(m).budget.overBy > 0, 'budget dépassé détecté');
 
+/* Corriger une opération, catégories personnelles */
+var E = new C.Ledger(C.Storage.memory(), NOW);
+var ea = E.addAccount('Courant', 100000).account, eb = E.addAccount('Epargne', 0).account;
+var ex = E.addItem({ type: 'expense', date: '2026-11-03', amount: 5000, accountId: ea.id, category: 'Courses', label: 'Marché' }).item;
+var balE = E.balance(ea.id);
+ok(E.updateItem(ex.id, { date: '2026-11-04', amount: 7000, accountId: ea.id, category: 'Loisirs', label: ' Cinéma ' }).ok && E.item(ex.id).amount === 7000 && E.item(ex.id).cat === 'Loisirs' && E.item(ex.id).label === 'Cinéma' && E.balance(ea.id) === balE - 2000, 'corriger une dépense : montant, date, catégorie, texte ; le solde suit');
+ok(E.updateItem(ex.id, { date: '2026-11-04', amount: 0, accountId: ea.id, category: 'Loisirs', label: '' }).error === 'invalid-amount' && E.item(ex.id).amount === 7000, 'montant invalide : rien ne change');
+ok(E.updateItem(ex.id, { date: 'x', amount: 100, accountId: ea.id }).error === 'invalid-date' && E.updateItem(ex.id, { date: '2026-11-04', amount: 100, accountId: 'zz' }).error === 'no-account', 'date ou compte invalide refusés');
+E.updateItem(ex.id, { date: '2026-11-04', amount: 7000, accountId: eb.id, category: 'Inconnue', label: '' });
+ok(E.item(ex.id).accountId === eb.id && E.item(ex.id).cat === 'Autre', 'changer de compte ; catégorie inconnue : « Autre »');
+var et = E.addItem({ type: 'transfer', date: '2026-11-05', amount: 1000, accountId: ea.id, toAccountId: eb.id, label: '' }).item;
+ok(E.updateItem(et.id, { date: '2026-11-05', amount: 2000, accountId: ea.id, toAccountId: ea.id }).error === 'same-account' && E.updateItem(et.id, { date: '2026-11-06', amount: 2000, accountId: eb.id, toAccountId: ea.id }).ok && E.item(et.id).toAccountId === ea.id, 'corriger un transfert (comptes différents obligatoires)');
+var ei = E.addItem({ type: 'invest', date: '2026-11-07', amount: 100, accountId: ea.id, label: '' }).item;
+ok(E.updateItem(ei.id, { date: '2026-11-07', amount: 200, accountId: ea.id }).error === 'linked', 'un mouvement de placement ne se corrige pas ici');
+ok(E.addCategory('expense', ' Voiture ').ok && E.categories('expense').join() === 'Logement,Courses,Transport,Loisirs,Santé,Abonnements,Voiture,Autre', 'catégorie à soi : placée avant « Autre »');
+ok(E.addCategory('expense', 'voiture').error === 'cat-duplicate' && E.addCategory('expense', 'santé').error === 'cat-duplicate' && E.addCategory('income', 'Autre revenu').error === 'cat-duplicate' && E.addCategory('expense', '  ').error === 'cat-empty', 'doublons (casse ignorée) et nom vide refusés');
+var ev = E.addItem({ type: 'expense', date: '2026-11-08', amount: 900, accountId: ea.id, category: 'Voiture', label: 'Pneus' }).item;
+ok(ev.cat === 'Voiture' && E.categoryUsage('expense', 'Voiture') === 1, 'une opération peut utiliser la catégorie à soi');
+ok(E.renameCategory('expense', 'Voiture', 'Auto').ok && E.item(ev.id).cat === 'Auto' && E.categories('expense').indexOf('Voiture') < 0, 'renommer : les opérations suivent');
+ok(E.renameCategory('expense', 'Courses', 'X').error === 'cat-unknown', 'les catégories d\'origine ne se renomment pas');
+var kept = JSON.parse(JSON.stringify(E.customCategories()));
+var E2 = new C.Ledger(C.Storage.memory(JSON.parse(E.exportJSON())), NOW);
+E2.importJSON(E.exportJSON());
+ok(E2.categories('expense').indexOf('Auto') >= 0 && E2.items().some(function (x) { return x.cat === 'Auto'; }), 'sauvegarde / restauration : catégories à soi conservées');
+var rm = E.removeCategory('expense', 'Auto');
+ok(rm.ok && rm.moved === 1 && E.item(ev.id).cat === 'Autre' && E.customCategories().expense.length === 0, 'supprimer : les opérations passent dans « Autre »');
+ok(E.addCategory('income', 'Prime').ok && E.categories('income').join() === 'Salaire,Allocations,Remboursement,Prime,Autre revenu', 'catégorie de revenu');
+for (var ci = 0; ci < 25; ci++) E.addCategory('expense', 'Cat' + ci);
+ok(E.customCategories().expense.length === 20, 'au plus 20 catégories à soi par type');
+
 /* Filtres de liste */
 var all = L.itemsForMonth(m);
 ok(all.every(function (x, i) { return i === 0 || all[i - 1].date >= x.date; }), 'opérations triées, la plus récente d\'abord');

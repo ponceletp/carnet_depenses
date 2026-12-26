@@ -39,7 +39,7 @@
   new C.TabsView();
 
   /* 3. Contrôleurs : ils relient chaque vue à son modèle, puis démarrent. */
-  var budgetController = new C.BudgetController(ledger, budgetView, backup);
+  var budgetController = new C.BudgetController(ledger, budgetView, backup, function (id) { return shared.usesLedgerItem(id) || holdings.usesLedgerItem(id); });
   var simulationController = new C.SimulationController(simulation, simulationView, ledger, budgetController.currentMonth);
 
   var investController = new C.InvestController(portfolio, investView, holdings);

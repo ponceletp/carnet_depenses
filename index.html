@@ -69,7 +69,7 @@
   <div class="cols">
     <div class="stack">
       <section class="panel" aria-label="Ajouter une opération">
-        <h2>Nouvelle opération</h2>
+        <h2 id="f-title">Nouvelle opération</h2>
         <form class="add" id="add-form" novalidate>
           <fieldset class="seg full">
             <legend>Type</legend>
@@ -87,12 +87,29 @@
           <label class="field full"><span>Description</span><input id="f-label" type="text" maxlength="80" placeholder="ex. Courses au Delhaize"></label>
           <p class="err full" id="f-err" role="alert"></p>
           <button class="btn full" type="submit" id="f-submit">Ajouter la dépense</button>
+          <button class="btn ghost full" type="button" id="f-cancel" hidden>Annuler la modification</button>
         </form>
       </section>
 
       <section class="panel" aria-label="Répartition des dépenses par catégorie">
         <h2>Répartition des dépenses</h2>
         <ul class="bars" id="bars"></ul>
+      </section>
+
+      <section class="panel" aria-label="Mes catégories">
+        <details class="fold" id="cat-box">
+          <summary><h2>Mes catégories</h2><span class="sum">Ajouter, renommer, supprimer</span></summary>
+          <p class="note">Créez vos propres catégories en plus de celles de départ. Elles apparaissent dans le formulaire, le filtre et la répartition. « Autre » reste la catégorie par défaut : si vous supprimez une catégorie à vous, ses opérations y passent.</p>
+          <div id="cat-lists"></div>
+          <form class="newacc" id="cat-form" novalidate>
+            <label class="field"><span>Pour</span>
+              <select id="cat-type"><option value="expense">les dépenses</option><option value="income">les revenus</option></select>
+            </label>
+            <label class="field"><span>Nom de la catégorie</span><input id="cat-name" type="text" maxlength="30" placeholder="ex. Voiture"></label>
+            <button class="btn" type="submit">Ajouter</button>
+            <p class="err" id="cat-err" role="alert"></p>
+          </form>
+        </details>
       </section>
     </div>
 

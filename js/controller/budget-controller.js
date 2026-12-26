@@ -22,10 +22,16 @@
     'same-account': 'Choisissez deux comptes différents.',
     'name-empty': 'Donnez un nom au compte.',
     'name-duplicate': 'Un compte porte déjà ce nom.',
-    'invalid-opening': 'Entrez un solde valide, par exemple 1250,00.'
+    'invalid-opening': 'Entrez un solde valide, par exemple 1250,00.',
+    'cat-empty': 'Donnez un nom à la catégorie.',
+    'cat-duplicate': 'Une catégorie porte déjà ce nom.',
+    'cat-max': 'Vous ne pouvez pas créer plus de 20 catégories de ce type.',
+    'linked': 'Cette opération vient de « Placements » ou « Entre nous » : modifiez-la là-bas.',
+    'no-item': 'Cette opération n\'existe plus.'
   };
 
-  function BudgetController(ledger, view, backup) {
+  function BudgetController(ledger, view, backup, isLinked) {
+    isLinked = isLinked || function () { return false; };
     /* État de l'écran (pas des données : celles-ci vivent dans le modèle). */
     var displayStore = C.Storage && C.Storage.local ? C.Storage.local('carnet-affichage-v1') : null;
     var saved = displayStore ? displayStore.read() : null;
@@ -37,6 +43,8 @@
       formType: 'expense',
       editingId: null, editRaw: '', editError: '', focusEdit: false,
       confirmId: null,
+      editItemId: null,                           // opération en cours de correction (le formulaire « Nouvelle opération » sert à la modifier)
+      catEdit: null, catEditError: '', catConfirm: null,
       lastUndo: null
     };
 
@@ -61,6 +69,26 @@
       if (!totals.some(function (t) { return t > 0; })) return [];
       return totals.map(function (t, i) {
         return { label: String(i + 1), a: t / 100, b: 0, tip: (i + 1) + ' ' + C.Format.month(ui.month) + ' : ' + C.Format.cents(t) };
+      });
+    }
+
+    /* Les catégories à soi, avec leur emploi et l'état (modifier / confirmer la suppression). */
+    function categoryGroups() {
+      var mine = ledger.customCategories();
+      return [{ type: 'expense', label: 'Dépenses' }, { type: 'income', label: 'Revenus' }].map(function (g) {
+        return {
+          type: g.type, label: g.label,
+          items: mine[g.type].map(function (name) {
+            var editing = ui.catEdit && ui.catEdit.type === g.type && ui.catEdit.name === name;
+            var confirming = ui.catConfirm && ui.catConfirm.type === g.type && ui.catConfirm.name === name;
+            return {
+              name: name, usage: ledger.categoryUsage(g.type, name),
+              fallback: g.type === 'income' ? 'Autre revenu' : 'Autre',
+              mode: editing ? 'edit' : confirming ? 'confirm' : 'view',
+              raw: editing ? ui.catEdit.raw : name, error: editing ? ui.catEditError : ''
+            };
+          })
+        };
       });
     }
 
@@ -91,11 +119,13 @@
           })
         },
         bars: summary.byCategory,
+        cats: categoryGroups(),
         rows: rows.map(function (x) {
           var from = ledger.account(x.accountId), to = x.toAccountId ? ledger.account(x.toAccountId) : null;
           return {
             id: x.id, date: x.date, label: x.label, category: x.cat, type: x.type, amount: x.amount, example: !!x.ex,
-            fromName: from ? from.name : null, toName: to ? to.name : null
+            fromName: from ? from.name : null, toName: to ? to.name : null,
+            editable: !Ledger.isInvestment(x) && !isLinked(x.id)
           };
         }),
         rowsEmpty: rows.length ? null : (ledger.itemsForMonth(ui.month).length ? 'filters' : 'month')
@@ -103,17 +133,19 @@
     }
 
     function renderForm() {
-      view.renderForm({ type: ui.formType, categories: Ledger.categoriesFor(ui.formType), accounts: accountOptions() });
+      if (ui.editItemId && !ledger.item(ui.editItemId)) ui.editItemId = null;
+      view.renderForm({ type: ui.formType, categories: ledger.categories(ui.formType), accounts: accountOptions(), editing: !!ui.editItemId });
       syncTransferTarget();
     }
 
     function renderFilters() {
       /* Un filtre sur un compte supprimé n'a plus de sens : on l'abandonne. */
       if (ui.filterAccount && !ledger.account(ui.filterAccount)) ui.filterAccount = '';
+      if (ui.filterCategory && ledger.categories('expense').concat(ledger.categories('income'), [Ledger.TRANSFER_CATEGORY, Ledger.INVEST_CATEGORY]).indexOf(ui.filterCategory) < 0) ui.filterCategory = '';
       view.renderFilters({
         groups: [
-          { label: 'Dépenses', categories: Ledger.EXPENSE_CATEGORIES },
-          { label: 'Revenus', categories: Ledger.INCOME_CATEGORIES },
+          { label: 'Dépenses', categories: ledger.categories('expense') },
+          { label: 'Revenus', categories: ledger.categories('income') },
           { label: 'Transferts', categories: [Ledger.TRANSFER_CATEGORY] },
           { label: 'Placements', categories: [Ledger.INVEST_CATEGORY] }
         ],
@@ -168,7 +200,56 @@
       onTypeChange: function (type) { ui.formType = type; renderForm(); },
       onFromChange: function () { syncTransferTarget(); },
 
+      onEditItem: function (id) {
+        var x = ledger.item(id);
+        if (!x) return;
+        if (Ledger.isInvestment(x) || isLinked(id)) { view.setItemError(MESSAGES.linked); return; }
+        ui.editItemId = id; ui.formType = x.type;
+        render();
+        view.setItemError('');
+        view.fillItemForm({
+          date: x.date, amount: U.centsText(x.amount), accountId: x.accountId, toAccountId: x.toAccountId || '',
+          category: x.type === 'transfer' ? '' : x.cat, label: x.label
+        });
+      },
+      onCancelEdit: function () {
+        ui.editItemId = null; view.setItemError(''); view.resetItemForm(); render();
+      },
+
+      onCategoryAdd: function (type, name) {
+        var res = ledger.addCategory(type, name);
+        if (!res.ok) { view.setCategoryError(MESSAGES[res.error]); return; }
+        view.setCategoryError(''); view.afterCategoryAdded();
+      },
+      onCategoryEdit: function (type, name) { ui.catEdit = { type: type, name: name, raw: name }; ui.catEditError = ''; ui.catConfirm = null; render(); },
+      onCategoryEditCancel: function () { ui.catEdit = null; ui.catEditError = ''; render(); },
+      onCategoryEditSave: function (type, name, raw) {
+        var res = ledger.renameCategory(type, name, raw);
+        if (!res.ok) { ui.catEdit.raw = raw; ui.catEditError = MESSAGES[res.error]; render(); return; }
+        if (ui.filterCategory === name) ui.filterCategory = res.name;
+        ui.catEdit = null; ui.catEditError = ''; render();
+      },
+      onCategoryDelete: function (type, name) { ui.catConfirm = { type: type, name: name }; ui.catEdit = null; render(); },
+      onCategoryDeleteCancel: function () { ui.catConfirm = null; render(); },
+      onCategoryDeleteConfirm: function (type, name) {
+        ui.catConfirm = null;
+        ledger.removeCategory(type, name);
+        render();
+      },
+
       onSubmitItem: function (raw) {
+        if (ui.editItemId) {
+          var upd = ledger.updateItem(ui.editItemId, {
+            date: raw.date, amount: U.parseCents(raw.amount),
+            accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label
+          });
+          if (!upd.ok) { view.setItemError(MESSAGES[upd.error]); return; }
+          view.setItemError('');
+          ui.editItemId = null; ui.month = raw.date.slice(0, 7);
+          view.resetItemForm();
+          render();
+          return;
+        }
         var res = ledger.addItem({
           type: raw.type, date: raw.date, amount: U.parseCents(raw.amount),
           accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label

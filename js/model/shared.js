@@ -204,6 +204,9 @@
       return receipt;
     }
 
+    /* Une ligne d'« Entre nous » est-elle reliée à cette opération de « Mes comptes » ? */
+    function usesLedgerItem(itemId) { return state.entries.some(function (e) { return e.ledgerItemId === itemId; }); }
+
     function undo(receipt) {
       if (!receipt) return false;
       if (receipt.kind === 'person') {
@@ -219,6 +222,7 @@
     return {
       onChange: bus.on, today: today,
       people: people, person: person, entry: entry, entries: entries, summary: summary,
+      usesLedgerItem: usesLedgerItem,
       link: link, setLink: setLink, importEntries: importEntries, dropEntries: dropEntries,
       addPerson: addPerson, removePerson: removePerson,
       checkEntry: checkEntry, addEntry: addEntry, removeEntry: removeEntry, undo: undo

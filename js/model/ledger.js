@@ -38,9 +38,29 @@
   /* L'opération fait-elle ENTRER de l'argent sur son compte (accountId) ? */
   function isInflow(x) { return x.type === 'income' || x.type === 'divest'; }
   function touches(x, accountId) { return x.accountId === accountId || x.toAccountId === accountId; }
-  function categoriesFor(type) {
-    return type === 'income' ? INCOME_CATEGORIES : type === 'transfer' ? [TRANSFER_CATEGORY]
-      : type === 'invest' || type === 'divest' ? [INVEST_CATEGORY] : EXPENSE_CATEGORIES;
+  /* Catégories d'un type. custom : vos catégories à vous (dépenses ou revenus), placées avant la dernière (« Autre »), qui reste le choix par défaut. */
+  function categoriesFor(type, custom) {
+    if (type === 'transfer') return [TRANSFER_CATEGORY];
+    if (type === 'invest' || type === 'divest') return [INVEST_CATEGORY];
+    var base = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+    var mine = (custom && custom[type === 'income' ? 'income' : 'expense']) || [];
+    return base.slice(0, -1).concat(mine, base[base.length - 1]);
+  }
+  var MAX_CUSTOM = 20, CATEGORY_NAME_MAX = 30;
+  function cleanCustom(c) {
+    var out = { expense: [], income: [] };
+    ['expense', 'income'].forEach(function (k) {
+      var base = k === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+      ((c && Array.isArray(c[k])) ? c[k] : []).forEach(function (n) {
+        if (typeof n !== 'string') return;
+        n = n.trim().slice(0, CATEGORY_NAME_MAX);
+        var low = n.toLowerCase();
+        if (!n || out[k].length >= MAX_CUSTOM) return;
+        if (base.concat(out.expense, out.income, [TRANSFER_CATEGORY, INVEST_CATEGORY]).some(function (b) { return b.toLowerCase() === low; })) return;
+        out[k].push(n);
+      });
+    });
+    return out;
   }
   function findAccount(list, id) {
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
@@ -101,6 +121,7 @@
       return x.type !== 'transfer' ||
         (findAccount(s.accounts, x.accountId) && findAccount(s.accounts, x.toAccountId) && x.accountId !== x.toAccountId);
     });
+    s.categories = cleanCustom(s.categories);
     s.items.forEach(function (x) {
       x.type = typeOf(x.type);
       if (!findAccount(s.accounts, x.accountId)) {
@@ -119,8 +140,9 @@
 
     function load() {
       var raw = storage.read();
-      if (raw && Array.isArray(raw.items)) return normalize(raw, now);
-      return seed(now);
+      var st = raw && Array.isArray(raw.items) ? normalize(raw, now) : seed(now);
+      st.categories = cleanCustom(st.categories);
+      return st;
     }
     /* Toute modification passe par là : on enregistre, puis on prévient les écouteurs. */
     function commit() {
@@ -254,13 +276,85 @@
         if (!account(fields.toAccountId) || fields.toAccountId === fields.accountId) return { ok: false, error: 'same-account' };
         item = { id: U.uid(), type: 'transfer', date: fields.date, amount: fields.amount, cat: TRANSFER_CATEGORY, label: label, accountId: fields.accountId, toAccountId: fields.toAccountId };
       } else {
-        var list = categoriesFor(type);
+        var list = categoriesFor(type, state.categories);
         var cat = list.indexOf(fields.category) >= 0 ? fields.category : list[list.length - 1];
         item = { id: U.uid(), type: type, date: fields.date, amount: fields.amount, cat: cat, label: label, accountId: fields.accountId };
       }
       state.items.push(item);
       commit();
       return { ok: true, item: item };
+    }
+
+    /*
+     * Corrige une opération (dépense, revenu ou transfert ; pas les mouvements de placements, qui se corrigent dans « Placements »).
+     * Le type ne change pas. fields : { date, amount, accountId, toAccountId (transfert), category, label }.
+     * Rien ne change si une valeur est refusée.
+     */
+    function updateItem(id, fields) {
+      var x = findItem(id);
+      if (!x) return { ok: false, error: 'no-item' };
+      if (isInvestment(x)) return { ok: false, error: 'linked' };
+      if (!account(fields.accountId)) return { ok: false, error: 'no-account' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.date || '')) return { ok: false, error: 'invalid-date' };
+      if (!Number.isInteger(fields.amount) || fields.amount <= 0) return { ok: false, error: 'invalid-amount' };
+      var label = String(fields.label || '').trim().slice(0, 80);
+      var next = { date: fields.date, amount: fields.amount, accountId: fields.accountId, label: label };
+      if (x.type === 'transfer') {
+        if (!account(fields.toAccountId) || fields.toAccountId === fields.accountId) return { ok: false, error: 'same-account' };
+        next.toAccountId = fields.toAccountId;
+      } else {
+        var list = categoriesFor(x.type, state.categories);
+        next.cat = list.indexOf(fields.category) >= 0 ? fields.category : list[list.length - 1];
+      }
+      Object.keys(next).forEach(function (k) { x[k] = next[k]; });
+      commit();
+      return { ok: true, item: x };
+    }
+
+    /* ---------------- Catégories personnelles ---------------- */
+    function kindOf(type) { return type === 'income' ? 'income' : 'expense'; }
+    function categories(type) { return categoriesFor(type, state.categories); }
+    /* Seulement les vôtres : { expense: [...], income: [...] }. */
+    function customCategories() { return { expense: state.categories.expense.slice(), income: state.categories.income.slice() }; }
+    function checkCategoryName(type, name, except) {
+      name = String(name || '').trim().slice(0, CATEGORY_NAME_MAX);
+      if (!name) return { error: 'cat-empty' };
+      var all = EXPENSE_CATEGORIES.concat(INCOME_CATEGORIES, state.categories.expense, state.categories.income, [TRANSFER_CATEGORY, INVEST_CATEGORY]);
+      if (all.some(function (c) { return c.toLowerCase() === name.toLowerCase() && c !== except; })) return { error: 'cat-duplicate' };
+      return { name: name };
+    }
+    function addCategory(type, name) {
+      var list = state.categories[kindOf(type)];
+      var c = checkCategoryName(type, name);
+      if (c.error) return { ok: false, error: c.error };
+      if (list.length >= MAX_CUSTOM) return { ok: false, error: 'cat-max' };
+      list.push(c.name);
+      commit();
+      return { ok: true, name: c.name };
+    }
+    function renameCategory(type, oldName, newName) {
+      var list = state.categories[kindOf(type)], i = list.indexOf(oldName);
+      if (i < 0) return { ok: false, error: 'cat-unknown' };
+      var c = checkCategoryName(type, newName, oldName);
+      if (c.error) return { ok: false, error: c.error };
+      list[i] = c.name;
+      state.items.forEach(function (x) { if (x.cat === oldName && kindOf(x.type) === kindOf(type) && !isTransfer(x) && !isInvestment(x)) x.cat = c.name; });
+      commit();
+      return { ok: true, name: c.name };
+    }
+    function categoryUsage(type, name) {
+      return state.items.filter(function (x) { return x.cat === name && kindOf(x.type) === kindOf(type) && !isTransfer(x) && !isInvestment(x); }).length;
+    }
+    /* Retire une catégorie à vous ; ses opérations passent dans « Autre » (« Autre revenu » pour les revenus). */
+    function removeCategory(type, name) {
+      var list = state.categories[kindOf(type)], i = list.indexOf(name);
+      if (i < 0) return { ok: false, error: 'cat-unknown' };
+      var fallback = kindOf(type) === 'income' ? INCOME_CATEGORIES[INCOME_CATEGORIES.length - 1] : EXPENSE_CATEGORIES[EXPENSE_CATEGORIES.length - 1];
+      var moved = 0;
+      state.items.forEach(function (x) { if (x.cat === name && kindOf(x.type) === kindOf(type) && !isTransfer(x) && !isInvestment(x)) { x.cat = fallback; moved++; } });
+      list.splice(i, 1);
+      commit();
+      return { ok: true, moved: moved, fallback: fallback };
     }
 
     /* Change le montant d'une opération (même identifiant, même compte, même date). */
@@ -317,6 +411,7 @@
     function exportJSON() {
       return JSON.stringify({
         budget: budget(),
+        categories: customCategories(),
         accounts: state.accounts.map(function (a) { return { id: a.id, name: a.name, opening: a.opening }; }),
         items: state.items.map(function (x) {
           return { type: x.type, date: x.date, amount: x.amount, accountId: x.accountId, toAccountId: x.toAccountId, cat: x.cat, label: x.label };
@@ -341,12 +436,14 @@
             typeof x.cat === 'string' && typeof x.label === 'string';
         });
         if (!valid) throw new Error('lignes');
+        var custom = cleanCustom(data.categories);
         state = normalize({
+          categories: custom,
           budget: Number.isInteger(data.budget) && data.budget > 0 ? data.budget : 0,
           accounts: accs,
           items: data.items.map(function (x) {
             var type = typeOf(x.type);
-            var list = categoriesFor(type);
+            var list = categoriesFor(type, custom);
             var item = {
               id: U.uid(), type: type, date: x.date, amount: x.amount,
               cat: list.indexOf(x.cat) >= 0 ? x.cat : list[list.length - 1],
@@ -368,7 +465,9 @@
       accounts: accounts, account: account, items: items, item: item, setItemAmount: setItemAmount, budget: budget, hasExamples: hasExamples,
       balance: balance, itemsForMonth: itemsForMonth, summary: summary, accountStats: accountStats, relatedCount: relatedCount,
       addAccount: addAccount, setOpening: setOpening, removeAccount: removeAccount,
-      addItem: addItem, removeItem: removeItem, undo: undo,
+      addItem: addItem, updateItem: updateItem, removeItem: removeItem, undo: undo,
+      categories: categories, customCategories: customCategories, addCategory: addCategory, renameCategory: renameCategory,
+      removeCategory: removeCategory, categoryUsage: categoryUsage,
       setBudget: setBudget, clearExamples: clearExamples,
       exportJSON: exportJSON, importJSON: importJSON
     };

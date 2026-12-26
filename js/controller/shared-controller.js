@@ -89,7 +89,7 @@
       var accounts = ledger.accounts();
       var accountId = ui.accountId === '' ? '' : ledger.account(ui.accountId) ? ui.accountId : (accounts[0] ? accounts[0].id : '');
       var showAccount = involvesLedger(ui.type, ui.payer);
-      var cats = C.Ledger.EXPENSE_CATEGORIES;
+      var cats = ledger.categories('expense');
       view.renderForm({
         type: ui.type, payer: ui.payer, otherName: p ? p.name : 'l\'autre',
         accounts: accounts.map(function (a) { return { id: a.id, name: a.name }; }), accountId: accountId,
