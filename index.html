@@ -147,6 +147,38 @@
             <p class="err" id="cat-err" role="alert"></p>
           </form>
         </details>
+        <details class="fold" id="imp-box">
+          <summary><h2>Importer un relevé de banque</h2><span class="sum" id="imp-sum">Fichier CSV de votre banque</span></summary>
+          <p class="note">Téléchargez votre relevé au format CSV depuis votre banque, puis choisissez-le ici. Vous verrez un aperçu : <strong>rien n'est ajouté avant que vous cliquiez sur « Importer »</strong>. Le fichier reste sur votre appareil. Les opérations déjà présentes sont repérées et décochées.</p>
+          <div class="newacc">
+            <label class="field"><span>Fichier CSV</span><input id="imp-file" type="file" accept=".csv,.txt,text/csv"></label>
+            <label class="field"><span>Importer dans le compte</span><select id="imp-acc"></select></label>
+          </div>
+          <p class="msg" id="imp-msg" role="status"></p>
+          <button class="btn ghost small" id="imp-undo" type="button" hidden>Annuler cet import</button>
+          <div id="imp-step2" hidden>
+            <p class="note" id="imp-info"></p>
+            <details class="fold sub" id="imp-map">
+              <summary>Colonnes reconnues (à corriger si besoin)</summary>
+              <div class="imp-cols">
+                <label class="field"><span>Date</span><select id="imp-c-date"></select></label>
+                <label class="field"><span>Montant</span><select id="imp-c-amount"></select></label>
+                <label class="field"><span>Crédit (si colonnes séparées)</span><select id="imp-c-credit"></select></label>
+                <label class="field"><span>Débit (si colonnes séparées)</span><select id="imp-c-debit"></select></label>
+                <label class="field"><span>Libellé (contrepartie)</span><select id="imp-c-label"></select></label>
+                <label class="field"><span>Libellé (communication)</span><select id="imp-c-label2"></select></label>
+              </div>
+              <label class="check"><input type="checkbox" id="imp-invert"> Inverser les signes (ma banque note les dépenses en positif)</label>
+            </details>
+            <div class="imp-actions">
+              <button class="btn ghost small" id="imp-new" type="button">Seulement les nouvelles</button>
+              <button class="btn ghost small" id="imp-all" type="button">Tout cocher</button>
+              <button class="btn ghost small" id="imp-none" type="button">Tout décocher</button>
+            </div>
+            <ul class="implist" id="imp-list"></ul>
+            <button class="btn" id="imp-go" type="button" disabled>Rien à importer</button>
+          </div>
+        </details>
       </section>
     </div>
 
@@ -713,6 +745,7 @@
 <script src="js/model/recurring.js"></script>
 <script src="js/model/budgets.js"></script>
 <script src="js/model/dashboard.js"></script>
+<script src="js/model/csvimport.js"></script>
 <script src="js/model/backup.js"></script>
 <script src="js/model/vault.js"></script>
 <script src="js/model/cloud.js"></script>
@@ -724,6 +757,7 @@
 <script src="js/view/budget-view.js"></script>
 <script src="js/view/recurring-view.js"></script>
 <script src="js/view/dashboard-view.js"></script>
+<script src="js/view/import-view.js"></script>
 <script src="js/view/simulation-view.js"></script>
 <script src="js/view/invest-view.js"></script>
 <script src="js/view/tracking-view.js"></script>
@@ -734,6 +768,7 @@
 <script src="js/controller/budget-controller.js"></script>
 <script src="js/controller/recurring-controller.js"></script>
 <script src="js/controller/dashboard-controller.js"></script>
+<script src="js/controller/import-controller.js"></script>
 <script src="js/controller/simulation-controller.js"></script>
 <script src="js/controller/invest-controller.js"></script>
 <script src="js/controller/tracking-controller.js"></script>

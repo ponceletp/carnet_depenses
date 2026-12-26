@@ -406,3 +406,20 @@ label.inline select, label.inline input { width: auto; }
 .tab.alert[aria-selected="true"]::after { background: var(--accent-fg); }
 #bud-alerts { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; background: var(--accent-soft); }
 #d-y-chart svg, #d-nw-chart svg { max-height: 300px; }
+
+/* Import d'un relevé de banque */
+#imp-box .newacc { margin-top: 10px; }
+#imp-msg { min-height: 1.2em; margin: 8px 0; color: var(--muted); font-size: 0.9rem; }
+.imp-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 14px; margin: 10px 0; }
+.imp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+.implist { list-style: none; margin: 0 0 14px; padding: 0; max-height: 420px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; }
+.imp-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.imp-row select { grid-column: 2 / -1; max-width: 220px; }
+.imp-row:last-child { border-bottom: 0; }
+.imp-row.dup { background: var(--surface-2); color: var(--muted); }
+.imp-main { display: flex; flex-direction: column; min-width: 0; }
+.imp-label { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.imp-sub { font-size: 0.78rem; color: var(--muted); }
+.imp-amt.pos { color: var(--ok); }
+.imp-row select { font-size: 0.85rem; padding: 6px 8px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; margin: 8px 0; }

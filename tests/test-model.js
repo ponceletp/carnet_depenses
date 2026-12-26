@@ -4,7 +4,7 @@ var root = path.join(__dirname, '..', 'js') + path.sep;
 var webcrypto = require('crypto').webcrypto;
 var ctx = vm.createContext({ crypto: webcrypto, TextEncoder: TextEncoder, TextDecoder: TextDecoder, Uint8Array: Uint8Array, btoa: btoa, atob: atob, Promise: Promise, setTimeout: setTimeout, console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/csvimport.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -194,6 +194,54 @@ ok(new C.Budgets(dbs3).list().length === 1, 'données abîmées : seules les val
 var txB = new C.Backup({ budgets: dbs }, DN).exportText();
 var dbs4 = C.Storage.memory();
 ok(JSON.parse(txB).data.budgets.limits.Loisirs === 12345 && new C.Backup({ budgets: dbs4 }).importText(txB).ok && dbs4.read().limits.Loisirs === 12345, 'sauvegarde complète : budgets inclus et restaurés');
+
+/* Import d'un relevé de banque (CSV) */
+var CI = C.CsvImport;
+ok(CI.parseAmount('-1.234,56') === -123456 && CI.parseAmount('1 234,56') === 123456 && CI.parseAmount('+12,50') === 1250 && CI.parseAmount('1234.56') === 123456 && CI.parseAmount('12,50-') === -1250 && CI.parseAmount('(8,00)') === -800 && CI.parseAmount('1.234') === 123400 && CI.parseAmount('-0,5') === -50 && CI.parseAmount('EUR 3,10') === 310 && CI.parseAmount('abc') === null && CI.parseAmount('') === null, 'montants : formats belges et autres');
+ok(CI.parseDate('05/12/2026') === '2026-12-05' && CI.parseDate('5-1-26') === '2026-01-05' && CI.parseDate('2026-12-05') === '2026-12-05' && CI.parseDate('31.02.2026') === '' && CI.parseDate('texte') === '', 'dates : jj/mm/aaaa, aaaa-mm-jj, jj.mm.aa ; dates impossibles refusées');
+var kbc = '\uFEFFNuméro de compte;Nom de la rubrique;Numéro d\'extrait;Date;Nom de la contrepartie;Adresse;Numéro de compte de la contrepartie;Communication;Montant;Devise\n' +
+  'BE12 3456;Compte courant;12;02/12/2026;DELHAIZE LE LION BRUXELLES;Rue 1;;ACHAT 1234;-45,60;EUR\n' +
+  'BE12 3456;Compte courant;12;03/12/2026;EMPLOYEUR SA;Rue 2;BE99;Salaire décembre;2.450,00;EUR\n' +
+  'BE12 3456;Compte courant;12;03/12/2026;"Café ""Chez Jo""; Namur";;;Boisson;-12,00;EUR\n';
+var pk = CI.parse(kbc), dk = CI.detect(pk.rows);
+ok(pk.delimiter === ';' && pk.rows.length === 4 && pk.rows[3][4] === 'Café "Chez Jo"; Namur', 'lecture : séparateur ; guillemets et BOM gérés');
+ok(dk.headerRow === 0 && dk.columns.date === 3 && dk.columns.amount === 8 && dk.columns.label === 4 && dk.columns.label2 === 7, 'KBC : colonnes reconnues d\'après les titres');
+var rk = CI.read(pk.rows, Object.assign({ headerRow: dk.headerRow, invert: false }, dk.columns));
+ok(rk.items.length === 3 && rk.items[0].amount === -4560 && rk.items[1].amount === 245000 && rk.items[0].label === 'DELHAIZE LE LION BRUXELLES · ACHAT 1234' && rk.rejected === 0, 'lecture des opérations : montants signés et libellés');
+var ing = 'Numéro de compte;Nom du compte;Compte partie adverse;N° de transaction;Date comptable;Date valeur;Montant;Devise;Communications\nBE1;X;BE2;1;04/12/2026;05/12/2026;-9,99;EUR;NETFLIX.COM\n';
+var di = CI.detect(CI.parse(ing).rows);
+ok(di.columns.date === 4 && di.columns.amount === 6 && di.columns.label2 === 8 || di.columns.label === 8, 'ING : date comptable (pas la date valeur) et montant');
+var fortis = 'Numéro de séquence,Date d\'exécution,Date valeur,Montant,Devise du compte,Détails,Numéro de compte\n2026-0001,06/12/2026,06/12/2026,"-1 250,00",EUR,VIREMENT LOYER,BE3\n';
+var df = CI.detect(CI.parse(fortis).rows), rf = CI.read(CI.parse(fortis).rows, Object.assign({ headerRow: df.headerRow }, df.columns));
+ok(CI.parse(fortis).delimiter === ',' && rf.items.length === 1 && rf.items[0].amount === -125000 && rf.items[0].date === '2026-12-06', 'Fortis : séparateur virgule, montant entre guillemets');
+var split = 'Date;Libellé;Débit;Crédit\n01/12/2026;Courses;50,00;\n02/12/2026;Remboursement;;20,00\nn’importe quoi;x;;\n';
+var ds = CI.detect(CI.parse(split).rows), rs = CI.read(CI.parse(split).rows, Object.assign({ headerRow: ds.headerRow }, ds.columns));
+ok(rs.items.length === 2 && rs.items[0].amount === -5000 && rs.items[1].amount === 2000 && rs.rejected === 1, 'colonnes Débit / Crédit séparées ; ligne illisible ignorée et comptée');
+var rinv = CI.read(CI.parse(split).rows, Object.assign({ headerRow: ds.headerRow, invert: true }, ds.columns));
+ok(rinv.items[0].amount === 5000, 'signes inversés à la demande');
+var nohead = '01/12/2026;COLRUYT GENT;-23,40\n02/12/2026;SALAIRE;1500,00\n03/12/2026;SHELL;-60,00\n';
+var dn = CI.detect(CI.parse(nohead).rows);
+ok(dn.headerRow === -1 && dn.columns.date === 0 && dn.columns.amount === 2 && dn.columns.label === 1, 'sans titres : colonnes devinées d\'après le contenu');
+/* Catégories et doublons */
+var il = new C.Ledger(C.Storage.memory(), new Date(2026, 11, 20)); il.clearExamples();
+var ia = il.addAccount('Courant', 0).account, ib = il.addAccount('Autre', 0).account;
+il.addItem({ type: 'expense', date: '2026-12-02', amount: 4560, accountId: ia.id, category: 'Courses', label: 'DELHAIZE LE LION BRUXELLES · ACHAT 1234' });
+il.addItem({ type: 'expense', date: '2026-12-03', amount: 1200, accountId: ia.id, category: 'Loisirs', label: 'bière entre amis' });
+il.addItem({ type: 'expense', date: '2026-12-09', amount: 3000, accountId: ia.id, category: 'Santé', label: 'MA PHARMACIE VERTE' });
+var cats = { expense: il.categories('expense'), income: il.categories('income') };
+var prep = CI.prepare(rk.items, il.items(), ia.id, cats);
+ok(prep[0].dup === 'same' && prep[1].dup === '' && prep[2].dup === 'maybe', 'doublons : identique / même date + montant (saisie à la main ?) / nouvelle');
+ok(prep[1].type === 'income' && prep[1].category === 'Salaire', 'un montant positif est un revenu ; « salaire » → catégorie Salaire');
+var prepB = CI.prepare(rk.items, il.items(), ib.id, cats);
+ok(prepB.every(function (p) { return p.dup === ''; }), 'les doublons se cherchent sur le compte choisi seulement');
+var twice = CI.prepare([{ date: '2026-12-02', amount: -4560, label: 'DELHAIZE LE LION BRUXELLES · ACHAT 1234', line: 2 }, { date: '2026-12-02', amount: -4560, label: 'DELHAIZE LE LION BRUXELLES · ACHAT 1234', line: 3 }], il.items(), ia.id, cats);
+ok(twice[0].dup === 'same' && twice[1].dup === '', 'deux achats identiques le même jour : un seul est un doublon');
+var g = CI.prepare([{ date: '2026-12-10', amount: -999, label: 'NETFLIX.COM', line: 1 }, { date: '2026-12-10', amount: -2000, label: 'TOTAL STATION SHELL', line: 2 }, { date: '2026-12-10', amount: -500, label: 'MACHIN INCONNU', line: 3 }, { date: '2026-12-11', amount: -2500, label: 'MA PHARMACIE VERTE · FACTURE 77', line: 4 }], il.items(), ia.id, cats);
+ok(g[0].category === 'Abonnements' && g[1].category === 'Transport' && g[2].category === 'Autre', 'catégories devinées par mots-clés, « Autre » par défaut');
+ok(g[3].category === 'Santé', 'catégorie apprise : même commerçant que dans le carnet');
+var imp = il.addMany(prep.filter(function (p) { return !p.dup; }).map(function (p) { return { type: p.type, date: p.date, amount: p.amount, accountId: ia.id, category: p.category, label: p.label }; }).concat([{ type: 'expense', date: '', amount: 5, accountId: ia.id }]));
+ok(imp.added.length === 1 && imp.skipped === 1 && il.items().length === 4, 'addMany : ajoute les lignes valides, ignore les autres');
+ok(il.removeMany(imp.added.map(function (x) { return x.id; })) === 1 && il.items().length === 3, 'removeMany : annule un import');
 
 /* Filtres de liste */
 var all = L.itemsForMonth(m);

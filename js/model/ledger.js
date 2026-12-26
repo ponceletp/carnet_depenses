@@ -264,7 +264,7 @@
 
     /* ---------------- Opérations ---------------- */
     /* fields : { type, date, amount (centimes ou null), accountId, toAccountId, category, label } */
-    function addItem(fields) {
+    function makeItem(fields) {
       var type = typeOf(fields.type);
       if (!account(fields.accountId)) return { ok: false, error: 'no-account' };
       if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.date || '')) return { ok: false, error: 'invalid-date' };
@@ -280,9 +280,34 @@
         var cat = list.indexOf(fields.category) >= 0 ? fields.category : list[list.length - 1];
         item = { id: U.uid(), type: type, date: fields.date, amount: fields.amount, cat: cat, label: label, accountId: fields.accountId };
       }
-      state.items.push(item);
-      commit();
       return { ok: true, item: item };
+    }
+    function addItem(fields) {
+      var made = makeItem(fields);
+      if (!made.ok) return made;
+      state.items.push(made.item);
+      commit();
+      return made;
+    }
+
+    /* Ajoute plusieurs opérations d'un coup (import d'un relevé) : un seul enregistrement, une seule mise à jour de l'affichage.
+     * Les lignes refusées sont ignorées. Renvoie { ok, added: [opérations], skipped: nombre }. */
+    function addMany(list) {
+      var added = [], skipped = 0;
+      list.forEach(function (f) {
+        var made = makeItem(f);
+        if (made.ok) added.push(made.item); else skipped++;
+      });
+      if (added.length) { state.items = state.items.concat(added); commit(); }
+      return { ok: true, added: added, skipped: skipped };
+    }
+    /* Retire ces opérations (annuler un import). Renvoie combien ont été retirées. */
+    function removeMany(ids) {
+      var set = {}; ids.forEach(function (id) { set[id] = true; });
+      var before = state.items.length;
+      state.items = state.items.filter(function (x) { return !set[x.id]; });
+      if (state.items.length !== before) commit();
+      return before - state.items.length;
     }
 
     /*
@@ -465,7 +490,7 @@
       accounts: accounts, account: account, items: items, item: item, setItemAmount: setItemAmount, budget: budget, hasExamples: hasExamples,
       balance: balance, itemsForMonth: itemsForMonth, summary: summary, accountStats: accountStats, relatedCount: relatedCount,
       addAccount: addAccount, setOpening: setOpening, removeAccount: removeAccount,
-      addItem: addItem, updateItem: updateItem, removeItem: removeItem, undo: undo,
+      addItem: addItem, addMany: addMany, removeMany: removeMany, updateItem: updateItem, removeItem: removeItem, undo: undo,
       categories: categories, customCategories: customCategories, addCategory: addCategory, renameCategory: renameCategory,
       removeCategory: removeCategory, categoryUsage: categoryUsage,
       setBudget: setBudget, clearExamples: clearExamples,

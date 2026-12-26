@@ -37,6 +37,7 @@
   var budgetView = new C.BudgetView();
   var recurringView = new C.RecurringView();
   var dashboardView = new C.DashboardView();
+  var importView = new C.ImportView();
   var simulationView = new C.SimulationView();
   var investView = new C.InvestView();
   var trackingView = new C.TrackingView();
@@ -60,6 +61,8 @@
   var dashboard = new C.Dashboard(ledger, holdings, budgets);
   var dashboardController = new C.DashboardController(dashboard, budgets, ledger, holdings, dashboardView, function () { tabs.show('dash'); });   // chiffres et budgets par catégorie
 
+  var importController = new C.ImportController(ledger, importView);   // relevés de banque (CSV) → opérations
+
   budgetController.start();
   simulationController.start();
   investController.start();
@@ -67,5 +70,6 @@
   sharedController.start();
   syncController.start();
   dashboardController.start();
+  importController.start();
   recurringController.start();      // en dernier : tout est prêt, et la synchronisation voit les opérations ajoutées
 })();
