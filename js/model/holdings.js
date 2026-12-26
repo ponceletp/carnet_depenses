@@ -113,6 +113,32 @@
       return { date: date, list: list, total: total, annual: T.annualized(lists, date, state.realGain) };
     }
 
+    /*
+     * De quoi alimenter une simulation à partir des placements réels (tous : c'est l'appelant qui choisit).
+     * Pour chacun : valeur à la date (en centimes), rendement annualisé observé (fraction, ou null si on ne peut pas le calculer)
+     * et versement mensuel moyen des 12 derniers mois (versements − retraits, en centimes, jamais négatif).
+     */
+    function forSimulation(date) {
+      date = date || today();
+      var from = new Date(date + 'T00:00:00'); from.setFullYear(from.getFullYear() - 1);
+      var since = isoOf(from);
+      return summary(date).list.map(function (x) {
+        var net = 0;
+        entriesOf(x.holding.id).forEach(function (e) {
+          if (e.date <= since || e.date > date) return;
+          if (e.type === 'deposit') net += e.amount; else if (e.type === 'withdrawal') net -= e.amount;
+        });
+        return {
+          id: x.holding.id, name: x.holding.name,
+          value: Math.max(0, x.position.value),
+          hasValue: !!x.position.hasValue,
+          rate: x.position.hasValue && x.annual.rate !== null ? x.annual.rate : null,
+          rateDays: x.annual.days,
+          monthly: Math.max(0, Math.round(net / 12))
+        };
+      });
+    }
+
     /* Évolution de la valeur totale et du montant versé net, mois par mois, jusqu'à la date donnée. */
     function series(date) {
       return T.series(state.holdings.filter(function (h) { return !h.chartHidden; })
@@ -275,7 +301,7 @@
 
     return {
       onChange: bus.on, today: today, realGain: realGain, setRealGain: setRealGain,
-      holdings: holdings, holding: holding, entries: entries, entry: entry, summary: summary, series: series,
+      holdings: holdings, holding: holding, entries: entries, entry: entry, summary: summary, series: series, forSimulation: forSimulation,
       addHolding: addHolding, updateHolding: updateHolding, setChartHidden: setChartHidden, setChartVisible: setChartVisible, removeHolding: removeHolding,
       checkEntry: checkEntry, addEntry: addEntry, setShares: setShares, setAccountAmount: setAccountAmount, removeEntry: removeEntry, undo: undo
     };

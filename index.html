@@ -536,6 +536,19 @@
         <h2>Vos placements</h2>
         <button class="btn small" id="pl-add" type="button">Ajouter un placement</button>
       </div>
+      <details class="fold sub real-import" id="pl-real">
+        <summary>Reprendre mes placements réels</summary>
+        <p class="note">Cochez ceux à copier dans la simulation : la valeur d'aujourd'hui devient le capital de départ. Rien n'est modifié dans vos placements réels, et vous pourrez corriger chaque valeur ensuite.</p>
+        <ul class="real-list" id="pl-real-list"></ul>
+        <div class="real-opts">
+          <label><input type="checkbox" id="pl-real-monthly" checked> Reprendre le versement mensuel moyen (12 derniers mois)</label>
+          <label><input type="checkbox" id="pl-real-rate" checked> Reprendre le rendement observé (sinon 5 % par défaut)</label>
+        </div>
+        <div class="real-actions">
+          <button class="btn small" id="pl-real-add" type="button">Ajouter à la simulation</button>
+          <span class="note" id="pl-real-msg" role="status"></span>
+        </div>
+      </details>
       <ul class="placements" id="pl-list"></ul>
       <p class="note"><strong>Capitalisation</strong> : le rendement est réinvesti, le capital grandit (intérêts composés) et la taxe s'applique aux gains comme si vous vendiez à la fin. <strong>Dividendes</strong> : le capital ne grandit pas, il rapporte des dividendes versés à la fréquence choisie, taxés au versement. Les frais annuels sont retirés du rendement et les versements mensuels arrivent en fin de mois.</p>
     </section>

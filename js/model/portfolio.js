@@ -103,6 +103,27 @@
       return { ok: true, placement: copy(p) };
     }
 
+    /*
+     * Ajoute des placements simulés à partir de données réelles. items : [{ name, capital, monthly, rate }] en euros et en points
+     * (rate absent ou null : rendement par défaut). Les valeurs sont ramenées dans les bornes permises.
+     * Renvoie { added, skipped } : skipped = ceux qui n'ont pas trouvé de place (8 placements au plus).
+     */
+    function importPlacements(items) {
+      var added = 0, skipped = 0;
+      function clamp(k, v) { v = Math.round(v * 100) / 100; return Math.min(FIELDS[k].max, Math.max(FIELDS[k].min, isFinite(v) ? v : 0)); }
+      items.forEach(function (it) {
+        if (placements.length >= MAX_PLACEMENTS) { skipped++; return; }
+        placements.push({
+          id: U.uid(), name: String(it.name || 'Placement').slice(0, 40), mode: Invest.CAPITALISATION, freq: 3,
+          capital: clamp('capital', it.capital), monthly: clamp('monthly', it.monthly),
+          rate: typeof it.rate === 'number' ? clamp('rate', it.rate) : 5, fees: 0, tax: 0
+        });
+        added++;
+      });
+      if (added) commit();
+      return { added: added, skipped: skipped };
+    }
+
     function removePlacement(id) {
       var i = placements.findIndex(function (p) { return p.id === id; });
       if (i < 0) return false;
@@ -136,7 +157,7 @@
     return {
       onChange: bus.on,
       placements: list, horizon: getHorizon, inflation: getInflation, months: months, result: result,
-      addPlacement: addPlacement, removePlacement: removePlacement, updatePlacement: updatePlacement, setGlobal: setGlobal
+      addPlacement: addPlacement, importPlacements: importPlacements, removePlacement: removePlacement, updatePlacement: updatePlacement, setGlobal: setGlobal
     };
   }
 

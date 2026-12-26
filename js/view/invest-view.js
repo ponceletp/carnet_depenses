@@ -41,6 +41,9 @@
       $('i-unit').addEventListener('change', function () { h.onGlobalInput('unit'); });
       $('i-inflation').addEventListener('input', function () { h.onGlobalInput('inflation'); });
       $('pl-add').addEventListener('click', function () { h.onPlacementAdd(); });
+      $('pl-real-add').addEventListener('click', function () {
+        h.onRealImport(realChecked(), { monthly: $('pl-real-monthly').checked, rate: $('pl-real-rate').checked });
+      });
     }
 
     /* ---------------- Cartes de placements ---------------- */
@@ -98,6 +101,28 @@
       });
       return li;
     }
+
+    /* ---------------- Reprise des placements réels ---------------- */
+    function realChecked() {
+      return Array.prototype.filter.call($('pl-real-list').querySelectorAll('input[type=checkbox]'), function (i) { return i.checked; })
+        .map(function (i) { return i.getAttribute('data-id'); });
+    }
+    /* items : [{ id, name, valueText, detailText }] ; les cases déjà cochées le restent quand la liste est redessinée. */
+    function renderReal(items) {
+      var keep = realChecked();
+      var ul = $('pl-real-list');
+      ul.textContent = '';
+      $('pl-real-add').disabled = !items.length;
+      if (!items.length) { ul.appendChild(el('li', 'note', 'Vous n\'avez pas encore de placement réel (onglet « Mes placements réels »).')); return; }
+      items.forEach(function (x) {
+        var li = el('li'); var lab = el('label'); var cb = el('input');
+        cb.type = 'checkbox'; cb.setAttribute('data-id', x.id); cb.checked = keep.indexOf(x.id) >= 0;
+        lab.appendChild(cb); lab.appendChild(el('span', 'nm', x.name)); lab.appendChild(el('span', 'det num', x.detailText));
+        li.appendChild(lab); ul.appendChild(li);
+      });
+    }
+    function setRealMessage(text) { $('pl-real-msg').textContent = text; }
+    function uncheckReal() { Array.prototype.forEach.call($('pl-real-list').querySelectorAll('input[type=checkbox]'), function (i) { i.checked = false; }); }
 
     /* list : placements du modèle ; canAdd : le bouton « Ajouter » est-il permis (décidé par le contrôleur) ;
        focusId : placement dont on met le champ « nom » au premier plan. */
@@ -261,7 +286,8 @@
     return {
       bind: bind, render: render, renderPlacements: renderPlacements,
       readGlobal: readGlobal, setGlobal: setGlobal, markInvalidGlobal: markInvalidGlobal, setNote: setNote,
-      readPlacement: readPlacement, markInvalid: markInvalid, setMode: setMode
+      readPlacement: readPlacement, markInvalid: markInvalid, setMode: setMode,
+      renderReal: renderReal, setRealMessage: setRealMessage, uncheckReal: uncheckReal
     };
   }
 

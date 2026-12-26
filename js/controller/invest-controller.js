@@ -8,7 +8,7 @@
   var C = root.Carnet = root.Carnet || {};
   var U = C.Util, P = C.Portfolio;
 
-  function InvestController(model, view) {
+  function InvestController(model, view, holdings) {
 
     function findPlacement(id) {
       var list = model.placements();
@@ -50,11 +50,43 @@
       view.renderPlacements(list, list.length < P.MAX_PLACEMENTS, focusId);
     }
 
+    /* Placements réels proposés à la reprise (facultatif : sans les placements réels, la liste reste vide). */
+    function showReal() {
+      var F = C.Format;
+      var items = holdings ? holdings.forSimulation().map(function (x) {
+        var parts = ['valeur ' + F.cents(x.value)];
+        parts.push(x.rate === null ? 'rendement : pas encore calculable' : 'rendement observé ' + F.percent(x.rate * 100) + ' %');
+        parts.push('versé ' + F.cents(x.monthly) + '/mois');
+        return { id: x.id, name: x.name, detailText: parts.join(' · ') };
+      }) : [];
+      view.renderReal(items);
+    }
+
     function render() {
       view.render({ horizon: model.horizon(), inflation: model.inflation(), result: model.result() });
     }
 
     var handlers = {
+      /* Copie les placements réels cochés dans la simulation : capital = valeur d'aujourd'hui. */
+      onRealImport: function (ids, opts) {
+        if (!holdings) return;
+        if (!ids.length) { view.setRealMessage('Cochez d\'abord au moins un placement.'); return; }
+        var chosen = holdings.forSimulation().filter(function (x) { return ids.indexOf(x.id) >= 0; });
+        var res = model.importPlacements(chosen.map(function (x) {
+          return {
+            name: x.name, capital: x.value / 100,
+            monthly: opts.monthly ? x.monthly / 100 : 0,
+            rate: opts.rate && x.rate !== null ? x.rate * 100 : null
+          };
+        }));
+        showPlacements();
+        view.uncheckReal();
+        var msg = res.added + (res.added > 1 ? ' placements ajoutés' : ' placement ajouté') + ' à la simulation.';
+        if (opts.rate && chosen.some(function (x) { return x.rate !== null && x.rate < 0; })) msg += ' Un rendement observé négatif est ramené à 0 % (la simulation n\'accepte pas les rendements négatifs) : corrigez-le si besoin.';
+        if (res.skipped) msg += ' ' + res.skipped + ' non ajouté(s) : ' + P.MAX_PLACEMENTS + ' placements au plus (supprimez-en pour faire de la place).';
+        view.setRealMessage(msg);
+      },
+
       onGlobalInput: function (key) {
         var r = readGlobal();
         view.markInvalidGlobal(r.bad);
@@ -93,6 +125,8 @@
       view.setGlobal({ horizon: model.horizon().value, unit: model.horizon().unit, inflation: model.inflation() });
       showPlacements();
       model.onChange(render);
+      if (holdings) holdings.onChange(showReal);
+      showReal();
       render();
     }
 

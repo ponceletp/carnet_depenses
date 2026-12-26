@@ -287,6 +287,15 @@ ok(K.holding('b').chartHidden === true && K.holding('a').chartHidden === undefin
 var shownA = K.summary('2025-03-10', true);
 ok(shownA.list.length === 1 && shownA.list[0].holding.id === 'a' && shownA.total.value === K.summary('2025-03-10').list.filter(function (x) { return x.holding.id === 'a'; })[0].position.value, 'total « affichés seulement » : le placement masqué n\'est pas compté');
 ok(K.summary('2025-03-10').list.length === 2, 'sans l\'option, tous les placements sont comptés');
+var sim = K.forSimulation('2025-03-10');
+ok(sim.length === 2 && sim[0].id === 'a' && typeof sim[0].value === 'number' && sim[0].monthly >= 0, 'pour la simulation : valeur, rendement et versement mensuel moyen de chaque placement');
+var PF = new C.Portfolio(C.Storage.memory());
+var nBefore = PF.placements().length;
+var imp = PF.importPlacements([{ name: 'Réel A', capital: 1234.567, monthly: 50, rate: 7.123 }, { name: 'Réel B', capital: 10, monthly: 0, rate: null }, { name: 'Réel C', capital: 5, monthly: 5, rate: -3 }]);
+var pl = PF.placements();
+ok(imp.added === 3 && pl.length === nBefore + 3 && pl[nBefore].capital === 1234.57 && pl[nBefore].rate === 7.12 && pl[nBefore + 1].rate === 5 && pl[nBefore + 2].rate === 0, 'import dans la simulation : arrondi, rendement par défaut, négatif ramené à 0');
+var imp2 = PF.importPlacements([1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return { name: 'X' + n, capital: n, monthly: 0, rate: 1 }; }));
+ok(PF.placements().length === 8 && imp2.skipped === 9 - imp2.added && imp2.skipped > 0, 'import : 8 placements au plus, le reste est signalé');
 K.setChartVisible(['a', 'b']);
 ok(K.series('2025-03-10')[2].value === 200000, 'tout réafficher');
 ok(K.updateHolding('b', { kind: '', lockedUntil: '' }).ok && K.holding('b').kind === undefined && K.holding('b').lockedUntil === undefined, 'effacer type et blocage');
