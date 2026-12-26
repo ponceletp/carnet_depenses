@@ -14,7 +14,7 @@
  * Un placement peut aussi avoir (tout est facultatif, les anciens placements restent valables sans) :
  *   kind         son type : actions/ETF, épargne-pension, assurance-vie, compte d'épargne, obligations, autre ;
  *   lockedUntil  la date jusqu'à laquelle l'argent est bloqué (ex. épargne-pension) ;
- *   chartHidden  vrai = le placement n'est pas dessiné dans le graphique d'évolution (il reste compté partout ailleurs).
+ *   chartHidden  vrai = le placement n'est pas dessiné dans le graphique d'évolution (il n'apparaît pas non plus dans le total, les cartes, la répartition et l'historique de l'onglet).
  *
  * Montants en centimes. Dates « AAAA-MM-JJ ». Parts (shares) : nombre décimal > 0, facultatif, seulement pour
  * les versements et les retraits. Les anciennes lignes, sans parts, restent valables telles quelles.
@@ -89,13 +89,15 @@
     }
 
     /* Situation de chaque placement et du total à la date donnée (par défaut aujourd'hui). */
-    function summary(date) {
+    /* shownOnly : ne compter que les placements affichés (ceux que le menu « Placements affichés » n'a pas masqués). */
+    function summary(date, shownOnly) {
       date = date || today();
-      var list = state.holdings.map(function (h) {
+      var chosen = state.holdings.filter(function (h) { return !shownOnly || !h.chartHidden; });
+      var list = chosen.map(function (h) {
         var es = entriesOf(h.id);
         return { holding: copy(h), position: T.position(es, date, state.realGain), annual: T.annualized([es], date, state.realGain), count: es.length };
       });
-      var lists = state.holdings.map(function (h) { return entriesOf(h.id); });
+      var lists = chosen.map(function (h) { return entriesOf(h.id); });
       /* Le total ne se calcule pas sur toutes les lignes mélangées (un relevé ne vaut que pour son placement) : on additionne. */
       var total = list.reduce(function (t, x) {
         var p = x.position;

@@ -76,7 +76,7 @@
     }
 
     function buildViewModel() {
-      var s = holdings.summary(ui.date);
+      var s = holdings.summary(ui.date, true);   // seulement les placements affichés
       /* Le choix « Placements affichés » (menu de l'évolution) vaut aussi pour les cartes, la répartition et l'historique. */
       var visible = {};
       holdings.holdings().forEach(function (x) { if (!x.chartHidden) visible[x.id] = true; });
@@ -84,16 +84,15 @@
       var rows = holdings.entries(ui.filter).filter(function (e) { return visible[e.holdingId]; });
       return {
         date: s.date,
-        hasHoldings: s.list.length > 0,
+        hasHoldings: holdings.holdings().length > 0,
         real: holdings.realGain(),
         kinds: C.Holdings.KINDS,
         pick: holdings.holdings().map(function (x) { return { id: x.id, name: x.name, kind: x.kind || '', shown: !x.chartHidden }; }),
         chartHiddenNames: holdings.holdings().filter(function (x) { return x.chartHidden; }).map(function (x) { return x.name; }),
         total: s.total,
         annual: s.annual,
-        allCards: s.list.map(function (x) { return { name: x.holding.name, count: x.count, position: x.position }; }),
-        hiddenCount: s.list.filter(function (x) { return !visible[x.holding.id]; }).length,
-        cards: s.list.filter(function (x) { return visible[x.holding.id]; }).map(function (x) {
+        hiddenCount: holdings.holdings().filter(function (x) { return x.chartHidden; }).length,
+        cards: s.list.map(function (x) {
           var flows = holdings.entries(x.holding.id).filter(function (e) { return e.type !== 'value'; });
           return {
             id: x.holding.id, name: x.holding.name, position: x.position, annual: x.annual, share: x.share, count: x.count,

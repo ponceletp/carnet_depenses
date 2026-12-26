@@ -312,3 +312,17 @@ code.invite { font-family: ui-monospace, monospace; user-select: all; }
 .seg.display { margin: 0 0 12px; }
 .seg.display .opts { max-width: 360px; }
 .chart.month-chart svg { width: 100%; height: auto; }
+
+/* Sections repliables (onglet Placements) */
+details.fold > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: "▸"; color: var(--muted); width: 1em; flex: none; }
+details.fold[open] > summary::before { content: "▾"; }
+details.fold > summary h2 { margin: 0; }
+details.fold > summary .sum { color: var(--muted); font-size: 0.9rem; }
+details.fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+details.fold[open] > summary { margin-bottom: 12px; }
+details.fold.sub { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+details.fold.sub > summary { font-weight: 500; }
+details.fold.sub[open] > summary { margin-bottom: 8px; }
+.budget details.pick { margin-top: 8px; }

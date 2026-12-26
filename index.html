@@ -423,34 +423,34 @@
           <input id="t-date" type="date">
         </label>
         <label class="real-opt"><input type="checkbox" id="t-real"> Gain réel : compter les frais</label>
+        <details class="pick" id="t-pick">
+          <summary id="t-pick-sum">Placements affichés</summary>
+          <div class="menu" id="t-pick-menu"></div>
+        </details>
+
         <dl class="kv num" id="t-kv"></dl>
       </div>
     </section>
     <div class="callout" id="t-notes" hidden></div>
 
     <section class="panel" id="t-evolution" aria-label="Évolution de mes placements">
-      <div class="panel-head">
-        <h2>Évolution</h2>
-        <span class="sum">Fin de chaque mois, jusqu'à la date choisie</span>
-        <details class="pick" id="t-pick">
-          <summary id="t-pick-sum">Placements affichés</summary>
-          <div class="menu" id="t-pick-menu"></div>
-        </details>
-      </div>
-      <div class="chart" id="t-chart"></div>
-      <div class="legend">
-        <span><i class="sw" style="background: var(--accent)"></i>Valeur des placements</span>
-        <span><i class="sw" style="background: var(--s2)"></i><span id="t-legend-invested">Montant versé (moins les retraits)</span></span>
-      </div>
+      <details class="fold" open>
+        <summary><h2>Évolution</h2><span class="sum">Fin de chaque mois, jusqu'à la date choisie</span></summary>
+        <div class="chart" id="t-chart"></div>
+        <div class="legend">
+          <span><i class="sw" style="background: var(--accent)"></i>Valeur des placements</span>
+          <span><i class="sw" style="background: var(--s2)"></i><span id="t-legend-invested">Montant versé (moins les retraits)</span></span>
+        </div>
+      </details>
     </section>
 
     <section class="panel" aria-label="Mes placements">
-      <div class="panel-head">
-        <h2>Mes placements</h2>
-        <span class="sum">Situation à la date choisie</span>
-      </div>
+      <details class="fold" open>
+      <summary><h2>Mes placements</h2><span class="sum">Situation à la date choisie</span></summary>
       <ul class="accounts" id="t-holdings"></ul>
       <p class="note" id="t-hidden-note" hidden></p>
+      <details class="fold sub">
+      <summary>Ajouter un placement</summary>
       <form class="newacc" id="t-holding-form" novalidate>
         <label class="field"><span>Nom du placement</span><input id="t-holding-name" type="text" maxlength="40" placeholder="ex. ETF Monde, assurance-vie, compte-titres"></label>
         <label class="field"><span>Type (facultatif)</span><select id="t-holding-kind"></select></label>
@@ -458,12 +458,15 @@
         <button class="btn" type="submit">Ajouter un placement</button>
         <p class="err" id="t-holding-err" role="alert"></p>
       </form>
+      </details>
+      </details>
     </section>
 
     <div class="cols">
       <div class="stack">
         <section class="panel" aria-label="Ajouter une opération sur un placement">
-          <h2>Nouvelle opération</h2>
+          <details class="fold" open>
+          <summary><h2>Nouvelle opération</h2></summary>
           <form class="add" id="t-form" novalidate>
             <fieldset class="seg full">
               <legend>Type</legend>
@@ -483,22 +486,27 @@
             <p class="err full" id="t-err" role="alert"></p>
             <button class="btn full" type="submit" id="t-submit">Ajouter le versement</button>
           </form>
+          </details>
         </section>
 
         <section class="panel" aria-label="Répartition de mes placements">
-          <h2>Répartition</h2>
+          <details class="fold">
+          <summary><h2>Répartition</h2></summary>
           <ul class="bars" id="t-bars"></ul>
+          </details>
         </section>
       </div>
 
       <section class="panel" aria-label="Historique des placements">
+        <details class="fold" open>
+        <summary><h2>Historique</h2></summary>
         <div class="filters">
-          <h2>Historique</h2>
           <div class="filter-group">
             <select id="t-filter" aria-label="Filtrer par placement"></select>
           </div>
         </div>
         <ul class="list" id="t-list"></ul>
+        </details>
       </section>
     </div>
     <p class="note">La valeur n'est connue exactement qu'aux dates de vos relevés. Entre deux relevés, elle est estimée : dernier relevé, plus les versements et moins les retraits faits depuis. Si vous indiquez le nombre de parts de chaque versement et de chaque retrait, la valeur est aussi calculée automatiquement à chacun d'eux : parts détenues × prix d'une part ce jour-là. Le rendement annualisé tient compte de la date de chaque versement (méthode XIRR).</p>
