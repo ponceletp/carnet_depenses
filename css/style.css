@@ -383,3 +383,9 @@ textarea#f-note { width: 100%; resize: vertical; font: inherit; padding: 8px 10p
 .banner.warn { background: var(--accent-soft); }
 .banner-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 .bk-settings { margin-top: 12px; display: grid; gap: 4px; max-width: 320px; }
+
+/* Téléphone : dans l'historique des placements, les boutons passent sous le texte (sinon le texte était écrasé) */
+@media (max-width: 720px) {
+  .row:has(> .tools) { grid-template-columns: minmax(0, 1fr) auto; }
+  .row > .tools { grid-column: 1 / -1; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+}
