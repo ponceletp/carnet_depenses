@@ -102,6 +102,10 @@
   /* ---------- Remise en ordre de données venant du stockage ou d'une sauvegarde ----------
    * Met à niveau les anciennes versions (sans comptes, sans type d'opération) et rattache toute
    * opération orpheline à un compte. */
+  /* Note libre d'une opération (300 caractères au plus). */
+  var NOTE_MAX = 300;
+  function cleanNote(n) { return typeof n === 'string' ? n.trim().slice(0, NOTE_MAX) : ''; }
+
   function normalize(s, now) {
     if (!Array.isArray(s.accounts)) {
       if (s.items.length && s.items.every(function (x) { return x.ex; })) return seed(now);
@@ -263,7 +267,7 @@
     }
 
     /* ---------------- Opérations ---------------- */
-    /* fields : { type, date, amount (centimes ou null), accountId, toAccountId, category, label } */
+    /* fields : { type, date, amount (centimes ou null), accountId, toAccountId, category, label, note } */
     function makeItem(fields) {
       var type = typeOf(fields.type);
       if (!account(fields.accountId)) return { ok: false, error: 'no-account' };
@@ -280,6 +284,8 @@
         var cat = list.indexOf(fields.category) >= 0 ? fields.category : list[list.length - 1];
         item = { id: U.uid(), type: type, date: fields.date, amount: fields.amount, cat: cat, label: label, accountId: fields.accountId };
       }
+      var note = cleanNote(fields.note);
+      if (note) item.note = note;
       return { ok: true, item: item };
     }
     function addItem(fields) {
@@ -324,6 +330,7 @@
       if (!Number.isInteger(fields.amount) || fields.amount <= 0) return { ok: false, error: 'invalid-amount' };
       var label = String(fields.label || '').trim().slice(0, 80);
       var next = { date: fields.date, amount: fields.amount, accountId: fields.accountId, label: label };
+      var note = cleanNote(fields.note);
       if (x.type === 'transfer') {
         if (!account(fields.toAccountId) || fields.toAccountId === fields.accountId) return { ok: false, error: 'same-account' };
         next.toAccountId = fields.toAccountId;
@@ -332,6 +339,7 @@
         next.cat = list.indexOf(fields.category) >= 0 ? fields.category : list[list.length - 1];
       }
       Object.keys(next).forEach(function (k) { x[k] = next[k]; });
+      if (note) x.note = note; else delete x.note;
       commit();
       return { ok: true, item: x };
     }
@@ -439,7 +447,7 @@
         categories: customCategories(),
         accounts: state.accounts.map(function (a) { return { id: a.id, name: a.name, opening: a.opening }; }),
         items: state.items.map(function (x) {
-          return { type: x.type, date: x.date, amount: x.amount, accountId: x.accountId, toAccountId: x.toAccountId, cat: x.cat, label: x.label };
+          return { type: x.type, date: x.date, amount: x.amount, accountId: x.accountId, toAccountId: x.toAccountId, cat: x.cat, label: x.label, note: x.note };
         })
       }, null, 2);
     }
@@ -475,6 +483,7 @@
               label: x.label.slice(0, 80), accountId: x.accountId
             };
             if (type === 'transfer') item.toAccountId = x.toAccountId;
+            if (cleanNote(x.note)) item.note = cleanNote(x.note);
             return item;
           })
         }, now);
@@ -499,6 +508,7 @@
   }
 
   /* Règles et listes utiles aussi à la vue et au contrôleur (lecture seule). */
+  Ledger.NOTE_MAX = NOTE_MAX;
   Ledger.EXPENSE_CATEGORIES = EXPENSE_CATEGORIES;
   Ledger.INCOME_CATEGORIES = INCOME_CATEGORIES;
   Ledger.TRANSFER_CATEGORY = TRANSFER_CATEGORY;

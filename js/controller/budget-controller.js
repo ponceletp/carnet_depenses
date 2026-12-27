@@ -30,8 +30,9 @@
     'no-item': 'Cette opération n\'existe plus.'
   };
 
-  function BudgetController(ledger, view, backup, isLinked, onCategoryRenamed) {
+  function BudgetController(ledger, view, backup, isLinked, onCategoryRenamed, receipts) {
     isLinked = isLinked || function () { return false; };
+    receipts = receipts || { has: function () { return false; }, put: function () { return Promise.resolve(); }, remove: function () { return Promise.resolve(); }, get: function () { return Promise.resolve(null); }, ready: function () { return Promise.resolve(); }, purge: function () { return Promise.resolve(0); }, onChange: function () {} };
     /* État de l'écran (pas des données : celles-ci vivent dans le modèle). */
     var displayStore = C.Storage && C.Storage.local ? C.Storage.local('carnet-affichage-v1') : null;
     var saved = displayStore ? displayStore.read() : null;
@@ -124,6 +125,7 @@
           var from = ledger.account(x.accountId), to = x.toAccountId ? ledger.account(x.toAccountId) : null;
           return {
             id: x.id, date: x.date, label: x.label, category: x.cat, type: x.type, amount: x.amount, example: !!x.ex,
+            note: x.note || '', hasPhoto: receipts.has(x.id),
             fromName: from ? from.name : null, toName: to ? to.name : null,
             editable: !Ledger.isInvestment(x) && !isLinked(x.id)
           };
@@ -194,6 +196,12 @@
       view.showToast(removedToast(receipt));
     }
 
+    /* Enregistre, remplace ou retire la photo de l'opération ; dit à l'écran si l'appareil la refuse. */
+    function savePhoto(id, raw) {
+      var job = raw.photo ? receipts.put(id, raw.photo) : raw.removePhoto ? receipts.remove(id) : null;
+      if (job) job.catch(function () { ui.lastUndo = null; view.showToast('La photo n\'a pas pu être enregistrée (place insuffisante sur l\'appareil ?). L\'opération, elle, est bien enregistrée.', true); });
+    }
+
     var handlers = {
       onMonthShift: function (delta) { ui.month = U.shiftMonth(ui.month, delta); render(); },
 
@@ -209,7 +217,7 @@
         view.setItemError('');
         view.fillItemForm({
           date: x.date, amount: U.centsText(x.amount), accountId: x.accountId, toAccountId: x.toAccountId || '',
-          category: x.type === 'transfer' ? '' : x.cat, label: x.label
+          category: x.type === 'transfer' ? '' : x.cat, label: x.label, note: x.note || '', hasPhoto: receipts.has(x.id)
         });
       },
       onCancelEdit: function () {
@@ -242,10 +250,11 @@
         if (ui.editItemId) {
           var upd = ledger.updateItem(ui.editItemId, {
             date: raw.date, amount: U.parseCents(raw.amount),
-            accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label
+            accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note
           });
           if (!upd.ok) { view.setItemError(MESSAGES[upd.error]); return; }
           view.setItemError('');
+          savePhoto(ui.editItemId, raw);
           ui.editItemId = null; ui.month = raw.date.slice(0, 7);
           view.resetItemForm();
           render();
@@ -253,10 +262,11 @@
         }
         var res = ledger.addItem({
           type: raw.type, date: raw.date, amount: U.parseCents(raw.amount),
-          accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label
+          accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note
         });
         if (!res.ok) { view.setItemError(MESSAGES[res.error]); return; }
         view.setItemError('');
+        savePhoto(res.item.id, raw);
         ui.month = raw.date.slice(0, 7);       // on affiche le mois où l'opération vient d'être classée
         view.afterItemAdded();
         render();
@@ -285,6 +295,9 @@
       },
       onFilterCategory: function (value) { ui.filterCategory = value; render(); },
       onFilterAccount: function (value) { ui.filterAccount = value; render(); },
+
+      onShowPhoto: function (id) { receipts.get(id).then(function (blob) { if (blob) view.showPhoto(id, blob); }); },
+      onDeletePhoto: function (id) { receipts.remove(id).then(function () { view.hidePhoto(); }); },
 
       onDeleteItem: function (id) {
         var receipt = ledger.removeItem(id);
@@ -363,6 +376,11 @@
       view.bind(handlers);
       view.setDefaultDate(U.todayISO());
       ledger.onChange(render);               // chaque changement du modèle redessine la page
+      receipts.onChange(render);             // une photo ajoutée ou retirée aussi
+      receipts.ready().then(function () {
+        render();
+        return receipts.purge(ledger.items().map(function (x) { return x.id; }));   // photos d'opérations disparues
+      });
       render();
     }
 

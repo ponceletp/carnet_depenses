@@ -143,3 +143,7 @@ L'application peut être installée sur un téléphone ou un ordinateur et s'ouv
 
 Quatre looks au choix (Ardoise, Encre, Registre, Chaleureux), chacun en clair et en sombre : onglet « Mes comptes » → Réglages → **Apparence**. Le choix est propre à l'appareil (il n'est ni dans la sauvegarde ni dans la synchronisation).
 Les couleurs, polices et formes sont dans `css/themes.css` (un bloc de variables par look) ; la logique est dans `js/model/appearance.js`, `js/view/appearance-view.js` et `js/controller/appearance-controller.js`. Sur téléphone, les onglets passent en barre fixe en bas de l'écran.
+
+## Notes, photos de tickets et bouton « + »
+
+Chaque opération peut avoir une **note** (300 caractères, elle voyage avec l'opération : sauvegarde et synchronisation) et une **photo de ticket** (réduite à 1400 px, JPEG ; gardée seulement sur l'appareil, dans IndexedDB : `js/model/receipts.js`, `Storage.blobs`). Les photos des opérations supprimées sont effacées au démarrage suivant. Sur téléphone, le bouton « + » (onglet « Mes comptes ») ouvre la saisie en plein écran.

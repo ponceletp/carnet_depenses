@@ -23,8 +23,14 @@
       return r && (r.value === 'income' || r.value === 'transfer') ? r.value : 'expense';
     }
 
+    /* Photo du formulaire : réduite à la sélection, gardée ici jusqu'à l'envoi du formulaire (jamais enregistrée par la vue). */
+    var photo = { blob: null, remove: false, stored: false };
+    var phone = root.matchMedia ? root.matchMedia('(max-width: 720px)') : { matches: false };
+
     function readItemForm() {
       return {
+        note: $('f-note').value.trim(),
+        photo: photo.blob, removePhoto: photo.remove,
         type: currentType(),
         date: $('f-date').value,
         amount: $('f-amount').value,
@@ -45,6 +51,17 @@
       });
       $('f-acc').addEventListener('change', function () { h.onFromChange(); });
       $('f-cancel').addEventListener('click', function () { h.onCancelEdit(); });
+      $('fab-add').addEventListener('click', function () { openSheet(); $('f-amount').focus(); });
+      $('sheet-close').addEventListener('click', function () { if (h.onCancelEdit) h.onCancelEdit(); closeSheet(); });
+      $('f-photo').addEventListener('change', onPhotoChosen);
+      $('f-photo-remove').addEventListener('click', function () { photo.blob = null; photo.remove = photo.stored; showPhotoState(); });
+      $('photo-close').addEventListener('click', hidePhoto);
+      $('photo-del').addEventListener('click', function () { if (viewing && h.onDeletePhoto) h.onDeletePhoto(viewing); });
+      $('photo-view').addEventListener('click', function (ev) { if (ev.target === this) hidePhoto(); });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Escape') return;
+        if (!$('photo-view').hidden) hidePhoto(); else if (document.body.classList.contains('sheet-open')) { if (h.onCancelEdit) h.onCancelEdit(); closeSheet(); }
+      });
       $('cat-form').addEventListener('submit', function (ev) {
         ev.preventDefault();
         h.onCategoryAdd($('cat-type').value, $('cat-name').value);
@@ -100,6 +117,59 @@
       } catch (e) { fallback(); }
     }
 
+
+    /* ---------------- Fenêtre de saisie (téléphone) et photo du ticket ---------------- */
+    /* Sur téléphone, le formulaire s'ouvre en plein écran par le bouton « + » ; sur ordinateur il reste dans la page (le CSS décide). */
+    function openSheet() { document.body.classList.add('sheet-open'); }
+    function closeSheet() { document.body.classList.remove('sheet-open'); }
+
+    var PHOTO_HELP = 'La photo est réduite et reste sur cet appareil (elle n\'est pas dans la sauvegarde ni la synchronisation).';
+    function showPhotoState() {
+      var has = !!photo.blob || (photo.stored && !photo.remove);
+      $('f-photo-remove').hidden = !has;
+      $('f-photo-status').textContent = photo.blob ? 'Photo prête (' + Math.max(1, Math.round(photo.blob.size / 1024)) + ' Ko) : elle sera enregistrée avec l\'opération.'
+        : photo.stored && !photo.remove ? 'Une photo est déjà enregistrée pour cette opération. Choisissez-en une autre pour la remplacer.'
+        : photo.remove ? 'La photo sera retirée quand vous enregistrerez.' : PHOTO_HELP;
+    }
+    function clearPhotoState(stored) { photo.blob = null; photo.remove = false; photo.stored = !!stored; $('f-photo').value = ''; showPhotoState(); }
+
+    /* Réduit l'image (grand côté 1400 px, JPEG) pour qu'elle reste légère. */
+    function shrink(file) {
+      return new Promise(function (resolve, reject) {
+        var url = URL.createObjectURL(file), img = new Image();
+        img.onload = function () {
+          var max = 1400, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+          var c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          c.toBlob(function (b) { if (b) resolve(b); else reject(new Error('blob')); }, 'image/jpeg', 0.72);
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('image')); };
+        img.src = url;
+      });
+    }
+    function onPhotoChosen() {
+      var f = this.files && this.files[0];
+      if (!f) return;
+      $('f-photo-status').textContent = 'Préparation de la photo…';
+      shrink(f).then(function (b) { photo.blob = b; photo.remove = false; showPhotoState(); },
+        function () { photo.blob = null; $('f-photo-status').textContent = 'Cette image n\'a pas pu être lue. Essayez une photo au format JPEG ou PNG.'; });
+    }
+
+    var viewing = null, viewUrl = null;
+    function showPhoto(id, blob) {
+      if (!blob) return;
+      if (viewUrl) URL.revokeObjectURL(viewUrl);
+      viewUrl = URL.createObjectURL(blob); viewing = id;
+      $('photo-img').src = viewUrl; $('photo-view').hidden = false;
+      $('photo-close').focus();
+    }
+    function hidePhoto() {
+      $('photo-view').hidden = true; $('photo-img').removeAttribute('src'); viewing = null;
+      if (viewUrl) { URL.revokeObjectURL(viewUrl); viewUrl = null; }
+    }
+
     /* ---------------- Formulaire « Nouvelle opération » ---------------- */
     /* f : { type, categories: [texte], accounts: [{ id, name }] } */
     function renderForm(f) {
@@ -136,17 +206,21 @@
       if (v.toAccountId) $('f-to').value = v.toAccountId;
       if (v.category) $('f-cat').value = v.category;
       $('f-label').value = v.label;
-      $('add-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $('f-note').value = v.note || '';
+      clearPhotoState(v.hasPhoto);
+      if (phone.matches) openSheet(); else $('add-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
       $('f-amount').focus();
     }
-    function resetItemForm() { $('f-amount').value = ''; $('f-label').value = ''; }
+    function resetItemForm() { $('f-amount').value = ''; $('f-label').value = ''; $('f-note').value = ''; clearPhotoState(false); closeSheet(); }
 
     function setTransferTarget(accountId) { $('f-to').value = accountId; }
     function setItemError(msg) { $('f-err').textContent = msg; }
     function afterItemAdded() {
       $('f-amount').value = '';
       $('f-label').value = '';
-      $('f-amount').focus();
+      $('f-note').value = '';
+      clearPhotoState(false);
+      if (phone.matches) closeSheet(); else $('f-amount').focus();
     }
     function setAccountError(msg) { $('a-err').textContent = msg; }
     function afterAccountAdded() {
@@ -392,12 +466,19 @@
         what.appendChild(el('span', 'cat', x.type === 'transfer'
           ? 'Transfert · ' + (x.fromName || '?') + ' → ' + (x.toName || '?')
           : x.category + ' · ' + (x.fromName || 'Compte supprimé')));
+        if (x.note) what.appendChild(el('span', 'note-line', x.note));
         var income = x.type === 'income' || x.type === 'divest';   // l'argent entre sur le compte
         var amt = el('span', 'amt num' + (income ? ' inc' : ''), (income ? '+ ' : '') + F.cents(x.amount));
         var del = el('button', 'del', '×'); del.type = 'button';
         del.setAttribute('aria-label', 'Supprimer ' + (x.label || x.category));
         del.addEventListener('click', function () { h.onDeleteItem(x.id); });
         li.appendChild(what); li.appendChild(amt);
+        if (x.hasPhoto) {
+          var ph = el('button', 'del photo', '📎'); ph.type = 'button';
+          ph.setAttribute('aria-label', 'Voir la photo du ticket : ' + (x.label || x.category));
+          ph.addEventListener('click', function () { h.onShowPhoto(x.id); });
+          li.appendChild(ph);
+        }
         if (x.editable) {
           var ed = el('button', 'del edit', '✎'); ed.type = 'button';
           ed.setAttribute('aria-label', 'Modifier ' + (x.label || x.category));
@@ -417,8 +498,9 @@
     function reload() { root.location.reload(); }
     function setDataMessage(msg) { $('data-msg').textContent = msg; }
 
-    function showToast(text) {
+    function showToast(text, noUndo) {
       $('toast-text').textContent = text;
+      $('toast-undo').hidden = !!noUndo;
       $('toast').hidden = false;
       clearTimeout(toastTimer);
       toastTimer = setTimeout(hideToast, 6000);
@@ -433,7 +515,7 @@
       readItemForm: readItemForm, setTransferTarget: setTransferTarget, setItemError: setItemError, afterItemAdded: afterItemAdded,
       setAccountError: setAccountError, afterAccountAdded: afterAccountAdded,
       fillItemForm: fillItemForm, resetItemForm: resetItemForm, setCategoryError: setCategoryError, afterCategoryAdded: afterCategoryAdded,
-      setDataMessage: setDataMessage, setBackupText: setBackupText, reload: reload, showToast: showToast, hideToast: hideToast, setDefaultDate: setDefaultDate
+      setDataMessage: setDataMessage, setBackupText: setBackupText, reload: reload, showToast: showToast, hideToast: hideToast, showPhoto: showPhoto, hidePhoto: hidePhoto, setDefaultDate: setDefaultDate
     };
   }
 

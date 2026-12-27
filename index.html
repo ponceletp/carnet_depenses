@@ -24,7 +24,7 @@
 })();
 </script>
 </head>
-<body>
+<body data-tab="budget">
 <div class="wrap">
   <header class="top">
     <h1>Carnet de dépenses</h1>
@@ -92,8 +92,11 @@
 
   <div class="cols">
     <div class="stack">
-      <section class="panel" aria-label="Ajouter une opération">
-        <h2 id="f-title">Nouvelle opération</h2>
+      <section class="panel" id="add-panel" aria-label="Ajouter une opération">
+        <div class="sheet-head">
+          <h2 id="f-title">Nouvelle opération</h2>
+          <button class="iconbtn sheet-close" id="sheet-close" type="button" aria-label="Fermer sans enregistrer">×</button>
+        </div>
         <form class="add" id="add-form" novalidate>
           <fieldset class="seg full">
             <legend>Type</legend>
@@ -109,6 +112,16 @@
           <label class="field" id="cat-field"><span>Catégorie</span><select id="f-cat"></select></label>
           <label class="field" id="to-field" hidden><span>Vers le compte</span><select id="f-to"></select></label>
           <label class="field full"><span>Description</span><input id="f-label" type="text" maxlength="80" placeholder="ex. Courses au Delhaize"></label>
+          <label class="field full"><span>Note (facultatif)</span><textarea id="f-note" rows="2" maxlength="300" placeholder="ex. Garantie 2 ans, à échanger avant le 15"></textarea></label>
+          <div class="field full" id="f-photo-field">
+            <span>Photo du ticket (facultatif)</span>
+            <div class="photo-pick">
+              <label class="btn ghost small" for="f-photo">Choisir ou prendre une photo</label>
+              <input id="f-photo" class="visually-hidden" type="file" accept="image/*">
+              <button class="btn ghost small" id="f-photo-remove" type="button" hidden>Retirer la photo</button>
+            </div>
+            <p class="note" id="f-photo-status">La photo est réduite et reste sur cet appareil (elle n'est pas dans la sauvegarde ni la synchronisation).</p>
+          </div>
           <p class="err full" id="f-err" role="alert"></p>
           <button class="btn full" type="submit" id="f-submit">Ajouter la dépense</button>
           <button class="btn ghost full" type="button" id="f-cancel" hidden>Annuler la modification</button>
@@ -750,6 +763,13 @@
   </div>
 </div>
 
+<button class="fab" id="fab-add" type="button" aria-label="Nouvelle opération"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<div class="lightbox" id="photo-view" role="dialog" aria-modal="true" aria-label="Photo du ticket" hidden>
+  <div class="box">
+    <img id="photo-img" alt="Photo du ticket">
+    <div class="bar"><button class="btn ghost small" id="photo-del" type="button">Supprimer la photo</button><button class="btn small" id="photo-close" type="button">Fermer</button></div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Annuler</button></div>
 <div class="toast" id="t-toast" role="status" hidden><span id="t-toast-text"></span><button type="button" id="t-toast-undo">Annuler</button></div>
 
@@ -773,6 +793,7 @@
 <script src="js/model/dashboard.js"></script>
 <script src="js/model/csvimport.js"></script>
 <script src="js/model/appearance.js"></script>
+<script src="js/model/receipts.js"></script>
 <script src="js/model/backup.js"></script>
 <script src="js/model/vault.js"></script>
 <script src="js/model/cloud.js"></script>

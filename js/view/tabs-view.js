@@ -27,6 +27,7 @@
         $(t.tab).tabIndex = on ? 0 : -1;
         if (on && focus) $(t.tab).focus();
       });
+      document.body.dataset.tab = key;             // le CSS s'en sert (bouton « + » seulement dans « Mes comptes »)
       $('monthnav').hidden = key !== 'budget';     // le choix du mois ne sert que pour « Mes comptes »
     }
 

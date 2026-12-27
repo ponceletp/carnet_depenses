@@ -4,7 +4,7 @@ var root = path.join(__dirname, '..', 'js') + path.sep;
 var webcrypto = require('crypto').webcrypto;
 var ctx = vm.createContext({ crypto: webcrypto, TextEncoder: TextEncoder, TextDecoder: TextDecoder, Uint8Array: Uint8Array, btoa: btoa, atob: atob, Promise: Promise, setTimeout: setTimeout, console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/csvimport.js', 'model/appearance.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/csvimport.js', 'model/appearance.js', 'model/receipts.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -29,6 +29,35 @@ function near(a, b, t) { return Math.abs(a - b) <= (t || 1e-6); }
   ok(D.get().look === 'ardoise' && D.get().mode === 'auto', 'apparence : données abîmées → valeurs par défaut');
   ok(C.Backup.PARTS.indexOf('appearance') < 0 && JSON.stringify(C.Backup.PARTS).indexOf('apparence') < 0, 'apparence : absente de la sauvegarde');
 })();
+
+/* ---------- Notes et photos de tickets ---------- */
+(async function () {
+  var Lx = new C.Ledger(C.Storage.memory(), new Date(2026, 10, 15));
+  var acc = Lx.accounts()[0];
+  var r = Lx.addItem({ type: 'expense', date: '2026-11-10', amount: 1250, accountId: acc.id, category: 'Courses', label: 'Pain', note: '  Garantie 2 ans  ' });
+  ok(r.ok && r.item.note === 'Garantie 2 ans', 'note : enregistrée sans espaces autour');
+  var r2 = Lx.addItem({ type: 'expense', date: '2026-11-10', amount: 100, accountId: acc.id, category: 'Courses', label: 'Sans note' });
+  ok(r2.ok && !('note' in r2.item), 'note : absente quand elle est vide');
+  ok(Lx.addItem({ type: 'expense', date: '2026-11-10', amount: 100, accountId: acc.id, category: 'Courses', label: 'x', note: 'a'.repeat(500) }).item.note.length === 300, 'note : limitée à 300 caractères');
+  ok(Lx.updateItem(r.item.id, { date: '2026-11-10', amount: 1250, accountId: acc.id, category: 'Courses', label: 'Pain', note: 'Autre' }).item.note === 'Autre', 'note : modifiable');
+  ok(!('note' in Lx.updateItem(r.item.id, { date: '2026-11-10', amount: 1250, accountId: acc.id, category: 'Courses', label: 'Pain', note: '' }).item), 'note : effacée quand on la vide');
+  Lx.updateItem(r.item.id, { date: '2026-11-10', amount: 1250, accountId: acc.id, category: 'Courses', label: 'Pain', note: 'Garder' });
+  var Ly = new C.Ledger(C.Storage.memory(), new Date(2026, 10, 15));
+  ok(Ly.importJSON(Lx.exportJSON()).ok && Ly.items().some(function (x) { return x.note === 'Garder'; }), 'note : gardée par l\'export / import de « Mes comptes »');
+
+  var store = C.Storage.blobsMemory(); await store.put('a', 'AAA'); await store.put('b', 'BBB');
+  var R = new C.Receipts(store); var ch = 0; R.onChange(function () { ch++; });
+  await R.ready();
+  ok(R.has('a') && R.has('b') && !R.has('c') && R.count() === 2, 'photos : retrouvées au démarrage');
+  await R.put('c', 'CCC');
+  ok(R.has('c') && (await R.get('c')) === 'CCC' && ch === 1, 'photos : ajout et relecture');
+  await R.remove('a');
+  ok(!R.has('a') && (await store.keys()).indexOf('a') < 0, 'photos : retrait');
+  ok((await R.purge(['b'])) === 1 && R.has('b') && !R.has('c'), 'photos : celles des opérations disparues sont effacées');
+  var bad = false; try { await R.put('', 'x'); } catch (e) { bad = true; }
+  ok(bad, 'photos : identifiant vide refusé');
+  ok(!JSON.stringify(C.Backup.PARTS).match(/receipt|photo|ticket/), 'photos : absentes de la sauvegarde');
+})().catch(function (e) { fails++; console.log('ÉCHEC photos', e); });
 
 /* ---------- Ledger ---------- */
 var NOW = new Date(2026, 10, 15);   // novembre 2026

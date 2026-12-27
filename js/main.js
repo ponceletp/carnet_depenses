@@ -32,6 +32,7 @@
   var budgets = new C.Budgets(stores.budgets);
   var syncState = C.Storage.local('carnet-synchro-v1');      // réglages de synchronisation : SUR CET APPAREIL seulement, jamais dans la sauvegarde
   var appearance = new C.Appearance(C.Storage.local('carnet-apparence-v1'));   // look choisi : SUR CET APPAREIL seulement, jamais dans la sauvegarde
+  var receipts = new C.Receipts(C.Storage.blobs('carnet-tickets'));   // photos de tickets : SUR CET APPAREIL seulement (ni sauvegarde ni synchro)
   var backup = new C.Backup(stores);          // sauvegarde complète : lit et remet en place tous les stockages
 
   /* 2. Vues. */
@@ -48,7 +49,7 @@
   var tabs = new C.TabsView();
 
   /* 3. Contrôleurs : ils relient chaque vue à son modèle, puis démarrent. */
-  var budgetController = new C.BudgetController(ledger, budgetView, backup, function (id) { return shared.usesLedgerItem(id) || holdings.usesLedgerItem(id); }, function (from, to) { budgets.rename(from, to); });
+  var budgetController = new C.BudgetController(ledger, budgetView, backup, function (id) { return shared.usesLedgerItem(id) || holdings.usesLedgerItem(id); }, function (from, to) { budgets.rename(from, to); }, receipts);
   var simulationController = new C.SimulationController(simulation, simulationView, ledger, budgetController.currentMonth);
 
   var investController = new C.InvestController(portfolio, investView, holdings);
