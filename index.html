@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Carnet de dépenses</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#a84322">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;700&family=Nunito+Sans:wght@400;600;700&display=swap">
@@ -200,6 +204,11 @@
       <ul class="list" id="list"></ul>
       <div class="chart" id="month-chart" hidden></div>
     </section>
+  </div>
+
+  <div class="callout" id="install-box" hidden>
+    <span>Installez l'application sur cet appareil : icône sur l'écran d'accueil, ouverture plein écran, et utilisable sans connexion.</span>
+    <button class="btn small" id="install-btn" type="button">Installer l'application</button>
   </div>
 
   <section class="panel">
@@ -775,6 +784,7 @@
 <script src="js/controller/shared-controller.js"></script>
 <script src="js/controller/sync-controller.js"></script>
 
+<script src="js/pwa.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -243,6 +243,15 @@ var imp = il.addMany(prep.filter(function (p) { return !p.dup; }).map(function (
 ok(imp.added.length === 1 && imp.skipped === 1 && il.items().length === 4, 'addMany : ajoute les lignes valides, ignore les autres');
 ok(il.removeMany(imp.added.map(function (x) { return x.id; })) === 1 && il.items().length === 3, 'removeMany : annule un import');
 
+/* Application installable : la liste des fichiers gardés hors ligne (sw.js) doit correspondre à index.html */
+var htmlTxt = fs.readFileSync(path.join(root, '..', 'index.html'), 'utf8'), swTxt = fs.readFileSync(path.join(root, '..', 'sw.js'), 'utf8');
+var used = [].concat(htmlTxt.match(/<script src="([^"]+)"/g) || [], htmlTxt.match(/<link rel="stylesheet" href="(css\/[^"]+)"/g) || []).map(function (t) { return /(?:src|href)="([^"]+)"/.exec(t)[1]; });
+var listed = (/var ASSETS = \[([\s\S]*?)\];/.exec(swTxt)[1].match(/'[^']+'/g) || []).map(function (t) { return t.slice(1, -1); });
+var missing = used.filter(function (f) { return listed.indexOf(f) < 0; }), extra = listed.filter(function (f) { return f !== './' && used.indexOf(f) < 0 && !/^(index\.html|manifest\.webmanifest|icons\/)/.test(f); });
+ok(used.length > 30 && !missing.length && !extra.length, 'sw.js garde exactement les fichiers de index.html' + (missing.length ? ' ; manquants : ' + missing.join(', ') : '') + (extra.length ? ' ; en trop : ' + extra.join(', ') : ''));
+var mf = JSON.parse(fs.readFileSync(path.join(root, '..', 'manifest.webmanifest'), 'utf8'));
+ok(mf.start_url === './' && mf.display === 'standalone' && mf.icons.every(function (i) { return fs.existsSync(path.join(root, '..', i.src)); }) && listed.indexOf('manifest.webmanifest') >= 0, 'manifeste : démarrage relatif, plein écran, icônes présentes');
+
 /* Filtres de liste */
 var all = L.itemsForMonth(m);
 ok(all.every(function (x, i) { return i === 0 || all[i - 1].date >= x.date; }), 'opérations triées, la plus récente d\'abord');

@@ -423,3 +423,5 @@ label.inline select, label.inline input { width: auto; }
 .imp-amt.pos { color: var(--ok); }
 .imp-row select { font-size: 0.85rem; padding: 6px 8px; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; margin: 8px 0; }
+#install-box { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; background: var(--accent-soft); }
+#install-box[hidden] { display: none; }

@@ -133,3 +133,7 @@ Chaque placement a un type : **capitalisation** (les gains sont réinvestis et p
 - l'exonération annuelle sur les dividendes n'est pas modélisée.
 
 Les rendements sont des hypothèses que vous saisissez : ce n'est ni une prévision ni un conseil en investissement.
+
+## Application installable
+
+L'application peut être installée sur un téléphone ou un ordinateur et s'ouvrir sans connexion (`manifest.webmanifest`, `sw.js`, `js/pwa.js`, dossier `icons/`). Voir `docs/application-installable.md`.
