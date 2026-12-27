@@ -30,13 +30,18 @@
     'no-item': 'Cette opération n\'existe plus.'
   };
 
-  function BudgetController(ledger, view, backup, isLinked, onCategoryRenamed, receipts) {
+  var SEARCH_MAX = 300;
+
+  function BudgetController(ledger, view, backup, isLinked, onCategoryRenamed, receipts, reminder, isSynced) {
     isLinked = isLinked || function () { return false; };
+    reminder = reminder || { status: function () { return { due: false, days: 0, never: true }; }, get: function () { return { lastBackup: null, every: 30 }; }, touch: function () {}, markBackup: function () {}, snooze: function () {}, setEvery: function () { return true; }, onChange: function () {} };
+    isSynced = isSynced || function () { return false; };
     receipts = receipts || { has: function () { return false; }, put: function () { return Promise.resolve(); }, remove: function () { return Promise.resolve(); }, get: function () { return Promise.resolve(null); }, ready: function () { return Promise.resolve(); }, purge: function () { return Promise.resolve(0); }, onChange: function () {} };
     /* État de l'écran (pas des données : celles-ci vivent dans le modèle). */
     var displayStore = C.Storage && C.Storage.local ? C.Storage.local('carnet-affichage-v1') : null;
     var saved = displayStore ? displayStore.read() : null;
     var ui = {
+      search: '',
       display: saved && saved.display === 'chart' ? 'chart' : 'list',   // « Liste » ou « Graphique du mois » (mémorisé)
       month: U.ym(new Date()),
       filterCategory: '',
@@ -96,11 +101,26 @@
     function buildViewModel() {
       var summary = ledger.summary(ui.month);
       var stats = ledger.accountStats(ui.month);
-      var rows = ledger.itemsForMonth(ui.month, { category: ui.filterCategory, accountId: ui.filterAccount });
+      var search = { active: false, count: 0, expense: 0, income: 0, truncated: false };
+      var rows;
+      if (C.Search && ui.search.trim()) {
+        /* Recherche : tous les mois ; les filtres compte et catégorie s'appliquent encore. */
+        var found = C.Search.run(ledger.items().filter(function (x) {
+          return (!ui.filterCategory || x.cat === ui.filterCategory) && (!ui.filterAccount || x.accountId === ui.filterAccount || x.toAccountId === ui.filterAccount);
+        }), ui.search, { accountName: function (id) { var a = ledger.account(id); return a ? a.name : ''; } });
+        search = { active: found.active, count: found.count, expense: found.expense, income: found.income, truncated: found.count > SEARCH_MAX };
+        rows = found.items.slice(0, SEARCH_MAX);
+      } else rows = ledger.itemsForMonth(ui.month, { category: ui.filterCategory, accountId: ui.filterAccount });
+      var today = U.todayISO();
+      var hasData = ledger.items().some(function (x) { return !x.ex; });
+      reminder.touch(today, hasData);
+      var rem = reminder.status(today, { hasData: hasData, synced: isSynced() });
 
       return {
         display: ui.display,
-        dayBars: ui.display === 'chart' ? dayBars(rows) : [],
+        search: search,
+        reminder: { due: rem.due, days: rem.days, never: rem.never, every: reminder.get().every, last: reminder.get().lastBackup },
+        dayBars: ui.display === 'chart' && !search.active ? dayBars(rows) : [],
         monthLabel: C.Format.month(ui.month),
         hasExamples: ledger.hasExamples(),
         backup: backupText(),
@@ -130,7 +150,7 @@
             editable: !Ledger.isInvestment(x) && !isLinked(x.id)
           };
         }),
-        rowsEmpty: rows.length ? null : (ledger.itemsForMonth(ui.month).length ? 'filters' : 'month')
+        rowsEmpty: rows.length ? null : search.active ? 'search' : (ledger.itemsForMonth(ui.month).length ? 'filters' : 'month')
       };
     }
 
@@ -338,6 +358,10 @@
 
       /* La zone de texte est remise à jour quand on l'ouvre, la copie ou la télécharge : d'autres onglets ont pu changer des données. */
       onBackupRefresh: function () { view.setBackupText(backupText()); },
+      onBackupDone: function () { reminder.markBackup(U.todayISO()); render(); },
+      onBackupLater: function () { reminder.snooze(U.todayISO()); render(); },
+      onBackupEvery: function (n) { reminder.setEvery(n); render(); },
+      onSearch: function (text) { ui.search = String(text || '').slice(0, 100); render(); },
 
       onRestore: function (text) {
         var kind = backup ? backup.kind(text) : 'ledger';

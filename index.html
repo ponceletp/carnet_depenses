@@ -53,6 +53,13 @@
     <span id="bud-alerts-text"></span>
     <button class="btn ghost small" id="bud-alerts-go" type="button">Voir les budgets</button>
   </div>
+  <div class="banner warn" id="bk-banner" role="status" hidden>
+    <span id="bk-text"></span>
+    <span class="banner-actions">
+      <button class="btn small" id="bk-now" type="button">Sauvegarder maintenant</button>
+      <button class="btn ghost small" id="bk-later" type="button">Plus tard</button>
+    </span>
+  </div>
   <div class="banner" id="banner" hidden>
     <span>Les comptes et les lignes marqués « exemple » servent à montrer l'application. Supprimez-les pour partir de zéro.</span>
     <button class="btn ghost small" id="clear-examples" type="button">Supprimer les exemples</button>
@@ -224,6 +231,13 @@
           <select id="filter-cat" aria-label="Filtrer par catégorie"></select>
         </div>
       </div>
+      <div class="searchbar">
+        <input id="search" type="search" autocomplete="off" aria-label="Rechercher dans toutes les opérations" placeholder="Rechercher : essence, >100, 2026-11…">
+        <details class="searchhelp"><summary>Aide</summary>
+          <p class="note">Tapez un ou plusieurs mots (description, note, catégorie, compte), un montant avec un signe (<strong>&gt;100</strong>, <strong>&lt;=50</strong>, <strong>=12,50</strong>) ou une période (<strong>2026</strong>, <strong>2026-11</strong>). Toutes les conditions doivent être vraies. La recherche porte sur tous les mois.</p>
+        </details>
+        <p class="note" id="search-info" role="status" hidden></p>
+      </div>
       <fieldset class="seg two display" id="display-seg">
         <legend>Affichage</legend>
         <div class="opts">
@@ -254,6 +268,10 @@
           <button class="btn ghost small" id="restore" type="button">Restaurer (remplace tout)</button>
         </div>
         <p class="note" id="data-msg" role="status"></p>
+        <div class="bk-settings">
+          <label class="field"><span>Me rappeler de sauvegarder</span><select id="bk-every"></select></label>
+          <p class="note" id="bk-last"></p>
+        </div>
       </div>
     </details>
   </section>
@@ -794,6 +812,8 @@
 <script src="js/model/csvimport.js"></script>
 <script src="js/model/appearance.js"></script>
 <script src="js/model/receipts.js"></script>
+<script src="js/model/search.js"></script>
+<script src="js/model/reminder.js"></script>
 <script src="js/model/backup.js"></script>
 <script src="js/model/vault.js"></script>
 <script src="js/model/cloud.js"></script>

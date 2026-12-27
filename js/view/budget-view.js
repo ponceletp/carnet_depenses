@@ -51,6 +51,10 @@
       });
       $('f-acc').addEventListener('change', function () { h.onFromChange(); });
       $('f-cancel').addEventListener('click', function () { h.onCancelEdit(); });
+      $('search').addEventListener('input', function () { h.onSearch(this.value); });
+      $('bk-now').addEventListener('click', function () { h.onBackupRefresh(); downloadBackup(); });
+      $('bk-later').addEventListener('click', function () { h.onBackupLater(); });
+      $('bk-every').addEventListener('change', function () { h.onBackupEvery(this.value); });
       $('fab-add').addEventListener('click', function () { openSheet(); $('f-amount').focus(); });
       $('sheet-close').addEventListener('click', function () { if (h.onCancelEdit) h.onCancelEdit(); closeSheet(); });
       $('f-photo').addEventListener('change', onPhotoChosen);
@@ -95,6 +99,7 @@
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
       setDataMessage('Fichier « ' + name + ' » téléchargé : gardez-le en lieu sûr.');
+      if (h.onBackupDone) h.onBackupDone();
     }
 
     /* Lire un fichier choisi : son texte est placé dans la zone, rien n'est restauré avant le clic sur « Restaurer ». */
@@ -113,7 +118,7 @@
       var ta = $('json');
       function fallback() { ta.focus(); ta.select(); setDataMessage('Texte sélectionné : copiez-le avec Ctrl+C (ou Cmd+C).'); }
       try {
-        navigator.clipboard.writeText(ta.value).then(function () { setDataMessage('Sauvegarde copiée.'); }, fallback);
+        navigator.clipboard.writeText(ta.value).then(function () { setDataMessage('Sauvegarde copiée.'); if (h.onBackupDone) h.onBackupDone(); }, fallback);
       } catch (e) { fallback(); }
     }
 
@@ -264,6 +269,8 @@
       renderAccounts(vm.accounts);
       renderBars(vm.bars);
       renderCategories(vm.cats);
+      renderSearch(vm.search);
+      renderReminder(vm.reminder);
       renderDisplay(vm);
       $('banner').hidden = !vm.hasExamples;
       $('json').value = vm.backup;
@@ -430,9 +437,33 @@
       });
     }
 
+
+    /* Résumé sous la zone de recherche. s : { active, count, expense, income, truncated } */
+    function renderSearch(s) {
+      var info = $('search-info');
+      info.hidden = !s.active;
+      $('display-seg').hidden = s.active;
+      if (!s.active) return;
+      var parts = [s.count ? s.count + ' opération' + (s.count > 1 ? 's' : '') + ' dans tous les mois' : 'Aucun résultat dans tous les mois'];
+      if (s.expense) parts.push('dépenses : ' + F.cents(s.expense));
+      if (s.income) parts.push('revenus : ' + F.cents(s.income));
+      if (s.truncated) parts.push('les 300 plus récentes sont affichées : précisez la recherche');
+      info.textContent = parts.join(' · ');
+    }
+
+    /* Rappel de sauvegarde : bandeau (si dû) et réglage. r : { due, days, never, every, last } */
+    function renderReminder(r) {
+      $('bk-banner').hidden = !r.due;
+      if (r.due) $('bk-text').textContent = r.never
+        ? 'Vous n\'avez encore jamais sauvegardé vos données (elles sont seulement dans ce navigateur). Faites-le maintenant : un fichier suffit.'
+        : 'Dernière sauvegarde il y a ' + r.days + ' jours. Pensez à en refaire une : un fichier suffit.';
+      D.setOptions($('bk-every'), [{ value: '15', label: 'Tous les 15 jours' }, { value: '30', label: 'Chaque mois' }, { value: '90', label: 'Tous les 3 mois' }, { value: '0', label: 'Jamais' }], String(r.every));
+      $('bk-last').textContent = r.last ? 'Dernière sauvegarde faite depuis cet appareil : ' + F.date(r.last) + '.' : 'Aucune sauvegarde faite depuis cet appareil.';
+    }
+
     /* Liste des opérations OU graphique des dépenses du mois (vm.display : 'list' | 'chart'). */
     function renderDisplay(vm) {
-      var chart = vm.display === 'chart';
+      var chart = vm.display === 'chart' && !vm.search.active;
       Array.prototype.forEach.call(document.querySelectorAll('input[name="f-display"]'), function (r) { r.checked = r.value === vm.display; });
       $('list').hidden = chart;
       $('month-chart').hidden = !chart;
@@ -443,20 +474,20 @@
           ariaLabel: 'Dépenses de chaque jour du mois',
           emptyText: 'Aucune dépense à afficher pour ce mois (avec ces filtres).'
         });
-      } else renderRows(vm.rows, vm.rowsEmpty);
+      } else renderRows(vm.rows, vm.rowsEmpty, vm.search.active);
     }
 
-    function renderRows(rows, emptyReason) {
+    function renderRows(rows, emptyReason, searching) {
       var list = $('list');
       list.textContent = '';
       if (!rows.length) {
-        list.appendChild(el('li', 'empty', emptyReason === 'filters' ? 'Aucune opération avec ces filtres.' : 'Rien pour ce mois. Ajoutez une première opération.'));
+        list.appendChild(el('li', 'empty', emptyReason === 'search' ? 'Aucune opération ne correspond à cette recherche.' : emptyReason === 'filters' ? 'Aucune opération avec ces filtres.' : 'Rien pour ce mois. Ajoutez une première opération.'));
       }
       var lastDay = '';
       rows.forEach(function (x) {
         if (x.date !== lastDay) {
           lastDay = x.date;
-          list.appendChild(el('li', 'day', F.day(x.date)));
+          list.appendChild(el('li', 'day', searching ? F.date(x.date) : F.day(x.date)));
         }
         var li = el('li', 'row ledger');
         var what = el('div', 'what');

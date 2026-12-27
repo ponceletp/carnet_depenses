@@ -375,3 +375,11 @@ textarea#f-note { width: 100%; resize: vertical; font: inherit; padding: 8px 10p
   .fab:active { transform: scale(0.94); }
   .toast { z-index: 90; }
 }
+
+/* Recherche et rappel de sauvegarde */
+.searchbar { margin: 4px 0 10px; }
+.searchbar input[type="search"] { width: 100%; }
+.searchhelp summary { cursor: pointer; font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+.banner.warn { background: var(--accent-soft); }
+.banner-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.bk-settings { margin-top: 12px; display: grid; gap: 4px; max-width: 320px; }

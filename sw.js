@@ -10,7 +10,7 @@
  * Si vous ajoutez un fichier à l'application (un script, une image…), ajoutez-le aussi à la liste ASSETS :
  * « npm test » vous préviendra si la liste et index.html ne correspondent plus.
  */
-var CACHE = 'carnet-v3';
+var CACHE = 'carnet-v4';
 var ASSETS = [
   './',
   'index.html',
@@ -65,6 +65,8 @@ var ASSETS = [
   'js/pwa.js',
   'js/model/appearance.js',
   'js/model/receipts.js',
+  'js/model/search.js',
+  'js/model/reminder.js',
   'js/view/appearance-view.js',
   'js/controller/appearance-controller.js',
   'js/main.js'

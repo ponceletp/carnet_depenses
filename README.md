@@ -147,3 +147,8 @@ Les couleurs, polices et formes sont dans `css/themes.css` (un bloc de variables
 ## Notes, photos de tickets et bouton « + »
 
 Chaque opération peut avoir une **note** (300 caractères, elle voyage avec l'opération : sauvegarde et synchronisation) et une **photo de ticket** (réduite à 1400 px, JPEG ; gardée seulement sur l'appareil, dans IndexedDB : `js/model/receipts.js`, `Storage.blobs`). Les photos des opérations supprimées sont effacées au démarrage suivant. Sur téléphone, le bouton « + » (onglet « Mes comptes ») ouvre la saisie en plein écran.
+
+## Recherche et rappel de sauvegarde
+
+- **Recherche** (« Opérations ») : sur tous les mois, par mots (description, note, catégorie, compte), montants (`>100`, `<=50`, `=12,50`) et périodes (`2026`, `2026-11`) ; voir `js/model/search.js`.
+- **Rappel de sauvegarde** : un bandeau apparaît quand la dernière sauvegarde (téléchargée ou copiée) date de plus de 15 jours, 1 mois (par défaut) ou 3 mois, selon le réglage dans « Sauvegarde et restauration ». Pas de rappel avec la synchronisation active ou sans vraies données. Retenu sur l'appareil seulement : `js/model/reminder.js`.

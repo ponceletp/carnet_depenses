@@ -4,7 +4,7 @@ var root = path.join(__dirname, '..', 'js') + path.sep;
 var webcrypto = require('crypto').webcrypto;
 var ctx = vm.createContext({ crypto: webcrypto, TextEncoder: TextEncoder, TextDecoder: TextDecoder, Uint8Array: Uint8Array, btoa: btoa, atob: atob, Promise: Promise, setTimeout: setTimeout, console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/csvimport.js', 'model/appearance.js', 'model/receipts.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/csvimport.js', 'model/appearance.js', 'model/receipts.js', 'model/search.js', 'model/reminder.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -58,6 +58,47 @@ function near(a, b, t) { return Math.abs(a - b) <= (t || 1e-6); }
   ok(bad, 'photos : identifiant vide refusé');
   ok(!JSON.stringify(C.Backup.PARTS).match(/receipt|photo|ticket/), 'photos : absentes de la sauvegarde');
 })().catch(function (e) { fails++; console.log('ÉCHEC photos', e); });
+
+/* ---------- Recherche et rappel de sauvegarde ---------- */
+(function () {
+  var accs = { a1: 'Compte courant', a2: 'Espèces' };
+  var ctx = { accountName: function (id) { return accs[id] || ''; } };
+  var items = [
+    { id: '1', type: 'expense', date: '2026-11-10', amount: 8645, cat: 'Courses', label: 'Delhaize', accountId: 'a1' },
+    { id: '2', type: 'expense', date: '2026-10-03', amount: 5230, cat: 'Transport', label: 'Essence', note: 'Garantie été', accountId: 'a1' },
+    { id: '3', type: 'income', date: '2025-12-24', amount: 245000, cat: 'Salaire', label: 'Salaire décembre', accountId: 'a1' },
+    { id: '4', type: 'expense', date: '2026-11-12', amount: 1250, cat: 'Loisirs', label: 'Cinéma', accountId: 'a2' }
+  ];
+  function ids(q) { return C.Search.run(items, q, ctx).items.map(function (x) { return x.id; }).join(','); }
+  ok(ids('delhaize') === '1' && ids('DELHAIZE') === '1', 'recherche : un mot, sans tenir compte des majuscules');
+  ok(ids('ete') === '2' && ids('cinema') === '4', 'recherche : sans tenir compte des accents, dans la note aussi');
+  ok(ids('especes') === '4', 'recherche : le nom du compte compte aussi');
+  ok(ids('>100') === '3', 'recherche : montant supérieur à 100 €');
+  ok(ids('>=50') === '1,2,3', 'recherche : montant à partir de 50 € (du plus récent au plus ancien)');
+  ok(ids('<20') === '4' && ids('> 20 <60') === '2', 'recherche : intervalle de montants');
+  ok(ids('12,50') === '4' && ids('=12,5') === '4', 'recherche : montant exact');
+  ok(ids('2026-11') === '4,1' && ids('2025') === '3', 'recherche : période (mois, année)');
+  ok(ids('2026 essence') === '2' && ids('2026 <20') === '4', 'recherche : plusieurs conditions ensemble');
+  var r = C.Search.run(items, 'courses 2026', ctx);
+  ok(r.count === 1 && r.expense === 8645 && r.income === 0 && r.active, 'recherche : totaux');
+  ok(!C.Search.run(items, '   ', ctx).active && C.Search.run(items, '', ctx).count === 0, 'recherche : texte vide = pas de recherche');
+
+  var st = C.Storage.memory(), R = new C.Reminder(st);
+  var real = { hasData: true, synced: false };
+  ok(!R.status('2026-12-27', real).due, 'rappel : rien tant que le compteur n\'a pas démarré');
+  R.touch('2026-11-01', true);
+  ok(!R.status('2026-11-20', real).due && R.status('2026-12-01', real).due && R.status('2026-12-01', real).never, 'rappel : dû après 30 jours sans sauvegarde');
+  ok(!R.status('2026-12-01', { hasData: false }).due && !R.status('2026-12-01', { hasData: true, synced: true }).due, 'rappel : pas dû sans vraies données ou avec la synchro');
+  R.snooze('2026-12-01');
+  ok(!R.status('2026-12-07', real).due && R.status('2026-12-08', real).due, 'rappel : « plus tard » repousse de 7 jours');
+  R.markBackup('2026-12-08');
+  ok(!R.status('2026-12-30', real).due && R.status('2026-12-30', real).days === 22 && !R.status('2026-12-30', real).never, 'rappel : une sauvegarde remet le compteur à zéro');
+  ok(R.setEvery(15) && R.status('2026-12-30', real).due && !R.setEvery(7), 'rappel : fréquence au choix (7 jours refusé)');
+  ok(R.setEvery(0) && !R.status('2027-06-01', real).due, 'rappel : « jamais »');
+  var R2 = new C.Reminder(st);
+  ok(R2.get().lastBackup === '2026-12-08' && R2.get().every === 0, 'rappel : retenu après rechargement');
+  ok(JSON.stringify(C.Backup.PARTS).indexOf('rappel') < 0, 'rappel : absent de la sauvegarde');
+})();
 
 /* ---------- Ledger ---------- */
 var NOW = new Date(2026, 10, 15);   // novembre 2026
