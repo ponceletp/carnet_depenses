@@ -1,0 +1,407 @@
+/*
+ * themes.css : l'APPARENCE de l'application (couleurs, polices, formes, place du menu).
+ *
+ * Quatre apparences au choix (réglage « Apparence » dans « Mes comptes » ; le choix est gardé sur chaque appareil) :
+ *   ardoise (par défaut), encre, registre, chaleureux (l'ancien look).
+ * Chaque apparence existe en clair et en sombre. Tout est décidé par des variables : pour changer une couleur,
+ * modifiez sa valeur ci-dessous. La mise en page sur téléphone (barre d'onglets en bas) est commune à toutes.
+ * Ce fichier vient APRÈS style.css et en complète les règles.
+ */
+/* ===== ardoise ===== */
+:root:not([data-look]), :root[data-look="ardoise"] {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #e8ecf2;
+  --fg: #0f1a2b;
+  --muted: #55627a;
+  --line: #dfe4ec;
+  --accent: #1f4fd8;
+  --accent-fg: #ffffff;
+  --accent-soft: #e6edfc;
+  --ok: #0e7a4b;
+  --warn: #9a5a06;
+  --crit: #b42318;
+  --s2: #c2410c;
+  --nav-bg: #ffffff;
+  --nav-fg: #55627a;
+  --field-line: #cfd6e2;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --r-card: 12px;
+  --r-card-s: 10px;
+  --r-ctl: 8px;
+  --r-btn: 8px;
+  --r-icon: 8px;
+  --pad-panel: 18px 20px;
+  --shadow: 0 1px 2px rgba(15, 26, 43, 0.05);
+  --h1-size: 1.35rem;
+  --h1-weight: 700;
+  --total-size: 2.1rem;
+  --bal-size: 1.45rem;
+  --meter-h: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-look]):not([data-theme="light"]), :root[data-look="ardoise"]:not([data-theme="light"]) {
+    --bg: #0d1320;
+    --surface: #141c2e;
+    --surface-2: #1d2740;
+    --fg: #e8edf7;
+    --muted: #9aa8c2;
+    --line: #26324d;
+    --accent: #7aa0ff;
+    --accent-fg: #0b1226;
+    --accent-soft: #1b2a57;
+    --ok: #4ade80;
+    --warn: #fbbf24;
+    --crit: #f87171;
+    --s2: #fb923c;
+    --nav-bg: #141c2e;
+    --nav-fg: #9aa8c2;
+    --field-line: #34435f;
+    color-scheme: dark;
+  }
+}
+:root:not([data-look])[data-theme="dark"], :root[data-look="ardoise"][data-theme="dark"] {
+  --bg: #0d1320;
+  --surface: #141c2e;
+  --surface-2: #1d2740;
+  --fg: #e8edf7;
+  --muted: #9aa8c2;
+  --line: #26324d;
+  --accent: #7aa0ff;
+  --accent-fg: #0b1226;
+  --accent-soft: #1b2a57;
+  --ok: #4ade80;
+  --warn: #fbbf24;
+  --crit: #f87171;
+  --s2: #fb923c;
+  --nav-bg: #141c2e;
+  --nav-fg: #9aa8c2;
+  --field-line: #34435f;
+  color-scheme: dark;
+}
+/* ===== encre ===== */
+:root[data-look="encre"] {
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --surface-2: #e6ebf2;
+  --fg: #0d1b2a;
+  --muted: #4a5b73;
+  --line: #dde3ed;
+  --accent: #0b7d71;
+  --accent-fg: #ffffff;
+  --accent-soft: #dff1ee;
+  --ok: #047857;
+  --warn: #9a5a06;
+  --crit: #b42318;
+  --s2: #2563eb;
+  --nav-bg: #0f1b33;
+  --nav-fg: #c7d2e6;
+  --field-line: #cdd6e3;
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --r-card: 14px;
+  --r-card-s: 12px;
+  --r-ctl: 10px;
+  --r-btn: 10px;
+  --r-icon: 10px;
+  --pad-panel: 18px 22px;
+  --shadow: 0 1px 3px rgba(13, 27, 42, 0.06);
+  --h1-size: 1.5rem;
+  --h1-weight: 800;
+  --total-size: 2.2rem;
+  --bal-size: 1.5rem;
+  --meter-h: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look="encre"]:not([data-theme="light"]) {
+    --bg: #0a1322;
+    --surface: #101c33;
+    --surface-2: #1a2a4a;
+    --fg: #e6edf7;
+    --muted: #9fb0cc;
+    --line: #223356;
+    --accent: #2dd4bf;
+    --accent-fg: #04201c;
+    --accent-soft: #123b3a;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --crit: #f87171;
+    --s2: #60a5fa;
+    --nav-bg: #070e1c;
+    --nav-fg: #9fb0cc;
+    --field-line: #2f4470;
+    color-scheme: dark;
+  }
+}
+:root[data-look="encre"][data-theme="dark"] {
+  --bg: #0a1322;
+  --surface: #101c33;
+  --surface-2: #1a2a4a;
+  --fg: #e6edf7;
+  --muted: #9fb0cc;
+  --line: #223356;
+  --accent: #2dd4bf;
+  --accent-fg: #04201c;
+  --accent-soft: #123b3a;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --crit: #f87171;
+  --s2: #60a5fa;
+  --nav-bg: #070e1c;
+  --nav-fg: #9fb0cc;
+  --field-line: #2f4470;
+  color-scheme: dark;
+}
+/* ===== registre ===== */
+:root[data-look="registre"] {
+  --bg: #f7f8f6;
+  --surface: #ffffff;
+  --surface-2: #eef1ec;
+  --fg: #17201b;
+  --muted: #4b5a52;
+  --line: #dfe3dc;
+  --accent: #0f6b4f;
+  --accent-fg: #ffffff;
+  --accent-soft: #dcece5;
+  --ok: #0f6b4f;
+  --warn: #8a5a00;
+  --crit: #b42318;
+  --s2: #1e40af;
+  --nav-bg: #ffffff;
+  --nav-fg: #4b5a52;
+  --field-line: #bcc5ba;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --r-card: 6px;
+  --r-card-s: 4px;
+  --r-ctl: 4px;
+  --r-btn: 4px;
+  --r-icon: 4px;
+  --pad-panel: 16px 18px;
+  --shadow: none;
+  --h1-size: 1.2rem;
+  --h1-weight: 700;
+  --total-size: 2rem;
+  --bal-size: 1.35rem;
+  --meter-h: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look="registre"]:not([data-theme="light"]) {
+    --bg: #0e1411;
+    --surface: #151e19;
+    --surface-2: #1e2a23;
+    --fg: #e6ede8;
+    --muted: #9db0a5;
+    --line: #2a3a31;
+    --accent: #4fd6a0;
+    --accent-fg: #05140d;
+    --accent-soft: #17382b;
+    --ok: #4fd6a0;
+    --warn: #fbbf24;
+    --crit: #f87171;
+    --s2: #8aa8ff;
+    --nav-bg: #151e19;
+    --nav-fg: #9db0a5;
+    --field-line: #3a4d42;
+    color-scheme: dark;
+  }
+}
+:root[data-look="registre"][data-theme="dark"] {
+  --bg: #0e1411;
+  --surface: #151e19;
+  --surface-2: #1e2a23;
+  --fg: #e6ede8;
+  --muted: #9db0a5;
+  --line: #2a3a31;
+  --accent: #4fd6a0;
+  --accent-fg: #05140d;
+  --accent-soft: #17382b;
+  --ok: #4fd6a0;
+  --warn: #fbbf24;
+  --crit: #f87171;
+  --s2: #8aa8ff;
+  --nav-bg: #151e19;
+  --nav-fg: #9db0a5;
+  --field-line: #3a4d42;
+  color-scheme: dark;
+}
+/* ===== chaleureux ===== */
+:root[data-look="chaleureux"] {
+  --bg: #f7f1e6;
+  --surface: #fffaf0;
+  --surface-2: #eadfc9;
+  --fg: #2f2a22;
+  --muted: #5b5242;
+  --line: #ddd0b8;
+  --accent: #a8431f;
+  --accent-fg: #fffaf0;
+  --accent-soft: #f1dccd;
+  --ok: #2f7a4d;
+  --warn: #a8610a;
+  --crit: #b3261e;
+  --s2: #2f6f8f;
+  --nav-bg: #f7f1e6;
+  --nav-fg: #5b5242;
+  --field-line: #d2c4aa;
+  --font-body: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Fraunces", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --r-card: 22px;
+  --r-card-s: 16px;
+  --r-ctl: 12px;
+  --r-btn: 99px;
+  --r-icon: 50%;
+  --pad-panel: 22px 24px;
+  --shadow: none;
+  --h1-size: 1.9rem;
+  --h1-weight: 700;
+  --total-size: 2.8rem;
+  --bal-size: 1.75rem;
+  --meter-h: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look="chaleureux"]:not([data-theme="light"]) {
+    --bg: #1d1814;
+    --surface: #272019;
+    --surface-2: #342b21;
+    --fg: #f1e8d8;
+    --muted: #b8aa92;
+    --line: #43382b;
+    --accent: #e08a5c;
+    --accent-fg: #1d1208;
+    --accent-soft: #4a2c1d;
+    --ok: #7fcf9b;
+    --warn: #e5a14a;
+    --crit: #f08a82;
+    --s2: #6fb4d6;
+    --nav-bg: #1d1814;
+    --nav-fg: #b8aa92;
+    --field-line: #5a4c3a;
+    color-scheme: dark;
+  }
+}
+:root[data-look="chaleureux"][data-theme="dark"] {
+  --bg: #1d1814;
+  --surface: #272019;
+  --surface-2: #342b21;
+  --fg: #f1e8d8;
+  --muted: #b8aa92;
+  --line: #43382b;
+  --accent: #e08a5c;
+  --accent-fg: #1d1208;
+  --accent-soft: #4a2c1d;
+  --ok: #7fcf9b;
+  --warn: #e5a14a;
+  --crit: #f08a82;
+  --s2: #6fb4d6;
+  --nav-bg: #1d1814;
+  --nav-fg: #b8aa92;
+  --field-line: #5a4c3a;
+  color-scheme: dark;
+}
+
+/* ===== Forme commune, pilotée par les variables ===== */
+body { font-family: var(--font-body); }
+h1, h2 { font-family: var(--font-display); }
+h1 { font-size: var(--h1-size); font-weight: var(--h1-weight); }
+.panel { border-radius: var(--r-card); padding: var(--pad-panel); box-shadow: var(--shadow); }
+.acc { border-radius: var(--r-card-s); background: var(--surface); }
+input, select, textarea { border-radius: var(--r-ctl); background: var(--surface); border-color: var(--field-line); }
+.btn, .seg span, details.pick > summary, .subnav, .subtab { border-radius: var(--r-btn); }
+.seg span { background: var(--surface); }
+.iconbtn { width: 38px; height: 38px; border-radius: var(--r-icon); background: var(--surface); }
+.banner, .callout { border-radius: var(--r-card-s); }
+.total .v { font-size: var(--total-size); font-family: var(--font-display); }
+.acc .bal { font-size: var(--bal-size); font-family: var(--font-display); }
+.meter { height: var(--meter-h); }
+.monthnav .label { font-family: var(--font-display); }
+.real-list label, .catlist .cat { border-radius: var(--r-card-s); }
+.tab .ico { display: none; width: 22px; height: 22px; flex: none; }
+.tab .lbl-s { display: none; }
+.tab { font-family: var(--font-body); }
+
+/* ===== Ardoise : onglets soulignés dans une barre blanche ===== */
+:root:not([data-look]) .tabs, :root[data-look="ardoise"] .tabs { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 0 10px; gap: 2px; flex-wrap: nowrap; overflow-x: auto; }
+:root:not([data-look]) .tab, :root[data-look="ardoise"] .tab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin: 0; padding: 14px 14px; background: none; }
+:root:not([data-look]) .tab:hover, :root[data-look="ardoise"] .tab:hover { background: none; color: var(--fg); }
+:root:not([data-look]) .tab[aria-selected="true"], :root[data-look="ardoise"] .tab[aria-selected="true"] { background: none; color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+/* ===== Registre : bandeau coloré (titre + onglets) ===== */
+:root[data-look="registre"] .top { background: var(--accent); color: var(--accent-fg); padding: 12px 18px; border-radius: var(--r-card); }
+:root[data-look="registre"] .top h1 { color: var(--accent-fg); }
+:root[data-look="registre"] .top .iconbtn { background: transparent; color: var(--accent-fg); border-color: rgba(255, 255, 255, 0.55); }
+:root[data-look="registre"] .top .iconbtn:hover { background: rgba(255, 255, 255, 0.16); }
+:root[data-look="registre"] .tab { border: 0; border-radius: var(--r-btn); margin: 0; padding: 10px 14px; background: none; }
+@media (min-width: 721px) {
+  :root[data-look="registre"] .top { border-radius: var(--r-card) var(--r-card) 0 0; }
+  :root[data-look="registre"] .tabs { margin-top: -16px; background: var(--accent); border: 0; border-radius: 0 0 var(--r-card) var(--r-card); padding: 0 10px 8px; gap: 2px; flex-wrap: wrap; overflow: visible; }
+  :root[data-look="registre"] .tab { color: rgba(255, 255, 255, 0.86); }
+  :root[data-look="registre"] .tab:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+  :root[data-look="registre"] .tab[aria-selected="true"] { background: rgba(255, 255, 255, 0.2); color: #fff; font-weight: 600; }
+}
+:root[data-look="registre"] .row { padding: 9px 0; }
+:root[data-look="registre"] .day { font-weight: 600; letter-spacing: 0.04em; }
+
+/* ===== Chaleureux : onglets en pastilles ===== */
+:root[data-look="chaleureux"] .tabs { gap: 8px; border-bottom: 0; flex-wrap: wrap; overflow-x: visible; }
+:root[data-look="chaleureux"] .tab { border: 1px solid var(--line); border-radius: 99px; margin-bottom: 0; padding: 9px 18px; background: none; }
+:root[data-look="chaleureux"] .tab:hover { background: var(--surface); }
+:root[data-look="chaleureux"] .tab[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+:root[data-look="chaleureux"] .acc .name { color: var(--accent); }
+:root[data-look="chaleureux"] .monthnav .label { font-size: 1.1rem; font-weight: 500; min-width: 11ch; }
+
+/* ===== Encre : menu latéral foncé sur grand écran ===== */
+:root[data-look="encre"] .tabs { background: var(--nav-bg); border: 0; border-radius: var(--r-card); padding: 6px; gap: 4px; flex-wrap: wrap; overflow: visible; }
+:root[data-look="encre"] .tab { border: 0; border-radius: var(--r-btn); margin: 0; padding: 9px 14px; color: var(--nav-fg); background: none; display: flex; align-items: center; gap: 10px; }
+:root[data-look="encre"] .tab:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+:root[data-look="encre"] .tab[aria-selected="true"] { background: rgba(255, 255, 255, 0.14); color: #fff; font-weight: 600; }
+@media (min-width: 900px) {
+  :root[data-look="encre"] body { padding: 0; }
+  :root[data-look="encre"] .wrap { max-width: none; margin: 0; display: grid; grid-template-columns: 236px minmax(0, 1fr); column-gap: 0; row-gap: 16px; align-content: start; }
+  :root[data-look="encre"] .wrap > * { grid-column: 2; margin-inline: 32px; max-width: 1080px; }
+  :root[data-look="encre"] .wrap > .top { margin-top: 24px; }
+  :root[data-look="encre"] .wrap > .view:last-of-type, :root[data-look="encre"] .wrap > section:last-child { margin-bottom: 40px; }
+  :root[data-look="encre"] .wrap > .tabs { grid-column: 1; grid-row: 1 / span 60; margin: 0; max-width: none; position: sticky; top: 0; align-self: start; height: 100vh; border-radius: 0; flex-direction: column; flex-wrap: nowrap; padding: 78px 14px 20px; gap: 4px; overflow-y: auto; }
+  :root[data-look="encre"] .tabs::before { content: "€  Carnet" / ""; position: absolute; top: 24px; left: 28px; font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; color: #fff; }
+  :root[data-look="encre"] .tabs { position: sticky; }
+  :root[data-look="encre"] .tab { height: 42px; padding: 0 12px; font-size: 0.95rem; }
+  :root[data-look="encre"] .tab .ico { display: block; }
+  :root[data-look="encre"] .tab.alert::after { margin-left: auto; }
+}
+
+/* ===== Téléphone : barre d'onglets fixe en bas (toutes les apparences) ===== */
+@media (max-width: 720px) {
+  body { padding-top: 12px; padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+  h1 { font-size: 1.25rem; }
+  .total .v { font-size: 2rem; }
+  .panel { padding: 16px; }
+  .wrap > .tabs, .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; margin: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border: 0; border-top: 1px solid var(--line); border-radius: 0; overflow: visible; box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06); }
+  .wrap > .tabs { height: auto; max-width: none; }
+  :root[data-look] .tabs, :root:not([data-look]) .tabs { position: fixed; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; margin: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border: 0; border-top: 1px solid var(--line); border-radius: 0; overflow: visible; height: auto; flex-direction: row; }
+  :root[data-look] .tabs::before { content: none; }
+  .tab, :root[data-look] .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; padding: 4px 0; border: 0; border-radius: 12px; margin: 0; background: none; color: var(--muted); font-size: 0.66rem; font-weight: 600; white-space: nowrap; }
+  .tab .ico, :root[data-look] .tab .ico { display: block; }
+  .tab .lbl { display: none; }
+  .tab .lbl-s { display: inline; }
+  .tab:hover, :root[data-look] .tab:hover { background: none; color: var(--muted); }
+  .tab[aria-selected="true"], :root[data-look] .tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 700; border: 0; }
+  .tab.alert::after { position: absolute; margin: 0; transform: translate(14px, -16px); }
+  .tab { position: relative; }
+  :root[data-look="registre"] .tab[aria-selected="true"] { border-top: 0; }
+  .toast { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+  .top { gap: 8px; }
+  .monthnav .label { min-width: 8ch; font-size: 1rem; }
+}
+
+/* ===== Réglage « Apparence » ===== */
+fieldset.looks { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+fieldset.looks legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+fieldset.looks { margin: 12px 0; }
+.look { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-card-s); background: var(--surface); cursor: pointer; }
+.look input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.look:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.look:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.look .sw { display: flex; height: 26px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+.look .sw i { flex: 1; }
+.look .nm { font-weight: 600; }
+.look .ds { font-size: 0.8rem; color: var(--muted); }

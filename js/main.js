@@ -31,6 +31,7 @@
   var recurring = new C.Recurring(stores.recurring);
   var budgets = new C.Budgets(stores.budgets);
   var syncState = C.Storage.local('carnet-synchro-v1');      // réglages de synchronisation : SUR CET APPAREIL seulement, jamais dans la sauvegarde
+  var appearance = new C.Appearance(C.Storage.local('carnet-apparence-v1'));   // look choisi : SUR CET APPAREIL seulement, jamais dans la sauvegarde
   var backup = new C.Backup(stores);          // sauvegarde complète : lit et remet en place tous les stockages
 
   /* 2. Vues. */
@@ -43,6 +44,7 @@
   var trackingView = new C.TrackingView();
   var sharedView = new C.SharedView();
   var syncView = new C.SyncView();
+  var appearanceView = new C.AppearanceView();
   var tabs = new C.TabsView();
 
   /* 3. Contrôleurs : ils relient chaque vue à son modèle, puis démarrent. */
@@ -63,6 +65,9 @@
 
   var importController = new C.ImportController(ledger, importView);   // relevés de banque (CSV) → opérations
 
+  var appearanceController = new C.AppearanceController(appearance, appearanceView);   // look et mode clair / sombre
+
+  appearanceController.start();
   budgetController.start();
   simulationController.start();
   investController.start();

@@ -4,7 +4,7 @@ var root = path.join(__dirname, '..', 'js') + path.sep;
 var webcrypto = require('crypto').webcrypto;
 var ctx = vm.createContext({ crypto: webcrypto, TextEncoder: TextEncoder, TextDecoder: TextDecoder, Uint8Array: Uint8Array, btoa: btoa, atob: atob, Promise: Promise, setTimeout: setTimeout, console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/csvimport.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/csvimport.js', 'model/appearance.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -13,6 +13,22 @@ console.log('couches chargées sans document ni window :', Object.keys(C).join('
 var fails = 0;
 function ok(c, m) { if (!c) { fails++; console.log('ÉCHEC', m); } else console.log('ok  ', m); }
 function near(a, b, t) { return Math.abs(a - b) <= (t || 1e-6); }
+
+/* ---------- Apparence (propre à l'appareil) ---------- */
+(function () {
+  var st = C.Storage.memory();
+  var A = new C.Appearance(st), n = 0; A.onChange(function () { n++; });
+  ok(A.get().look === 'ardoise' && A.get().mode === 'auto', 'apparence : Ardoise et mode automatique par défaut');
+  ok(A.looks().length === 4 && A.info('encre').name === 'Encre', 'apparence : 4 looks disponibles');
+  ok(A.set({ look: 'registre' }) && A.get().look === 'registre' && A.get().mode === 'auto' && n === 1, 'apparence : changer le look garde le mode');
+  ok(A.set({ mode: 'dark' }) && A.get().mode === 'dark', 'apparence : changer le mode garde le look');
+  ok(!A.set({ look: 'inconnu' }) && !A.set({ mode: 'rose' }) && A.get().look === 'registre' && A.get().mode === 'dark', 'apparence : valeur inconnue refusée');
+  var B = new C.Appearance(st);
+  ok(B.get().look === 'registre' && B.get().mode === 'dark', 'apparence : retrouvée après rechargement');
+  var D = new C.Appearance(C.Storage.memory({ look: 'x', mode: 'y' }));
+  ok(D.get().look === 'ardoise' && D.get().mode === 'auto', 'apparence : données abîmées → valeurs par défaut');
+  ok(C.Backup.PARTS.indexOf('appearance') < 0 && JSON.stringify(C.Backup.PARTS).indexOf('apparence') < 0, 'apparence : absente de la sauvegarde');
+})();
 
 /* ---------- Ledger ---------- */
 var NOW = new Date(2026, 10, 15);   // novembre 2026

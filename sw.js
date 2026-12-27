@@ -10,7 +10,7 @@
  * Si vous ajoutez un fichier à l'application (un script, une image…), ajoutez-le aussi à la liste ASSETS :
  * « npm test » vous préviendra si la liste et index.html ne correspondent plus.
  */
-var CACHE = 'carnet-v1';
+var CACHE = 'carnet-v2';
 var ASSETS = [
   './',
   'index.html',
@@ -20,6 +20,7 @@ var ASSETS = [
   'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png',
   'css/style.css',
+  'css/themes.css',
   'js/util.js',
   'js/model/storage.js',
   'js/model/ledger.js',
@@ -62,6 +63,9 @@ var ASSETS = [
   'js/controller/shared-controller.js',
   'js/controller/sync-controller.js',
   'js/pwa.js',
+  'js/model/appearance.js',
+  'js/view/appearance-view.js',
+  'js/controller/appearance-controller.js',
   'js/main.js'
 ];
 var FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
