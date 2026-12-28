@@ -116,11 +116,13 @@
             shares: e.shares || null, price: e.shares ? e.amount / e.shares : null,
             accountAmount: e.accountAmount || null,
             fees: e.accountAmount ? (e.type === 'deposit' ? e.accountAmount - e.amount : e.amount - e.accountAmount) : 0,
+            check: !!e.check,
             canEditAccount: !!item && e.type !== 'value',
             amountEdit: ui.amountEdit && ui.amountEdit.id === e.id ? ui.amountEdit : null,
             sharesEdit: ui.sharesEdit && ui.sharesEdit.id === e.id ? ui.sharesEdit : null
           };
         }),
+        checkCount: holdings.entries().filter(function (e) { return e.check; }).length,
         rowsEmpty: rows.length ? null : ui.filter ? 'filter' : 'none'
       };
     }
@@ -156,7 +158,7 @@
         ui.formType = raw.type; ui.formHolding = raw.holdingId; ui.formAccount = raw.accountId;
         var isValue = raw.type === 'value';
         var amount = U.parseCents(raw.amount, { allowZero: isValue });
-        var fields = { holdingId: raw.holdingId, type: raw.type, date: raw.date, amount: amount };
+        var fields = { holdingId: raw.holdingId, type: raw.type, date: raw.date, amount: amount, check: !!raw.check };
         if (!isValue) {
           fields.shares = readShares(raw.shares);
           var typed = String(raw.accountAmount || '').trim();
@@ -223,6 +225,8 @@
         ui.lastUndo = { holdings: receipt, ledger: ledgerReceipts };
         view.showToast('Placement supprimé' + (ledgerReceipts.length ? ', avec ' + ledgerReceipts.length + ' mouvement(s) de compte' : ''));
       },
+
+      onToggleCheck: function (id, on) { holdings.setEntryCheck(id, on); },
 
       onDeleteEntry: function (id) {
         var e = holdings.entry(id);

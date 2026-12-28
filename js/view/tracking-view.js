@@ -56,7 +56,8 @@
     function readEntryForm() {
       return {
         type: currentType(), holdingId: $('t-holding').value, date: $('t-entry-date').value,
-        amount: $('t-amount').value, shares: $('t-shares').value, accountAmount: $('t-account-amount').value, accountId: $('t-account').value
+        amount: $('t-amount').value, shares: $('t-shares').value, accountAmount: $('t-account-amount').value, accountId: $('t-account').value,
+        check: $('t-check').checked
       };
     }
 
@@ -104,7 +105,7 @@
         f.accountId);
     }
     function setEntryError(msg) { $('t-err').textContent = msg; }
-    function afterEntryAdded() { $('t-amount').value = ''; $('t-shares').value = ''; $('t-account-amount').value = ''; $('t-amount').focus(); }
+    function afterEntryAdded() { $('t-amount').value = ''; $('t-shares').value = ''; $('t-account-amount').value = ''; $('t-check').checked = false; $('t-amount').focus(); }
     function setHoldingError(msg) { $('t-holding-err').textContent = msg; }
     function afterHoldingAdded() { $('t-holding-name').value = ''; $('t-holding-kind').value = ''; $('t-holding-lock').value = ''; }
     function setDates(summaryDate, entryDate, maxDate) {
@@ -152,6 +153,7 @@
       renderBars(vm.cards);
       renderFilter(vm.filter);
       renderRows(vm.rows, vm.rowsEmpty);
+      renderCheckSum(vm.checkCount);
       $('t-evolution').hidden = !vm.hasHoldings;
     }
 
@@ -331,6 +333,9 @@
         f.selected);
     }
 
+    /* Compteur dans le titre de l'historique (replié, on voit quand même qu'il y a des lignes à vérifier). */
+    function renderCheckSum(n) { $('t-check-sum').textContent = n ? '⚑ ' + n + ' à vérifier' : ''; }
+
     function renderRows(rows, emptyReason) {
       var list = $('t-list');
       list.textContent = '';
@@ -338,9 +343,11 @@
         list.appendChild(el('li', 'empty', emptyReason === 'filter' ? 'Aucune opération pour ce placement.' : 'Aucune opération enregistrée.'));
       }
       rows.forEach(function (x) {
-        var li = el('li', 'row');
+        var li = el('li', 'row' + (x.check ? ' flagged' : ''));
         var what = el('div', 'what');
-        what.appendChild(el('span', '', TYPE_TEXT[x.type].row + ' · ' + x.holdingName));
+        var head = el('span', '', TYPE_TEXT[x.type].row + ' · ' + x.holdingName);
+        if (x.check) head.appendChild(el('span', 'tag verify', 'à vérifier'));
+        what.appendChild(head);
         var where = F.date(x.date);
         if (x.type !== 'value') {
           where += x.accountName ? ' · ' + (x.type === 'deposit' ? 'débité de ' : 'crédité sur ') + x.accountName
@@ -359,6 +366,12 @@
         del.setAttribute('aria-label', 'Supprimer ' + TYPE_TEXT[x.type].row.toLowerCase() + ' du ' + F.date(x.date));
         del.addEventListener('click', function () { h.onDeleteEntry(x.id); });
         var tools = el('span', 'tools');
+        var fl = el('button', 'del flag' + (x.check ? ' on' : ''), '⚑'); fl.type = 'button';
+        fl.setAttribute('aria-pressed', x.check ? 'true' : 'false');
+        fl.setAttribute('aria-label', (x.check ? 'Ne plus marquer « à vérifier » : ' : 'Marquer « à vérifier » : ') + TYPE_TEXT[x.type].row.toLowerCase() + ' du ' + F.date(x.date));
+        fl.setAttribute('title', x.check ? 'Retirer « à vérifier »' : 'Marquer « à vérifier »');
+        fl.addEventListener('click', function () { h.onToggleCheck(x.id, !x.check); });
+        tools.appendChild(fl);
         if (x.type !== 'value') {
           var ed = el('button', 'btn ghost small', 'Parts'); ed.type = 'button';
           ed.setAttribute('aria-label', (x.shares ? 'Modifier' : 'Ajouter') + ' le nombre de parts du ' + TYPE_TEXT[x.type].row.toLowerCase() + ' du ' + F.date(x.date));

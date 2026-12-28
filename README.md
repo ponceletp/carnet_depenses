@@ -160,3 +160,5 @@ Une opération datée d'après aujourd'hui est « à venir » : elle n'entre ni 
 ## Opérations « à vérifier »
 
 Une opération peut être marquée « à vérifier » (une erreur, un document manquant…) : case dans le formulaire ou drapeau ⚑ sur la ligne. Elle prend une teinte discrète et une étiquette ; le bouton « ⚑ À vérifier (N) » sous la recherche (ou la recherche `!` ou `vérifier`) les retrouve dans tous les mois. Le marquage voyage avec l'opération (sauvegarde, synchronisation).
+
+Même chose dans « Placements » : une ligne de l'historique (versement, retrait, relevé de valeur) peut être marquée « à vérifier » (case dans le formulaire ou drapeau ⚑ sur la ligne) ; un compteur apparaît dans le titre « Historique ». Pas de recherche dans cet onglet.

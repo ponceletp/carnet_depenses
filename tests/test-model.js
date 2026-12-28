@@ -143,6 +143,20 @@ function near(a, b, t) { return Math.abs(a - b) <= (t || 1e-6); }
   ok(ids('!') === '1' && ids('vérifier') === '1' && ids('à vérifier') === '1' && ids('! courses') === '1', 'à vérifier : retrouvé par la recherche (« ! » ou « vérifier »)');
 })();
 
+/* ---------- Placements : lignes « à vérifier » ---------- */
+(function () {
+  var Hh = new C.Holdings(C.Storage.memory(), new Date(2026, 10, 15));
+  var h = Hh.addHolding('ETF').holding;
+  var e1 = Hh.addEntry({ holdingId: h.id, type: 'deposit', date: '2026-10-01', amount: 10000, check: true }).entry;
+  var e2 = Hh.addEntry({ holdingId: h.id, type: 'deposit', date: '2026-10-02', amount: 10000 }).entry;
+  ok(e1.check === true && !('check' in e2), 'placements à vérifier : marqué à la création, absent sinon');
+  ok(Hh.setEntryCheck(e2.id, true).ok && Hh.entry(e2.id).check === true && Hh.setEntryCheck(e2.id, false).ok && !('check' in Hh.entry(e2.id)), 'placements à vérifier : se marque et se démarque');
+  ok(!Hh.setEntryCheck('nope', true).ok, 'placements à vérifier : ligne inconnue refusée');
+  var st = C.Storage.memory(); var Hx = new C.Holdings(st, new Date(2026, 10, 15)); var hx = Hx.addHolding('A').holding;
+  var ex = Hx.addEntry({ holdingId: hx.id, type: 'value', date: '2026-10-01', amount: 5000, check: true }).entry;
+  ok(new C.Holdings(st, new Date(2026, 10, 15)).entry(ex.id).check === true, 'placements à vérifier : retenu après rechargement');
+})();
+
 /* ---------- Ledger ---------- */
 var NOW = new Date(2026, 10, 15);   // novembre 2026
 var store = C.Storage.memory();

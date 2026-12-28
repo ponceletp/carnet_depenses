@@ -688,6 +688,7 @@
             <label class="field full" id="t-shares-field"><span id="t-shares-label">Nombre de parts achetées (facultatif)</span><input id="t-shares" class="num" type="text" inputmode="decimal" placeholder="ex. 4,25"></label>
             <label class="field full" id="t-account-field"><span id="t-account-label">Débiter le compte</span><select id="t-account"></select></label>
             <label class="field full" id="t-account-amount-field"><span id="t-account-amount-label">Montant prélevé du compte (€)</span><input id="t-account-amount" class="num" type="text" inputmode="decimal" placeholder="vide = même montant"></label>
+            <label class="check full"><input type="checkbox" id="t-check"><span>À vérifier plus tard (une erreur, un document manquant…)</span></label>
             <p class="note full" id="t-form-help"></p>
             <p class="err full" id="t-err" role="alert"></p>
             <button class="btn full" type="submit" id="t-submit">Ajouter le versement</button>
@@ -705,7 +706,7 @@
 
       <section class="panel" aria-label="Historique des placements">
         <details class="fold" open>
-        <summary><h2>Historique</h2></summary>
+        <summary><h2>Historique</h2><span class="sum" id="t-check-sum"></span></summary>
         <div class="filters">
           <div class="filter-group">
             <select id="t-filter" aria-label="Filtrer par placement"></select>

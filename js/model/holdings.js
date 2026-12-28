@@ -59,6 +59,7 @@
       if (typeof e.ledgerItemId === 'string') x.ledgerItemId = e.ledgerItemId;
       if (e.type !== 'value' && cleanShares(e.shares)) x.shares = cleanShares(e.shares);
       if (e.type !== 'value' && Number.isInteger(e.accountAmount) && e.accountAmount > 0 && e.accountAmount !== e.amount) x.accountAmount = e.accountAmount;
+      if (e.check === true) x.check = true;
       s.entries.push(x);
     });
     return s;
@@ -247,6 +248,7 @@
       if (typeof f.ledgerItemId === 'string') e.ledgerItemId = f.ledgerItemId;
       if (cleanShares(f.shares)) e.shares = cleanShares(f.shares);
       if (f.accountAmount && f.accountAmount !== f.amount) e.accountAmount = f.accountAmount;
+      if (f.check === true) e.check = true;
       state.entries.push(e);
       commit();
       return { ok: true, entry: copy(e) };
@@ -278,6 +280,16 @@
       return { ok: true };
     }
 
+    /* Marque (ou démarque) une ligne « à vérifier » : une erreur à corriger, un document manquant… */
+    function setEntryCheck(id, on) {
+      for (var i = 0; i < state.entries.length; i++) if (state.entries[i].id === id) {
+        if (on) state.entries[i].check = true; else delete state.entries[i].check;
+        commit();
+        return { ok: true };
+      }
+      return { ok: false, error: 'no-entry' };
+    }
+
     function removeEntry(id) {
       var i = state.entries.findIndex(function (e) { return e.id === id; });
       if (i < 0) return null;
@@ -303,7 +315,7 @@
       onChange: bus.on, today: today, usesLedgerItem: function (itemId) { return state.entries.some(function (e) { return e.ledgerItemId === itemId; }); }, realGain: realGain, setRealGain: setRealGain,
       holdings: holdings, holding: holding, entries: entries, entry: entry, summary: summary, series: series, forSimulation: forSimulation,
       addHolding: addHolding, updateHolding: updateHolding, setChartHidden: setChartHidden, setChartVisible: setChartVisible, removeHolding: removeHolding,
-      checkEntry: checkEntry, addEntry: addEntry, setShares: setShares, setAccountAmount: setAccountAmount, removeEntry: removeEntry, undo: undo
+      checkEntry: checkEntry, addEntry: addEntry, setShares: setShares, setAccountAmount: setAccountAmount, setEntryCheck: setEntryCheck, removeEntry: removeEntry, undo: undo
     };
   }
 
