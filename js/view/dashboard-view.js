@@ -29,6 +29,7 @@
       $('d-total').textContent = F.cents(w.total);
       $('d-sub').textContent = 'Comptes : ' + F.cents(w.accounts) + ' · Placements : ' + F.cents(w.placements);
       C.Charts.lines($('d-nw-chart'), {
+        zoom: true, focus: [1],       // l'échelle suit le patrimoine net ; « comptes seuls » peut sortir du cadre
         labels: w.points.map(function (p) { return F.shortMonth(p.date); }),
         series: [
           { values: w.points.map(function (p) { return p.accounts / 100; }), color: 'var(--s2)', dashed: true },

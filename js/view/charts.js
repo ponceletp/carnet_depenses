@@ -3,7 +3,7 @@
  * Les graphiques. Ils dessinent ce qu'on leur donne, rien de plus.
  *   stackedBars : barres empilées, partagé par « Simulation immobilière » (capital et intérêts)
  *                 et la simulation de « Placements » (montant versé et gains) ;
- *   lines       : courbes, pour le suivi réel des placements (valeur et montant versé).
+ *   lines       : courbes (patrimoine, valeur des placements). Option zoom : l'axe ne part pas de 0 mais un peu sous le minimum.
  */
 (function (root) {
   var C = root.Carnet = root.Carnet || {};
@@ -71,8 +71,22 @@
     opts.series.forEach(function (sr) { all = all.concat(sr.values); });
     var maxV = Math.max.apply(null, all.concat([0])), minV = Math.min.apply(null, all.concat([0]));
     /* Graduations « rondes » (1, 2, 2,5 ou 5 × 10^n) : 4 intervalles égaux au-dessus de 0 (et en dessous si besoin). */
-    var step = niceMax(Math.max(maxV, -minV) / 4);
-    var top = Math.max(step, Math.ceil(maxV / step) * step), bottom = minV < 0 ? Math.floor(minV / step) * step : 0;
+    var step, top, bottom;
+    if (opts.zoom) {
+      /* Échelle « zoomée » : l'axe ne part pas de 0 mais un peu sous le minimum, pour bien voir les variations. */
+      var basis = [];
+      opts.series.forEach(function (sr, i) { if (!opts.focus || opts.focus.indexOf(i) >= 0) basis = basis.concat(sr.values); });   // focus : courbes qui fixent l'échelle
+      var lo = Math.min.apply(null, basis), hi = Math.max.apply(null, basis), range = hi - lo;
+      if (range < Math.max(Math.abs(hi), 1) * 0.02) range = Math.max(Math.abs(hi) * 0.1, 10);   // courbe presque plate
+      step = niceMax((range * 1.3) / 4);
+      bottom = Math.floor((lo - range * 0.15) / step) * step;
+      if (lo >= 0 && bottom < 0) bottom = 0;
+      top = Math.ceil((hi + range * 0.1) / step) * step;
+      if (top <= bottom) top = bottom + step * 4;
+    } else {
+      step = niceMax(Math.max(maxV, -minV) / 4);
+      top = Math.max(step, Math.ceil(maxV / step) * step); bottom = minV < 0 ? Math.floor(minV / step) * step : 0;
+    }
     function axisText(v) {
       var a = Math.abs(v), t = a >= 1000 ? String(Math.round(a / 100) / 10).replace('.', ',') + ' k€' : Math.round(a) + ' €';
       return (v < 0 ? '−' : '') + t;
@@ -94,12 +108,16 @@
         s.appendChild(svg('text', { x: x(i), y: H - 8, 'text-anchor': i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle', style: 'fill: var(--muted); font-size: 11px' }, lab));
       }
     });
+    var clipId = 'clip' + Math.random().toString(36).slice(2, 8);
+    var defs = svg('defs'), cp = svg('clipPath', { id: clipId });
+    cp.appendChild(svg('rect', { x: L, y: T - 4, width: pw + 8, height: ph + 8 })); defs.appendChild(cp); s.appendChild(defs);
+    var outside = false;
     opts.series.forEach(function (sr) {
       var d = sr.values.map(function (v, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); }).join(' ');
-      s.appendChild(svg('path', { d: d, fill: 'none', style: 'stroke: ' + sr.color + '; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round' +
+      s.appendChild(svg('path', { d: d, fill: 'none', 'clip-path': 'url(#' + clipId + ')', style: 'stroke: ' + sr.color + '; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round' +
         (sr.dashed ? '; stroke-dasharray: 6 5' : '') }));
       if (n === 1 || n <= 24) {
-        sr.values.forEach(function (v, i) { s.appendChild(svg('circle', { cx: x(i), cy: y(v), r: 3, style: 'fill: ' + sr.color })); });
+        sr.values.forEach(function (v, i) { if (v < bottom || v > top) { outside = true; return; } s.appendChild(svg('circle', { cx: x(i), cy: y(v), r: 3, style: 'fill: ' + sr.color })); });
       }
     });
     /* Zones de survol invisibles, une par point : le texte d'aide donne toutes les valeurs de ce point. */
@@ -111,6 +129,7 @@
       s.appendChild(g);
     });
     host.appendChild(s);
+    if (opts.zoom && bottom !== 0) host.appendChild(el('p', 'note chart-note', 'L\'échelle verticale ne part pas de zéro, pour mieux voir les variations.' + (outside ? ' Une courbe trop éloignée sort du cadre ; survolez un point pour voir ses valeurs.' : '')));
   }
 
   C.Charts = { stackedBars: stackedBars, lines: lines };

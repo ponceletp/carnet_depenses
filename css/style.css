@@ -389,3 +389,4 @@ textarea#f-note { width: 100%; resize: vertical; font: inherit; padding: 8px 10p
   .row:has(> .tools) { grid-template-columns: minmax(0, 1fr) auto; }
   .row > .tools { grid-column: 1 / -1; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
 }
+.chart-note { margin-top: 6px; }

@@ -181,6 +181,7 @@
 
     function renderChart(points, someHidden, real) {
       C.Charts.lines($('t-chart'), {
+        zoom: true,
         labels: points.map(function (p) { return F.shortMonth(p.date); }),
         series: [
           { values: points.map(function (p) { return p.invested / 100; }), color: 'var(--s2)', dashed: true },
