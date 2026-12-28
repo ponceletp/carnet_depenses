@@ -27,7 +27,8 @@
 
     function renderWorth(w) {
       $('d-total').textContent = F.cents(w.total);
-      $('d-sub').textContent = 'Comptes : ' + F.cents(w.accounts) + ' · Placements : ' + F.cents(w.placements);
+      $('d-year-note').textContent = w.current ? '' : 'Patrimoine et courbe : situation au ' + F.date(w.date) + '.';
+      $('d-sub').textContent = (w.current ? '' : 'au ' + F.date(w.date) + ' · ') + 'Comptes : ' + F.cents(w.accounts) + ' · Placements : ' + F.cents(w.placements);
       C.Charts.lines($('d-nw-chart'), {
         zoom: true, focus: [1],       // l'échelle suit le patrimoine net ; « comptes seuls » peut sortir du cadre
         labels: w.points.map(function (p) { return F.shortMonth(p.date); }),
@@ -38,7 +39,7 @@
         tips: w.points.map(function (p) {
           return F.date(p.date) + ' : patrimoine ' + F.cents(p.total) + ' (comptes ' + F.cents(p.accounts) + ', placements ' + F.cents(p.placements) + ')';
         }),
-        ariaLabel: 'Évolution du patrimoine net sur les 12 derniers mois',
+        ariaLabel: 'Évolution du patrimoine net ' + (w.current ? 'sur les 12 derniers mois' : 'sur les 12 mois jusqu\'au ' + F.date(w.date)),
         emptyText: 'Pas encore de données.'
       });
     }

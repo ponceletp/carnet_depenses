@@ -331,6 +331,8 @@ var DB = new C.Dashboard(dl, dh, dbud, DN);
 var nw = DB.netWorth();
 ok(nw.accounts === 100000 + 50000 + 300000 - 40000 - 35000 - 12000 - 5000 && nw.placements === 110000 && nw.total === nw.accounts + nw.placements, 'patrimoine net = comptes (virements neutres) + placements : ' + nw.total);
 ok(DB.netWorth('2026-10-31').accounts === 150000 - 5000, 'patrimoine à une date passée (octobre)');
+ok(DB.yearEndDate(2026) === '2026-12-20' && DB.yearEndDate(2025) === '2025-12-31' && DB.yearEndDate(2027) === '2026-12-20', 'tableau de bord : date de référence d\'une année');
+ok(DB.netWorth(DB.yearEndDate(2025)).total === 0 + DB.netWorth('2025-12-31').total, 'tableau de bord : patrimoine à la fin d\'une année passée');
 var nws = DB.netWorthSeries(3);
 ok(nws.length === 3 && nws[0].month === '2026-10' && nws[2].month === '2026-12' && nws[2].date === '2026-12-20' && nws[1].date === '2026-11-30', 'évolution sur 3 mois, le mois en cours s\'arrête à aujourd\'hui');
 ok(nws[2].total === nw.total, 'le dernier point = le patrimoine d\'aujourd\'hui');

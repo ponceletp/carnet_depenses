@@ -51,6 +51,12 @@
       return out;
     }
 
+    /* Date de référence d'une année : aujourd'hui pour l'année en cours (ou à venir), sinon le 31 décembre de cette année. */
+    function yearEndDate(y) {
+      var t = today();
+      return String(y) >= t.slice(0, 4) ? t : y + '-12-31';
+    }
+
     /* Une année : 12 mois (revenus, dépenses, solde), totaux, répartition par catégorie, taux d'épargne. */
     function year(y) {
       var months = [], byCat = {}, income = 0, expense = 0;
@@ -97,7 +103,7 @@
     /* Seulement ceux à surveiller (80 % atteints ou dépassés). */
     function alerts(month) { return budgetStatus(month).filter(function (b) { return b.status !== 'ok'; }); }
 
-    return { today: today, netWorth: netWorth, netWorthSeries: netWorthSeries, year: year, years: years, budgetStatus: budgetStatus, alerts: alerts };
+    return { today: today, netWorth: netWorth, netWorthSeries: netWorthSeries, year: year, yearEndDate: yearEndDate, years: years, budgetStatus: budgetStatus, alerts: alerts };
   }
 
   C.Dashboard = Dashboard;

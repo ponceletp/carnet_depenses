@@ -416,3 +416,7 @@ details.fold > summary h3 { margin: 0; font-size: 1rem; }
 #t-monthly .bars .empty { color: var(--muted); font-size: 0.8rem; display: block; }
 #t-monthly .pos { color: var(--ok, inherit); }
 #t-monthly .neg { color: var(--crit); }
+
+/* Choix de l'année en tête du tableau de bord */
+.dash-year { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 10px; }
+.dash-year .note { margin: 0; }

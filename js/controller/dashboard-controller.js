@@ -21,7 +21,9 @@
       var years = dashboard.years();
       if (years.indexOf(ui.year) < 0) years.push(ui.year);
       var y = dashboard.year(ui.year); y.years = years.sort().reverse();
-      var w = dashboard.netWorth(); w.points = dashboard.netWorthSeries(12);
+      var ref = dashboard.yearEndDate(ui.year);   // patrimoine à la fin de l'année choisie (aujourd'hui pour l'année en cours)
+      var w = dashboard.netWorth(ref); w.points = dashboard.netWorthSeries(12, ref.slice(0, 7));
+      w.current = ref === dashboard.today();
       var rows = dashboard.budgetStatus(ui.month);
       return {
         worth: w, year: y,
