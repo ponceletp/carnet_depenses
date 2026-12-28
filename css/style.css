@@ -397,3 +397,14 @@ details.fold > summary h3 { margin: 0; font-size: 1rem; }
 .row.planned .what, .row.planned .amt { opacity: 0.78; }
 .tag.soon { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 #planned-line { margin-top: 6px; }
+
+/* Opérations « à vérifier » : une teinte discrète et un liseré, pour les repérer sans crier */
+.row.flagged { background: color-mix(in srgb, var(--warn) 9%, transparent); box-shadow: inset 3px 0 0 var(--warn); padding-inline: 10px; margin-inline: -10px; border-radius: 4px; }
+.tag.verify { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); font-weight: 600; }
+.row .del.flag { font-size: 0.95rem; opacity: 0.55; }
+.row .del.flag.on, .row .del.flag:hover { opacity: 1; color: var(--warn); }
+#check-chip { margin-top: 6px; }
+.row.ledger { grid-template-columns: minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto; column-gap: 4px; }
+.row.ledger .amt { margin-right: 8px; }
+#f-check-box { justify-content: flex-start; }
+#f-check-box input { width: 18px; height: 18px; flex: none; padding: 0; margin: 0; }

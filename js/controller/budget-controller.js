@@ -102,7 +102,7 @@
       var from = ledger.account(x.accountId), to = x.toAccountId ? ledger.account(x.toAccountId) : null;
       return {
         id: x.id, date: x.date, label: x.label, category: x.cat, type: x.type, amount: x.amount, example: !!x.ex,
-        note: x.note || '', hasPhoto: receipts.has(x.id), planned: ledger.isPlanned(x),
+        note: x.note || '', hasPhoto: receipts.has(x.id), planned: ledger.isPlanned(x), check: !!x.check,
         fromName: from ? from.name : null, toName: to ? to.name : null,
         editable: !Ledger.isInvestment(x) && !isLinked(x.id)
       };
@@ -134,6 +134,7 @@
       return {
         display: ui.display,
         search: search,
+        checkCount: ledger.items().filter(function (x) { return x.check; }).length,
         reminder: { due: rem.due, days: rem.days, never: rem.never, every: reminder.get().every, last: reminder.get().lastBackup },
         dayBars: ui.display === 'chart' && !search.active ? dayBars(rows.filter(function (x) { return !ledger.isPlanned(x); })) : [],
         monthLabel: C.Format.month(ui.month),
@@ -246,7 +247,7 @@
         view.setItemError('');
         view.fillItemForm({
           date: x.date, amount: U.centsText(x.amount), accountId: x.accountId, toAccountId: x.toAccountId || '',
-          category: x.type === 'transfer' ? '' : x.cat, label: x.label, note: x.note || '', hasPhoto: receipts.has(x.id)
+          category: x.type === 'transfer' ? '' : x.cat, label: x.label, note: x.note || '', hasPhoto: receipts.has(x.id), check: !!x.check
         });
       },
       onCancelEdit: function () {
@@ -279,7 +280,7 @@
         if (ui.editItemId) {
           var upd = ledger.updateItem(ui.editItemId, {
             date: raw.date, amount: U.parseCents(raw.amount),
-            accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note
+            accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note, check: raw.check
           });
           if (!upd.ok) { view.setItemError(MESSAGES[upd.error]); return; }
           view.setItemError('');
@@ -291,7 +292,7 @@
         }
         var res = ledger.addItem({
           type: raw.type, date: raw.date, amount: U.parseCents(raw.amount),
-          accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note
+          accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note, check: raw.check
         });
         if (!res.ok) { view.setItemError(MESSAGES[res.error]); return; }
         view.setItemError('');
@@ -370,6 +371,7 @@
       onBackupDone: function () { reminder.markBackup(U.todayISO()); render(); },
       onBackupLater: function () { reminder.snooze(U.todayISO()); render(); },
       onBackupEvery: function (n) { reminder.setEvery(n); render(); },
+      onToggleCheck: function (id, on) { ledger.setItemCheck(id, on); },
       onDateInput: function () { view.showFutureHint(ledger.today()); },
       onSearch: function (text) { ui.search = String(text || '').slice(0, 100); render(); },
 

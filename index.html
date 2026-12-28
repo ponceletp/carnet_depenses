@@ -130,6 +130,7 @@
             </div>
             <p class="note" id="f-photo-status">La photo est réduite et reste sur cet appareil (elle n'est pas dans la sauvegarde ni la synchronisation).</p>
           </div>
+          <label class="check full" id="f-check-box"><input type="checkbox" id="f-check"><span>À vérifier plus tard (une erreur, un document manquant…)</span></label>
           <p class="note full" id="f-future" hidden>Date à venir : l'opération sera comptée (solde, dépenses du mois, budget) à partir de ce jour-là, pas avant.</p>
           <p class="err full" id="f-err" role="alert"></p>
           <button class="btn full" type="submit" id="f-submit">Ajouter la dépense</button>
@@ -241,9 +242,10 @@
       <div class="searchbar">
         <input id="search" type="search" autocomplete="off" aria-label="Rechercher dans toutes les opérations" placeholder="Rechercher : essence, >100, 2026-11…">
         <details class="searchhelp"><summary>Aide</summary>
-          <p class="note">Tapez un ou plusieurs mots (description, note, catégorie, compte), un montant avec un signe (<strong>&gt;100</strong>, <strong>&lt;=50</strong>, <strong>=12,50</strong>) ou une période (<strong>2026</strong>, <strong>2026-11</strong>). Toutes les conditions doivent être vraies. La recherche porte sur tous les mois.</p>
+          <p class="note">Tapez un ou plusieurs mots (description, note, catégorie, compte), un montant avec un signe (<strong>&gt;100</strong>, <strong>&lt;=50</strong>, <strong>=12,50</strong>) une période (<strong>2026</strong>, <strong>2026-11</strong>) ou <strong>!</strong> pour les opérations « à vérifier ». Toutes les conditions doivent être vraies. La recherche porte sur tous les mois.</p>
         </details>
         <p class="note" id="search-info" role="status" hidden></p>
+        <button class="btn ghost small" id="check-chip" type="button" hidden></button>
       </div>
       <fieldset class="seg two display" id="display-seg">
         <legend>Affichage</legend>

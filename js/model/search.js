@@ -5,6 +5,7 @@
  *   - des mots : « essence », « delhaize » (sans tenir compte des majuscules ni des accents) ; ils sont cherchés dans la description,
  *     la note, la catégorie et le nom des comptes ;
  *   - un montant avec un signe : « >100 », « <=50 », « =12,50 » (en euros) ; un nombre seul (« 12,50 ») cherche ce montant exact ;
+ *   - « ! » ou « verifier » : les opérations marquées « à vérifier » ;
  *   - une période : « 2026 » (l'année) ou « 2026-11 » (le mois) ou « 2026-11-15 » (le jour).
  * Le modèle ne touche pas à l'affichage ; il ne fait que filtrer des opérations.
  */
@@ -24,6 +25,7 @@
     });
     q.split(/\s+/).forEach(function (tok) {
       if (!tok) return;
+      if (tok === '!') { p.words.push('a verifier'); return; }
       if (/^\d{4}(-\d{2}){0,2}$/.test(tok) && /^(19|20)/.test(tok)) { p.dates.push(tok); return; }
       if (/^\d+([.,]\d{1,2})?€?$/.test(tok)) {
         var c = U.parseCents(tok, { allowZero: true });
@@ -44,7 +46,7 @@
   function matches(item, p, ctx) {
     if (p.empty) return true;
     var names = ctx && ctx.accountName ? plain(ctx.accountName(item.accountId) + ' ' + (item.toAccountId ? ctx.accountName(item.toAccountId) : '')) : '';
-    var hay = plain([item.label, item.note, item.cat].join(' ')) + ' ' + names;
+    var hay = plain([item.label, item.note, item.cat].join(' ')) + ' ' + names + (item.check ? ' a verifier verifier' : '');
     var ok = p.words.every(function (w) { return hay.indexOf(w) >= 0; });
     ok = ok && p.amounts.every(function (a) { return compare(a.op, item.amount, a.cents); });
     ok = ok && p.dates.every(function (d) { return String(item.date).indexOf(d) === 0; });

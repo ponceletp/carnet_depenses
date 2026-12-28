@@ -125,6 +125,24 @@ function near(a, b, t) { return Math.abs(a - b) <= (t || 1e-6); }
   ok(L.balance(a.id) === 95000 && add('2026-11-15', 1000, 'expense').ok && L.balance(a.id) === 94000, 'à venir : une opération d\'aujourd\'hui compte tout de suite');
 })();
 
+/* ---------- Opérations « à vérifier » ---------- */
+(function () {
+  var L = new C.Ledger(C.Storage.memory(), new Date(2026, 10, 15)); L.clearExamples();
+  var a = L.addAccount('Courant', 0).account;
+  function f(extra) { var o = { type: 'expense', date: '2026-11-10', amount: 1000, accountId: a.id, category: 'Courses', label: 'Ticket' }; for (var k in extra) o[k] = extra[k]; return o; }
+  var r1 = L.addItem(f({ check: true })), r2 = L.addItem(f({ label: 'Normal' }));
+  ok(r1.item.check === true && !('check' in r2.item), 'à vérifier : marqué à la création, absent sinon');
+  ok(L.setItemCheck(r2.item.id, true).ok && L.item(r2.item.id).check === true && L.setItemCheck(r2.item.id, false).ok && !('check' in L.item(r2.item.id)), 'à vérifier : se marque et se démarque');
+  ok(L.updateItem(r1.item.id, f({ check: false })).ok && !('check' in L.item(r1.item.id)), 'à vérifier : se retire en modifiant');
+  L.setItemCheck(r1.item.id, true);
+  var L2 = new C.Ledger(C.Storage.memory(), new Date(2026, 10, 15));
+  ok(L2.importJSON(L.exportJSON()).ok && L2.items().filter(function (x) { return x.check; }).length === 1, 'à vérifier : gardé par export / import');
+  ok(!L.setItemCheck('nope', true).ok, 'à vérifier : opération inconnue refusée');
+  var items = [{ id: '1', type: 'expense', date: '2026-11-10', amount: 100, cat: 'Courses', label: 'A', accountId: 'a', check: true }, { id: '2', type: 'expense', date: '2026-11-10', amount: 100, cat: 'Courses', label: 'B', accountId: 'a' }];
+  function ids(q) { return C.Search.run(items, q, {}).items.map(function (x) { return x.id; }).join(','); }
+  ok(ids('!') === '1' && ids('vérifier') === '1' && ids('à vérifier') === '1' && ids('! courses') === '1', 'à vérifier : retrouvé par la recherche (« ! » ou « vérifier »)');
+})();
+
 /* ---------- Ledger ---------- */
 var NOW = new Date(2026, 10, 15);   // novembre 2026
 var store = C.Storage.memory();

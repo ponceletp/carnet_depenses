@@ -30,6 +30,7 @@
     function readItemForm() {
       return {
         note: $('f-note').value.trim(),
+        check: $('f-check').checked,
         photo: photo.blob, removePhoto: photo.remove,
         type: currentType(),
         date: $('f-date').value,
@@ -51,6 +52,7 @@
       });
       $('f-acc').addEventListener('change', function () { h.onFromChange(); });
       $('f-cancel').addEventListener('click', function () { h.onCancelEdit(); });
+      $('check-chip').addEventListener('click', function () { $('search').value = '!'; h.onSearch('!'); $('search').focus(); });
       $('f-date').addEventListener('input', function () { if (h.onDateInput) h.onDateInput($('f-date').value); });
       $('search').addEventListener('input', function () { h.onSearch(this.value); });
       $('bk-now').addEventListener('click', function () { h.onBackupRefresh(); downloadBackup(); });
@@ -213,11 +215,12 @@
       if (v.category) $('f-cat').value = v.category;
       $('f-label').value = v.label;
       $('f-note').value = v.note || '';
+      $('f-check').checked = !!v.check;
       clearPhotoState(v.hasPhoto);
       if (phone.matches) openSheet(); else $('add-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
       $('f-amount').focus();
     }
-    function resetItemForm() { $('f-amount').value = ''; $('f-label').value = ''; $('f-note').value = ''; clearPhotoState(false); closeSheet(); }
+    function resetItemForm() { $('f-amount').value = ''; $('f-label').value = ''; $('f-note').value = ''; $('f-check').checked = false; clearPhotoState(false); closeSheet(); }
 
     function setTransferTarget(accountId) { $('f-to').value = accountId; }
     function setItemError(msg) { $('f-err').textContent = msg; }
@@ -225,6 +228,7 @@
       $('f-amount').value = '';
       $('f-label').value = '';
       $('f-note').value = '';
+      $('f-check').checked = false;
       clearPhotoState(false);
       if (phone.matches) closeSheet(); else $('f-amount').focus();
     }
@@ -271,6 +275,7 @@
       renderBars(vm.bars);
       renderCategories(vm.cats);
       renderSearch(vm.search);
+      renderCheckChip(vm.checkCount);
       renderUpcoming(vm.upcoming);
       renderPlannedLine(vm.summary.planned);
       renderReminder(vm.reminder);
@@ -468,6 +473,13 @@
     /* Date future dans le formulaire : on prévient que l'opération ne comptera qu'à partir de ce jour. */
     function showFutureHint(today) { $('f-future').hidden = !($('f-date').value > today); }
 
+    /* Raccourci « À vérifier (N) » : lance la recherche des opérations marquées. */
+    function renderCheckChip(n) {
+      var b = $('check-chip');
+      b.hidden = !n;
+      b.textContent = '⚑ À vérifier (' + n + ')';
+    }
+
     /* Résumé sous la zone de recherche. s : { active, count, expense, income, truncated } */
     function renderSearch(s) {
       var info = $('search-info');
@@ -519,11 +531,12 @@
           lastDay = x.date;
           list.appendChild(el('li', 'day', searching ? F.date(x.date) : F.day(x.date)));
         }
-        var li = el('li', 'row ledger' + (x.planned ? ' planned' : ''));
+        var li = el('li', 'row ledger' + (x.planned ? ' planned' : '') + (x.check ? ' flagged' : ''));
         var what = el('div', 'what');
         var title = el('span', '', x.label || x.category);
         if (x.example) title.appendChild(el('span', 'ex', 'exemple'));
         if (x.planned) title.appendChild(el('span', 'tag soon', 'à venir'));
+        if (x.check) title.appendChild(el('span', 'tag verify', 'à vérifier'));
         what.appendChild(title);
         what.appendChild(el('span', 'cat', x.type === 'transfer'
           ? 'Transfert · ' + (x.fromName || '?') + ' → ' + (x.toName || '?')
@@ -535,6 +548,12 @@
         del.setAttribute('aria-label', 'Supprimer ' + (x.label || x.category));
         del.addEventListener('click', function () { h.onDeleteItem(x.id); });
         li.appendChild(what); li.appendChild(amt);
+        var fl = el('button', 'del flag' + (x.check ? ' on' : ''), '⚑'); fl.type = 'button';
+        fl.setAttribute('aria-pressed', x.check ? 'true' : 'false');
+        fl.setAttribute('aria-label', (x.check ? 'Ne plus marquer « à vérifier » : ' : 'Marquer « à vérifier » : ') + (x.label || x.category));
+        fl.setAttribute('title', x.check ? 'Retirer « à vérifier »' : 'Marquer « à vérifier »');
+        fl.addEventListener('click', function () { h.onToggleCheck(x.id, !x.check); });
+        li.appendChild(fl);
         if (x.hasPhoto) {
           var ph = el('button', 'del photo', '📎'); ph.type = 'button';
           ph.setAttribute('aria-label', 'Voir la photo du ticket : ' + (x.label || x.category));

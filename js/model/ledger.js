@@ -305,6 +305,7 @@
       }
       var note = cleanNote(fields.note);
       if (note) item.note = note;
+      if (fields.check === true) item.check = true;
       return { ok: true, item: item };
     }
     function addItem(fields) {
@@ -359,6 +360,7 @@
       }
       Object.keys(next).forEach(function (k) { x[k] = next[k]; });
       if (note) x.note = note; else delete x.note;
+      if (fields.check === true) x.check = true; else if (fields.check === false) delete x.check;
       commit();
       return { ok: true, item: x };
     }
@@ -410,6 +412,15 @@
     }
 
     /* Change le montant d'une opération (même identifiant, même compte, même date). */
+    /* Marque (ou démarque) une opération « à vérifier » : une erreur à corriger, un document manquant… */
+    function setItemCheck(id, on) {
+      var x = findItem(id);
+      if (!x) return { ok: false, error: 'no-item' };
+      if (on) x.check = true; else delete x.check;
+      commit();
+      return { ok: true, item: x };
+    }
+
     function setItemAmount(id, amount) {
       var x = findItem(id);
       if (!x) return { ok: false, error: 'no-item' };
@@ -466,7 +477,7 @@
         categories: customCategories(),
         accounts: state.accounts.map(function (a) { return { id: a.id, name: a.name, opening: a.opening }; }),
         items: state.items.map(function (x) {
-          return { type: x.type, date: x.date, amount: x.amount, accountId: x.accountId, toAccountId: x.toAccountId, cat: x.cat, label: x.label, note: x.note };
+          return { type: x.type, date: x.date, amount: x.amount, accountId: x.accountId, toAccountId: x.toAccountId, cat: x.cat, label: x.label, note: x.note, check: x.check === true ? true : undefined };
         })
       }, null, 2);
     }
@@ -503,6 +514,7 @@
             };
             if (type === 'transfer') item.toAccountId = x.toAccountId;
             if (cleanNote(x.note)) item.note = cleanNote(x.note);
+            if (x.check === true) item.check = true;
             return item;
           })
         }, now);
@@ -515,7 +527,7 @@
 
     return {
       onChange: bus.on,
-      accounts: accounts, account: account, items: items, item: item, setItemAmount: setItemAmount, budget: budget, hasExamples: hasExamples,
+      accounts: accounts, account: account, items: items, item: item, setItemAmount: setItemAmount, setItemCheck: setItemCheck, budget: budget, hasExamples: hasExamples,
       balance: balance, isPlanned: isPlanned, upcoming: upcoming, today: todayIso, itemsForMonth: itemsForMonth, summary: summary, accountStats: accountStats, relatedCount: relatedCount,
       addAccount: addAccount, setOpening: setOpening, removeAccount: removeAccount,
       addItem: addItem, addMany: addMany, removeMany: removeMany, updateItem: updateItem, removeItem: removeItem, undo: undo,

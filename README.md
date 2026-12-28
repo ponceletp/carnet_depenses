@@ -156,3 +156,7 @@ Chaque opération peut avoir une **note** (300 caractères, elle voyage avec l'o
 ## Opérations à venir
 
 Une opération datée d'après aujourd'hui est « à venir » : elle n'entre ni dans le solde du compte, ni dans les dépenses / revenus du mois, ni dans les budgets, et elle compte toute seule le jour venu (rien n'est stocké : c'est la date qui décide, voir `isPlanned` dans `js/model/ledger.js`). Elles apparaissent dans un volet « À venir » sous « Opérations », avec « Après les opérations à venir » sur la fiche de chaque compte.
+
+## Opérations « à vérifier »
+
+Une opération peut être marquée « à vérifier » (une erreur, un document manquant…) : case dans le formulaire ou drapeau ⚑ sur la ligne. Elle prend une teinte discrète et une étiquette ; le bouton « ⚑ À vérifier (N) » sous la recherche (ou la recherche `!` ou `vérifier`) les retrouve dans tous les mois. Le marquage voyage avec l'opération (sauvegarde, synchronisation).
