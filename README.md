@@ -163,6 +163,10 @@ Une opération datée d'après aujourd'hui est « à venir » : elle n'entre ni 
 
 Le choix de l'année est en haut du tableau de bord et vaut pour tout ce qui concerne le passé : la vue annuelle, mais aussi le patrimoine net et sa courbe (12 mois jusqu'au 31 décembre de l'année choisie). L'année en cours montre la situation d'aujourd'hui. Les budgets gardent leur propre choix de mois.
 
+## Récapitulatif d'un compte
+
+Dans « Mes comptes », un clic sur le nom d'un compte ouvre son récapitulatif : solde avant et après la période, revenus, dépenses, transferts et placements, variation, courbe et répartition par catégorie. La période est un mois, une année ou un intervalle libre (les opérations à venir ne comptent pas). Le graphique montre soit le solde du compte (total), soit les revenus et dépenses (gains) ; on peut ne pas compter les transferts et placements, et ne garder que certaines catégories. Jusqu'à environ deux mois, la courbe est jour par jour, au-delà mois par mois. Avec un filtre, la courbe du total part de 0 (cumul des opérations gardées) ; les soldes de départ et d'arrivée restent ceux du compte. Rien n'est enregistré : c'est un affichage. Fichiers : `model/accountreport.js` (calcul), `view/account-view.js`, `controller/account-controller.js`.
+
 ## Opérations « à vérifier »
 
 Une opération peut être marquée « à vérifier » (une erreur, un document manquant…) : case dans le formulaire ou drapeau ⚑ sur la ligne. Elle prend une teinte discrète et une étiquette ; le bouton « ⚑ À vérifier (N) » sous la recherche (ou la recherche `!` ou `vérifier`) les retrouve dans tous les mois. Le marquage voyage avec l'opération (sauvegarde, synchronisation).

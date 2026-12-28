@@ -4,7 +4,7 @@ var root = path.join(__dirname, '..', 'js') + path.sep;
 var webcrypto = require('crypto').webcrypto;
 var ctx = vm.createContext({ crypto: webcrypto, TextEncoder: TextEncoder, TextDecoder: TextDecoder, Uint8Array: Uint8Array, btoa: btoa, atob: atob, Promise: Promise, setTimeout: setTimeout, console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/csvimport.js', 'model/appearance.js', 'model/receipts.js', 'model/search.js', 'model/reminder.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/accountreport.js', 'model/csvimport.js', 'model/appearance.js', 'model/receipts.js', 'model/search.js', 'model/reminder.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -323,6 +323,25 @@ dl.addItem({ type: 'expense', date: '2026-12-02', amount: 35000, accountId: da.i
 dl.addItem({ type: 'expense', date: '2026-12-10', amount: 12000, accountId: da.id, category: 'Loisirs', label: 'l' });
 dl.addItem({ type: 'transfer', date: '2026-12-11', amount: 20000, accountId: da.id, toAccountId: db.id, label: 'virement' });
 dl.addItem({ type: 'expense', date: '2025-06-01', amount: 5000, accountId: da.id, category: 'Santé', label: 'vieux' });
+
+/* Récapitulatif d'un compte */
+(function () {
+  var AR = new C.AccountReport(dl, DN);
+  var r = AR.report(da.id, { from: '2026-12-01', to: '2026-12-31' });   // 'to' ramené à aujourd'hui (20 déc.)
+  ok(r.to === '2026-12-20' && r.byDay && r.points.length === 20, 'compte : période limitée à aujourd\'hui, jour par jour');
+  ok(r.income === 0 && r.expense === 47000 && r.other === -20000 && r.net === -67000, 'compte : revenus, dépenses, autres mouvements du mois');
+  ok(r.opening === 100000 - 5000 + 300000 - 40000 && r.closing === r.opening - 67000 && r.points[19].cumul === r.closing, 'compte : solde de départ et d\'arrivée, courbe qui finit au solde');
+  ok(r.closing === dl.balance(da.id), 'compte : solde d\'arrivée = solde du compte');
+  var rt = AR.report(da.id, { from: '2026-12-01', to: '2026-12-31', transfers: false });
+  ok(rt.other === 0 && rt.net === -47000 && rt.filtered && rt.points[19].cumul === -47000 && rt.closing === r.closing, 'compte : sans transferts, le total ne les compte pas (mais le solde reste vrai)');
+  var rc = AR.report(da.id, { from: '2026-12-01', to: '2026-12-31', categories: ['Loisirs'] });
+  ok(rc.expense === 12000 && rc.count === 1 && rc.byCategory.length === 1, 'compte : une seule catégorie');
+  var ry = AR.report(da.id, { from: '2026-01-01', to: '2026-12-31' });
+  ok(!ry.byDay && ry.points.length === 12 && ry.income === 300000 && ry.expense === 87000, 'compte : année, mois par mois');
+  var rb = AR.report(db.id, { from: '2026-12-01', to: '2026-12-31' });
+  ok(rb.other === 20000 && rb.income === 0 && rb.closing === 70000, 'compte : le transfert entre sur l\'autre compte');
+  ok(AR.categories(da.id).indexOf('Transfert') >= 0 && AR.firstDate(da.id) === '2025-06-01', 'compte : catégories et première date');
+})();
 var dh = new C.Holdings(C.Storage.memory(), DN); var dp = dh.addHolding('Pension').holding;
 dh.addEntry({ holdingId: dp.id, type: 'deposit', date: '2026-09-15', amount: 100000 });
 dh.addEntry({ holdingId: dp.id, type: 'value', date: '2026-12-15', amount: 110000 });

@@ -98,6 +98,45 @@
     </form>
   </section>
 
+  <section class="panel" id="acc-detail" aria-label="Récapitulatif d'un compte" hidden>
+    <div class="panel-head">
+      <h2 id="ad-title">Récapitulatif</h2>
+      <button class="btn ghost small" id="ad-close" type="button">Fermer</button>
+    </div>
+    <div class="ad-controls">
+      <label class="inline">Période
+        <select id="ad-kind">
+          <option value="month">Un mois</option>
+          <option value="year">Une année</option>
+          <option value="range">Du … au …</option>
+        </select>
+      </label>
+      <label class="inline" id="ad-month-f"><input type="month" id="ad-month" aria-label="Mois"></label>
+      <label class="inline" id="ad-year-f"><select id="ad-year" aria-label="Année"></select></label>
+      <span class="inline" id="ad-range-f">
+        <input type="date" id="ad-from" aria-label="Du"> <span>au</span> <input type="date" id="ad-to" aria-label="Au">
+      </span>
+    </div>
+    <div class="ad-controls">
+      <label class="inline">Graphique
+        <select id="ad-mode">
+          <option value="total">Solde du compte (total)</option>
+          <option value="gains">Revenus et dépenses (gains)</option>
+        </select>
+      </label>
+      <label class="check" id="ad-transfers-box"><input type="checkbox" id="ad-transfers"><span>Compter les transferts et placements</span></label>
+      <details class="pick" id="ad-cats">
+        <summary id="ad-cats-sum">Catégories</summary>
+        <div class="menu" id="ad-cats-menu"></div>
+      </details>
+    </div>
+    <dl class="flow" id="ad-kv"></dl>
+    <div class="chart" id="ad-chart"></div>
+    <div class="legend" id="ad-legend"></div>
+    <p class="note" id="ad-note"></p>
+    <ul class="bars" id="ad-bycat"></ul>
+  </section>
+
   <div class="cols">
     <div class="stack">
       <section class="panel" id="add-panel" aria-label="Ajouter une opération">
@@ -836,6 +875,7 @@
 <script src="js/model/recurring.js"></script>
 <script src="js/model/budgets.js"></script>
 <script src="js/model/dashboard.js"></script>
+<script src="js/model/accountreport.js"></script>
 <script src="js/model/csvimport.js"></script>
 <script src="js/model/appearance.js"></script>
 <script src="js/model/receipts.js"></script>
@@ -852,6 +892,7 @@
 <script src="js/view/budget-view.js"></script>
 <script src="js/view/recurring-view.js"></script>
 <script src="js/view/dashboard-view.js"></script>
+<script src="js/view/account-view.js"></script>
 <script src="js/view/import-view.js"></script>
 <script src="js/view/simulation-view.js"></script>
 <script src="js/view/invest-view.js"></script>
@@ -864,6 +905,7 @@
 <script src="js/controller/budget-controller.js"></script>
 <script src="js/controller/recurring-controller.js"></script>
 <script src="js/controller/dashboard-controller.js"></script>
+<script src="js/controller/account-controller.js"></script>
 <script src="js/controller/import-controller.js"></script>
 <script src="js/controller/simulation-controller.js"></script>
 <script src="js/controller/invest-controller.js"></script>

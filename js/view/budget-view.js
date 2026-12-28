@@ -321,7 +321,11 @@
       if (!acc.list.length) ul.appendChild(el('li', 'empty', 'Aucun compte. Ajoutez-en un ci-dessous pour enregistrer des dépenses.'));
       acc.list.forEach(function (a) {
         var li = el('li', 'acc');
-        var name = el('div', 'name', a.name);
+        var name = el('div', 'name');
+        var open = el('button', 'acc-open', a.name); open.type = 'button';
+        open.setAttribute('data-open-account', a.id);
+        open.setAttribute('aria-label', 'Récapitulatif du compte ' + a.name);
+        name.appendChild(open);
         if (a.example) name.appendChild(el('span', 'ex', 'exemple'));
         li.appendChild(name);
         li.appendChild(el('div', 'bal num' + (a.balance < 0 ? ' neg' : ''), F.cents(a.balance)));

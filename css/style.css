@@ -420,3 +420,18 @@ details.fold > summary h3 { margin: 0; font-size: 1rem; }
 /* Choix de l'année en tête du tableau de bord */
 .dash-year { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 10px; }
 .dash-year .note { margin: 0; }
+
+/* Récapitulatif d'un compte */
+.acc-open { all: unset; cursor: pointer; font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.acc-open:hover, .acc-open:focus-visible { text-decoration-color: var(--accent); color: var(--accent); }
+.acc-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.ad-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 12px; }
+.ad-controls .inline input, .ad-controls .inline select { min-width: 0; }
+.ad-controls span.inline { display: flex; align-items: center; gap: 6px; }
+#ad-transfers-box { margin: 0; }
+#ad-transfers-box input { width: 18px; height: 18px; flex: none; padding: 0; margin: 0; }
+#ad-cats .menu { right: auto; left: 0; max-height: 280px; overflow: auto; }
+#acc-detail [hidden] { display: none !important; }
+#ad-range-f { flex-wrap: wrap; width: 100%; }
+#ad-range-f input { flex: 1 1 130px; min-width: 0; width: auto; }
+@media (min-width: 700px) { #ad-range-f { width: auto; } #ad-range-f input { flex: none; } }
