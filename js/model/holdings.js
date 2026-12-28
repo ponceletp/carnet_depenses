@@ -40,9 +40,10 @@
   function isoOf(d) { return d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()); }
 
   function cleanState(raw) {
-    var s = { holdings: [], entries: [], realGain: false };
+    var s = { holdings: [], entries: [], realGain: false, avgMonths: 6 };
     if (!raw || !Array.isArray(raw.holdings) || !Array.isArray(raw.entries)) return s;
     s.realGain = raw.realGain === true;
+    if (raw.avgMonths === 3 || raw.avgMonths === 6 || raw.avgMonths === 12) s.avgMonths = raw.avgMonths;
     raw.holdings.forEach(function (h) {
       if (!h || typeof h.id !== 'string' || typeof h.name !== 'string') return;
       var x = { id: h.id, name: h.name.slice(0, 40) };
@@ -145,6 +146,63 @@
       return T.series(state.holdings.filter(function (h) { return !h.chartHidden; })
         .map(function (h) { return entriesOf(h.id); }), date || today(), state.realGain);
     }
+
+
+    /*
+     * Ce que les placements rapportent par mois : variation du gain (valeur − net versé, hors frais) d'un mois sur l'autre.
+     * Moyenne sur les n derniers mois COMPLETS (le mois de `date` est en cours : il est donné à part, sans entrer dans la moyenne).
+     * Un mois avant la première opération d'un placement ne compte pas pour lui : la moyenne porte alors sur moins de n mois.
+     * Sans relevé de valeur, un placement vaut ce qu'on y a versé : son gain reste nul (voir tracking.js).
+     */
+    function monthEnd(ym) {
+      var y = +ym.slice(0, 4), m = +ym.slice(5, 7);
+      return ym + '-' + U.pad(new Date(y, m, 0).getDate());
+    }
+    function gainAt(es, date) { return T.position(es, date, false).gain; }
+    function monthlyGain(date, n, shownOnly) {
+      date = date || today();
+      n = n === 3 || n === 12 ? n : 6;
+      var cur = date.slice(0, 7);
+      var chosen = state.holdings.filter(function (h) { return !shownOnly || !h.chartHidden; });
+      var data = chosen.map(function (h) {
+        var es = entriesOf(h.id);
+        var first = es.reduce(function (m, e) { return !m || e.date < m ? e.date : m; }, '');
+        return { holding: copy(h), es: es, firstMonth: first ? first.slice(0, 7) : null };
+      });
+      function gainOf(d, ym) {   // gain d'un mois (ym) jusqu'à la date d ; 0 si le placement n'existait pas encore ce mois-là
+        var prev = U.shiftMonth(ym, -1);
+        return d.firstMonth && ym >= d.firstMonth
+          ? gainAt(d.es, d.end) - (prev >= d.firstMonth ? gainAt(d.es, monthEnd(prev)) : 0) : null;
+      }
+      var months = [];
+      for (var i = n; i >= 1; i--) {
+        var ym = U.shiftMonth(cur, -i), total = 0, active = false;
+        data.forEach(function (d) {
+          d.end = monthEnd(ym);
+          var g = gainOf(d, ym);
+          if (g !== null) { total += g; active = true; }
+        });
+        if (active) months.push({ month: ym, gain: total });
+      }
+      var perHolding = data.map(function (d) {
+        var gs = [];
+        for (var i = n; i >= 1; i--) {
+          var ym = U.shiftMonth(cur, -i); d.end = monthEnd(ym);
+          var g = gainOf(d, ym); if (g !== null) gs.push(g);
+        }
+        return { holding: d.holding, count: gs.length, average: gs.length ? Math.round(gs.reduce(function (a, b) { return a + b; }, 0) / gs.length) : null };
+      });
+      var current = 0;
+      data.forEach(function (d) { d.end = date; var g = gainOf(d, cur); if (g !== null) current += g; });
+      var sum = months.reduce(function (a, m) { return a + m.gain; }, 0);
+      var anyValue = data.some(function (d) { return T.position(d.es, date, false).hasValue; });
+      return {
+        n: n, months: months, average: months.length ? Math.round(sum / months.length) : null,
+        currentMonth: cur, current: current, perHolding: perHolding, hasValue: anyValue
+      };
+    }
+    function avgMonths() { return state.avgMonths; }
+    function setAvgMonths(n) { if (n !== 3 && n !== 6 && n !== 12) return; state.avgMonths = n; commit(); }
 
     /* Mode « gain réel » : le gain, le coût et le rendement tiennent compte des frais (voir tracking.js). */
     function realGain() { return state.realGain; }
@@ -312,7 +370,7 @@
     }
 
     return {
-      onChange: bus.on, today: today, usesLedgerItem: function (itemId) { return state.entries.some(function (e) { return e.ledgerItemId === itemId; }); }, realGain: realGain, setRealGain: setRealGain,
+      onChange: bus.on, today: today, usesLedgerItem: function (itemId) { return state.entries.some(function (e) { return e.ledgerItemId === itemId; }); }, realGain: realGain, setRealGain: setRealGain, monthlyGain: monthlyGain, avgMonths: avgMonths, setAvgMonths: setAvgMonths,
       holdings: holdings, holding: holding, entries: entries, entry: entry, summary: summary, series: series, forSimulation: forSimulation,
       addHolding: addHolding, updateHolding: updateHolding, setChartHidden: setChartHidden, setChartVisible: setChartVisible, removeHolding: removeHolding,
       checkEntry: checkEntry, addEntry: addEntry, setShares: setShares, setAccountAmount: setAccountAmount, setEntryCheck: setEntryCheck, removeEntry: removeEntry, undo: undo

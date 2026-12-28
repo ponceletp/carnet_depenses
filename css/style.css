@@ -408,3 +408,11 @@ details.fold > summary h3 { margin: 0; font-size: 1rem; }
 .row.ledger .amt { margin-right: 8px; }
 #f-check-box { justify-content: flex-start; }
 #f-check-box input { width: 18px; height: 18px; flex: none; padding: 0; margin: 0; }
+
+/* Rapport par mois (placements) */
+#t-monthly .field { max-width: 260px; margin-bottom: 10px; }
+#t-monthly .big { font-size: 1.5rem; font-weight: 600; margin: 4px 0 12px; }
+#t-monthly .bars + .bars { margin-top: 14px; }
+#t-monthly .bars .empty { color: var(--muted); font-size: 0.8rem; display: block; }
+#t-monthly .pos { color: var(--ok, inherit); }
+#t-monthly .neg { color: var(--crit); }

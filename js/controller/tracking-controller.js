@@ -90,6 +90,7 @@
         pick: holdings.holdings().map(function (x) { return { id: x.id, name: x.name, kind: x.kind || '', shown: !x.chartHidden }; }),
         chartHiddenNames: holdings.holdings().filter(function (x) { return x.chartHidden; }).map(function (x) { return x.name; }),
         total: s.total,
+        monthly: holdings.monthlyGain(ui.date, holdings.avgMonths(), true),
         annual: s.annual,
         hiddenCount: holdings.holdings().filter(function (x) { return x.chartHidden; }).length,
         cards: s.list.map(function (x) {
@@ -194,6 +195,7 @@
       },
 
       onToggleReal: function (on) { holdings.setRealGain(on); },
+      onAvgMonths: function (n) { holdings.setAvgMonths(n); },
 
       onChartPick: function (ids) { holdings.setChartVisible(ids); },
 

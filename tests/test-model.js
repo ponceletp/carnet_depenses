@@ -157,6 +157,33 @@ function near(a, b, t) { return Math.abs(a - b) <= (t || 1e-6); }
   ok(new C.Holdings(st, new Date(2026, 10, 15)).entry(ex.id).check === true, 'placements à vérifier : retenu après rechargement');
 })();
 
+/* ---------- Rapport mensuel des placements ---------- */
+(function () {
+  var st = C.Storage.memory(); var M = new C.Holdings(st, new Date(2026, 8, 10));
+  var a = M.addHolding('A').holding;
+  M.addEntry({ holdingId: a.id, type: 'deposit', date: '2026-06-15', amount: 100000 });
+  M.addEntry({ holdingId: a.id, type: 'value', date: '2026-06-30', amount: 101000 });
+  M.addEntry({ holdingId: a.id, type: 'value', date: '2026-07-31', amount: 103000 });
+  M.addEntry({ holdingId: a.id, type: 'value', date: '2026-08-31', amount: 106000 });
+  var r = M.monthlyGain('2026-09-10', 3);
+  ok(r.months.length === 3 && r.months[0].gain === 1000 && r.months[1].gain === 2000 && r.months[2].gain === 3000, 'rapport mensuel : gain de chaque mois complet');
+  ok(r.average === 2000, 'rapport mensuel : moyenne sur 3 mois');
+  ok(r.current === 0, 'rapport mensuel : mois en cours à part (sans relevé : 0)');
+  var r6 = M.monthlyGain('2026-09-10', 6);
+  ok(r6.months.length === 3 && r6.average === 2000, 'rapport mensuel : mois avant la première opération ignorés');
+  ok(r6.perHolding[0].average === 2000, 'rapport mensuel : moyenne par placement');
+  var b = M.addHolding('B').holding;
+  M.addEntry({ holdingId: b.id, type: 'deposit', date: '2026-08-05', amount: 50000 });
+  M.addEntry({ holdingId: b.id, type: 'value', date: '2026-08-31', amount: 50500 });
+  var r2 = M.monthlyGain('2026-09-10', 3);
+  ok(r2.months[2].gain === 3500 && r2.average === Math.round((1000 + 2000 + 3500) / 3), 'rapport mensuel : somme des placements');
+  M.setChartHidden(b.id, true);
+  ok(M.monthlyGain('2026-09-10', 3, true).months[2].gain === 3000, 'rapport mensuel : placements masqués exclus');
+  ok(M.monthlyGain('2026-09-10', 3).hasValue === true && new C.Holdings(C.Storage.memory(), new Date(2026, 8, 10)).monthlyGain('2026-09-10', 3).average === null, 'rapport mensuel : sans données, pas de moyenne');
+  M.setAvgMonths(3); M.setAvgMonths(5);
+  ok(new C.Holdings(st, new Date(2026, 8, 10)).avgMonths() === 3, 'rapport mensuel : durée choisie retenue (3, 6 ou 12 seulement)');
+})();
+
 /* ---------- Ledger ---------- */
 var NOW = new Date(2026, 10, 15);   // novembre 2026
 var store = C.Storage.memory();

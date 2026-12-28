@@ -72,6 +72,7 @@
       $('t-filter').addEventListener('change', function () { h.onFilter(this.value); });
       $('t-toast-undo').addEventListener('click', function () { h.onUndo(); });
       $('t-real').addEventListener('change', function () { h.onToggleReal(this.checked); });
+      $('t-avg-months').addEventListener('change', function () { h.onAvgMonths(+this.value); });
       /* La liste déroulante du graphique se ferme au clic ailleurs ou avec Échap. */
       document.addEventListener('click', function (ev) { var d = $('t-pick'); if (d.open && ev.composedPath().indexOf(d) < 0) d.open = false; });   // composedPath : le menu a pu être redessiné pendant le clic
       document.addEventListener('keydown', function (ev) { var d = $('t-pick'); if (ev.key === 'Escape' && d.open) { d.open = false; $('t-pick-sum').focus(); } });
@@ -154,7 +155,9 @@
       renderFilter(vm.filter);
       renderRows(vm.rows, vm.rowsEmpty);
       renderCheckSum(vm.checkCount);
+      renderMonthly(vm.monthly);
       $('t-evolution').hidden = !vm.hasHoldings;
+      $('t-monthly').hidden = !vm.hasHoldings;
     }
 
     function renderSummary(vm) {
@@ -179,6 +182,48 @@
           'Ajoutez un relevé pour ' + missing.map(function (c) { return c.name; }).join(', ') + '.'));
       }
       notes.hidden = !notes.childNodes.length;
+    }
+
+    /* Rapport par mois : moyenne du gain mensuel, détail mois par mois et par placement. */
+    function renderMonthly(m) {
+      $('t-avg-months').value = String(m.n);
+      var big = $('t-avg-big');
+      var sumEl = $('t-avg-sum');
+      var list = $('t-avg-list'); list.textContent = '';
+      var per = $('t-avg-holdings'); per.textContent = '';
+      var note = $('t-avg-note');
+      if (m.average === null) {
+        big.textContent = '';
+        sumEl.textContent = 'Pas encore de mois complet';
+        note.textContent = 'Il faut au moins un mois complet depuis la première opération pour estimer ce que rapportent vos placements.';
+        return;
+      }
+      var count = m.months.length;
+      big.textContent = '≈ ' + signed(m.average) + ' par mois';
+      big.className = 'big num ' + cls(m.average);
+      sumEl.textContent = '≈ ' + signed(m.average) + ' / mois · sur ' + (count === 1 ? '1 mois' : count + ' mois');
+      var max = m.months.reduce(function (a, x) { return Math.max(a, Math.abs(x.gain)); }, 1);
+      function addBar(ul, label, gain, ratio) {
+        var li = el('li');
+        li.appendChild(el('span', '', label));
+        li.appendChild(el('span', 'num ' + cls(gain), signed(gain)));
+        var track = el('div', 'track');
+        var fill = el('span'); fill.style.width = Math.max(2, Math.round(ratio * 100)) + '%';
+        if (gain < 0) fill.style.background = 'var(--crit)';
+        track.appendChild(fill); li.appendChild(track); ul.appendChild(li);
+      }
+      m.months.forEach(function (x) { addBar(list, F.month(x.month), x.gain, Math.abs(x.gain) / max); });
+      if (m.perHolding.filter(function (x) { return x.average !== null; }).length > 1) {
+        var maxP = m.perHolding.reduce(function (a, x) { return Math.max(a, Math.abs(x.average || 0)); }, 1);
+        per.appendChild(el('li', 'empty', 'Moyenne par placement'));
+        m.perHolding.forEach(function (x) { if (x.average !== null) addBar(per, x.holding.name, x.average, Math.abs(x.average) / maxP); });
+      }
+      var txt = 'Variation de la valeur moins ce que vous avez versé, d\'un mois à l\'autre, frais non compris. ' +
+        (count < m.n ? 'Moyenne faite sur ' + count + ' mois seulement : les placements sont plus récents. ' : '') +
+        'Le mois en cours (' + F.month(m.currentMonth) + ') n\'est pas compté : ' + signed(m.current) + ' pour l\'instant.';
+      if (!m.hasValue) txt += ' Aucun relevé de valeur : ajoutez-en pour que l\'estimation ait un sens.';
+      else txt += ' Un mois sans relevé compte 0 et le suivant rattrape l\'écart : une moyenne sur plus de mois est plus fiable.';
+      note.textContent = txt;
     }
 
     function renderChart(points, someHidden, real) {

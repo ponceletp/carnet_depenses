@@ -122,6 +122,8 @@ Le résumé se calcule à la date de votre choix : valeur, versé net (versement
 
 Supprimer un versement ou un placement retire aussi les mouvements correspondants de vos comptes (bouton « Annuler » pendant quelques secondes). La « Sauvegarde et restauration » de « Mes comptes » ne contient pas encore cet historique.
 
+**Rapport par mois** : un volet « Rapport par mois » estime ce que les placements rapportent chaque mois : la variation du gain (valeur − net versé, frais non compris) d'un mois à l'autre, en moyenne sur les 3, 6 ou 12 derniers mois complets (choix retenu sur l'appareil et dans la sauvegarde). Le mois en cours n'entre pas dans la moyenne (il est indiqué à part). Un placement récent ne compte qu'à partir de son premier mois. Il tient compte du choix « Placements affichés ». Un mois sans relevé de valeur compte 0 puis le suivant rattrape : plus la période est longue, plus la moyenne est fiable.
+
 ## L'onglet « Placements » : simulation
 
 Chaque placement a un type : **capitalisation** (les gains sont réinvestis et produisent eux-mêmes des gains) ou **dividendes** (le capital ne grandit pas ; les dividendes sont versés chaque mois, trimestre, semestre ou année). Hypothèses du calcul, toutes dans `js/model/invest.js` :

@@ -650,6 +650,23 @@
       </details>
     </section>
 
+    <section class="panel" id="t-monthly" aria-label="Rapport mensuel de mes placements">
+      <details class="fold">
+        <summary><h2>Rapport par mois</h2><span class="sum" id="t-avg-sum">Estimation de ce que rapportent les placements</span></summary>
+        <label class="field"><span>Moyenne sur les</span>
+          <select id="t-avg-months">
+            <option value="3">3 derniers mois</option>
+            <option value="6">6 derniers mois</option>
+            <option value="12">12 derniers mois</option>
+          </select>
+        </label>
+        <p class="big num" id="t-avg-big"></p>
+        <ul class="bars" id="t-avg-list"></ul>
+        <ul class="bars" id="t-avg-holdings"></ul>
+        <p class="note" id="t-avg-note"></p>
+      </details>
+    </section>
+
     <section class="panel" aria-label="Mes placements">
       <details class="fold" open>
       <summary><h2>Mes placements</h2><span class="sum">Situation à la date choisie</span></summary>
