@@ -80,6 +80,7 @@
       </label>
       <div class="meter" id="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Budget utilisé"><span></span></div>
       <div class="msg num" id="budget-msg"></div>
+      <p class="note" id="planned-line" hidden></p>
     </div>
   </section>
 
@@ -129,6 +130,7 @@
             </div>
             <p class="note" id="f-photo-status">La photo est réduite et reste sur cet appareil (elle n'est pas dans la sauvegarde ni la synchronisation).</p>
           </div>
+          <p class="note full" id="f-future" hidden>Date à venir : l'opération sera comptée (solde, dépenses du mois, budget) à partir de ce jour-là, pas avant.</p>
           <p class="err full" id="f-err" role="alert"></p>
           <button class="btn full" type="submit" id="f-submit">Ajouter la dépense</button>
           <button class="btn ghost full" type="button" id="f-cancel" hidden>Annuler la modification</button>
@@ -231,6 +233,11 @@
           <select id="filter-cat" aria-label="Filtrer par catégorie"></select>
         </div>
       </div>
+      <details class="fold" id="upcoming-box" hidden>
+        <summary><h3>À venir</h3><span class="sum" id="upcoming-sum"></span></summary>
+        <p class="note">Ces opérations ont une date future : elles ne comptent pas encore dans les soldes ni dans les totaux, et le feront toutes seules le jour venu.</p>
+        <ul class="list" id="up-list"></ul>
+      </details>
       <div class="searchbar">
         <input id="search" type="search" autocomplete="off" aria-label="Rechercher dans toutes les opérations" placeholder="Rechercher : essence, >100, 2026-11…">
         <details class="searchhelp"><summary>Aide</summary>

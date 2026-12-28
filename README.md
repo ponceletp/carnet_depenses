@@ -152,3 +152,7 @@ Chaque opération peut avoir une **note** (300 caractères, elle voyage avec l'o
 
 - **Recherche** (« Opérations ») : sur tous les mois, par mots (description, note, catégorie, compte), montants (`>100`, `<=50`, `=12,50`) et périodes (`2026`, `2026-11`) ; voir `js/model/search.js`.
 - **Rappel de sauvegarde** : un bandeau apparaît quand la dernière sauvegarde (téléchargée ou copiée) date de plus de 15 jours, 1 mois (par défaut) ou 3 mois, selon le réglage dans « Sauvegarde et restauration ». Pas de rappel avec la synchronisation active ou sans vraies données. Retenu sur l'appareil seulement : `js/model/reminder.js`.
+
+## Opérations à venir
+
+Une opération datée d'après aujourd'hui est « à venir » : elle n'entre ni dans le solde du compte, ni dans les dépenses / revenus du mois, ni dans les budgets, et elle compte toute seule le jour venu (rien n'est stocké : c'est la date qui décide, voir `isPlanned` dans `js/model/ledger.js`). Elles apparaissent dans un volet « À venir » sous « Opérations », avec « Après les opérations à venir » sur la fiche de chaque compte.

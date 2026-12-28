@@ -390,3 +390,10 @@ textarea#f-note { width: 100%; resize: vertical; font: inherit; padding: 8px 10p
   .row > .tools { grid-column: 1 / -1; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
 }
 .chart-note { margin-top: 6px; }
+
+/* Opérations à venir */
+details.fold > summary h3 { margin: 0; font-size: 1rem; }
+#upcoming-box { margin: 0 0 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--r-card-s); }
+.row.planned .what, .row.planned .amt { opacity: 0.78; }
+.tag.soon { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+#planned-line { margin-top: 6px; }

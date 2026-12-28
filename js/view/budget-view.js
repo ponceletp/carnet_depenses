@@ -51,6 +51,7 @@
       });
       $('f-acc').addEventListener('change', function () { h.onFromChange(); });
       $('f-cancel').addEventListener('click', function () { h.onCancelEdit(); });
+      $('f-date').addEventListener('input', function () { if (h.onDateInput) h.onDateInput($('f-date').value); });
       $('search').addEventListener('input', function () { h.onSearch(this.value); });
       $('bk-now').addEventListener('click', function () { h.onBackupRefresh(); downloadBackup(); });
       $('bk-later').addEventListener('click', function () { h.onBackupLater(); });
@@ -270,6 +271,8 @@
       renderBars(vm.bars);
       renderCategories(vm.cats);
       renderSearch(vm.search);
+      renderUpcoming(vm.upcoming);
+      renderPlannedLine(vm.summary.planned);
       renderReminder(vm.reminder);
       renderDisplay(vm);
       $('banner').hidden = !vm.hasExamples;
@@ -319,6 +322,7 @@
         li.appendChild(el('div', 'bal num' + (a.balance < 0 ? ' neg' : ''), F.cents(a.balance)));
         li.appendChild(el('div', 'sub num', 'Revenus ce mois-ci : ' + F.cents(a.monthIncome)));
         li.appendChild(el('div', 'sub num', 'Dépenses ce mois-ci : ' + F.cents(a.monthExpense)));
+        if (a.forecast !== a.balance) li.appendChild(el('div', 'sub num', 'Après les opérations à venir : ' + F.cents(a.forecast)));
         li.appendChild(el('div', 'sub num', 'Solde de départ : ' + F.cents(a.opening)));
 
         if (a.mode === 'edit') li.appendChild(editForm(a));
@@ -438,6 +442,32 @@
     }
 
 
+
+    /* Opérations à venir : un volet replié sous « Opérations ». up : { count, expense, income, rows } */
+    function renderUpcoming(up) {
+      $('upcoming-box').hidden = !up.count;
+      if (!up.count) return;
+      var parts = [up.count + (up.count > 1 ? ' opérations' : ' opération')];
+      if (up.expense) parts.push('− ' + F.cents(up.expense));
+      if (up.income) parts.push('+ ' + F.cents(up.income));
+      $('upcoming-sum').textContent = parts.join(' · ');
+      renderRows(up.rows, 'none', true, 'up-list');
+    }
+
+    /* Sous les totaux du mois : ce qui est prévu plus tard dans ce mois (non compté avant sa date). */
+    function renderPlannedLine(p) {
+      var line = $('planned-line');
+      line.hidden = !p.count;
+      if (!p.count) return;
+      var parts = [];
+      if (p.expense) parts.push('dépenses ' + F.cents(p.expense));
+      if (p.income) parts.push('revenus ' + F.cents(p.income));
+      line.textContent = 'Encore à venir ce mois-ci (pas encore compté) : ' + parts.join(' · ') + '.';
+    }
+
+    /* Date future dans le formulaire : on prévient que l'opération ne comptera qu'à partir de ce jour. */
+    function showFutureHint(today) { $('f-future').hidden = !($('f-date').value > today); }
+
     /* Résumé sous la zone de recherche. s : { active, count, expense, income, truncated } */
     function renderSearch(s) {
       var info = $('search-info');
@@ -477,10 +507,10 @@
       } else renderRows(vm.rows, vm.rowsEmpty, vm.search.active);
     }
 
-    function renderRows(rows, emptyReason, searching) {
-      var list = $('list');
+    function renderRows(rows, emptyReason, searching, listId) {
+      var list = $(listId || 'list');
       list.textContent = '';
-      if (!rows.length) {
+      if (!rows.length && emptyReason !== 'none') {
         list.appendChild(el('li', 'empty', emptyReason === 'search' ? 'Aucune opération ne correspond à cette recherche.' : emptyReason === 'filters' ? 'Aucune opération avec ces filtres.' : 'Rien pour ce mois. Ajoutez une première opération.'));
       }
       var lastDay = '';
@@ -489,10 +519,11 @@
           lastDay = x.date;
           list.appendChild(el('li', 'day', searching ? F.date(x.date) : F.day(x.date)));
         }
-        var li = el('li', 'row ledger');
+        var li = el('li', 'row ledger' + (x.planned ? ' planned' : ''));
         var what = el('div', 'what');
         var title = el('span', '', x.label || x.category);
         if (x.example) title.appendChild(el('span', 'ex', 'exemple'));
+        if (x.planned) title.appendChild(el('span', 'tag soon', 'à venir'));
         what.appendChild(title);
         what.appendChild(el('span', 'cat', x.type === 'transfer'
           ? 'Transfert · ' + (x.fromName || '?') + ' → ' + (x.toName || '?')
@@ -546,7 +577,7 @@
       readItemForm: readItemForm, setTransferTarget: setTransferTarget, setItemError: setItemError, afterItemAdded: afterItemAdded,
       setAccountError: setAccountError, afterAccountAdded: afterAccountAdded,
       fillItemForm: fillItemForm, resetItemForm: resetItemForm, setCategoryError: setCategoryError, afterCategoryAdded: afterCategoryAdded,
-      setDataMessage: setDataMessage, setBackupText: setBackupText, reload: reload, showToast: showToast, hideToast: hideToast, showPhoto: showPhoto, hidePhoto: hidePhoto, setDefaultDate: setDefaultDate
+      setDataMessage: setDataMessage, setBackupText: setBackupText, reload: reload, showToast: showToast, hideToast: hideToast, showFutureHint: showFutureHint, showPhoto: showPhoto, hidePhoto: hidePhoto, setDefaultDate: setDefaultDate
     };
   }
 

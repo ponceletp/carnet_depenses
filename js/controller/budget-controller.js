@@ -98,6 +98,16 @@
       });
     }
 
+    function rowOf(x) {
+      var from = ledger.account(x.accountId), to = x.toAccountId ? ledger.account(x.toAccountId) : null;
+      return {
+        id: x.id, date: x.date, label: x.label, category: x.cat, type: x.type, amount: x.amount, example: !!x.ex,
+        note: x.note || '', hasPhoto: receipts.has(x.id), planned: ledger.isPlanned(x),
+        fromName: from ? from.name : null, toName: to ? to.name : null,
+        editable: !Ledger.isInvestment(x) && !isLinked(x.id)
+      };
+    }
+
     function buildViewModel() {
       var summary = ledger.summary(ui.month);
       var stats = ledger.accountStats(ui.month);
@@ -111,6 +121,11 @@
         search = { active: found.active, count: found.count, expense: found.expense, income: found.income, truncated: found.count > SEARCH_MAX };
         rows = found.items.slice(0, SEARCH_MAX);
       } else rows = ledger.itemsForMonth(ui.month, { category: ui.filterCategory, accountId: ui.filterAccount });
+      var planned = ledger.upcoming().filter(function (x) {
+        return (!ui.filterCategory || x.cat === ui.filterCategory) && (!ui.filterAccount || x.accountId === ui.filterAccount || x.toAccountId === ui.filterAccount);
+      });
+      var plannedExpense = planned.filter(Ledger.isExpense).reduce(function (s, x) { return s + x.amount; }, 0);
+      var plannedIncome = planned.filter(Ledger.isIncome).reduce(function (s, x) { return s + x.amount; }, 0);
       var today = U.todayISO();
       var hasData = ledger.items().some(function (x) { return !x.ex; });
       reminder.touch(today, hasData);
@@ -120,7 +135,7 @@
         display: ui.display,
         search: search,
         reminder: { due: rem.due, days: rem.days, never: rem.never, every: reminder.get().every, last: reminder.get().lastBackup },
-        dayBars: ui.display === 'chart' && !search.active ? dayBars(rows) : [],
+        dayBars: ui.display === 'chart' && !search.active ? dayBars(rows.filter(function (x) { return !ledger.isPlanned(x); })) : [],
         monthLabel: C.Format.month(ui.month),
         hasExamples: ledger.hasExamples(),
         backup: backupText(),
@@ -132,7 +147,7 @@
             var a = s.account;
             return {
               id: a.id, name: a.name, example: !!a.ex, opening: a.opening,
-              balance: s.balance, monthIncome: s.monthIncome, monthExpense: s.monthExpense,
+              balance: s.balance, forecast: s.forecast, monthIncome: s.monthIncome, monthExpense: s.monthExpense,
               mode: ui.editingId === a.id ? 'edit' : ui.confirmId === a.id ? 'confirm' : 'view',
               edit: { raw: ui.editRaw, error: ui.editError },
               confirm: ledger.relatedCount(a.id)
@@ -141,15 +156,8 @@
         },
         bars: summary.byCategory,
         cats: categoryGroups(),
-        rows: rows.map(function (x) {
-          var from = ledger.account(x.accountId), to = x.toAccountId ? ledger.account(x.toAccountId) : null;
-          return {
-            id: x.id, date: x.date, label: x.label, category: x.cat, type: x.type, amount: x.amount, example: !!x.ex,
-            note: x.note || '', hasPhoto: receipts.has(x.id),
-            fromName: from ? from.name : null, toName: to ? to.name : null,
-            editable: !Ledger.isInvestment(x) && !isLinked(x.id)
-          };
-        }),
+        rows: rows.map(rowOf),
+        upcoming: { count: planned.length, expense: plannedExpense, income: plannedIncome, rows: planned.map(rowOf) },
         rowsEmpty: rows.length ? null : search.active ? 'search' : (ledger.itemsForMonth(ui.month).length ? 'filters' : 'month')
       };
     }
@@ -181,6 +189,7 @@
       renderForm();
       renderFilters();                 // avant la construction du modèle de vue : il peut corriger le filtre de compte
       view.render(buildViewModel());
+      view.showFutureHint(ledger.today());
       ui.focusEdit = false;
     }
 
@@ -361,6 +370,7 @@
       onBackupDone: function () { reminder.markBackup(U.todayISO()); render(); },
       onBackupLater: function () { reminder.snooze(U.todayISO()); render(); },
       onBackupEvery: function (n) { reminder.setEvery(n); render(); },
+      onDateInput: function () { view.showFutureHint(ledger.today()); },
       onSearch: function (text) { ui.search = String(text || '').slice(0, 100); render(); },
 
       onRestore: function (text) {

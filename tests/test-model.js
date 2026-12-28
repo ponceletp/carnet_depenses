@@ -100,6 +100,31 @@ function near(a, b, t) { return Math.abs(a - b) <= (t || 1e-6); }
   ok(JSON.stringify(C.Backup.PARTS).indexOf('rappel') < 0, 'rappel : absent de la sauvegarde');
 })();
 
+/* ---------- Opérations à venir ---------- */
+(function () {
+  var L = new C.Ledger(C.Storage.memory(), new Date(2026, 10, 15));   // « aujourd'hui » = 15 nov. 2026
+  L.clearExamples();
+  var a = L.addAccount('Courant', 100000).account;
+  function add(date, amount, type, cat) { return L.addItem({ type: type, date: date, amount: amount, accountId: a.id, category: cat || (type === 'income' ? 'Salaire' : 'Courses'), label: 'x' }); }
+  add('2026-11-10', 5000, 'expense');
+  add('2026-11-20', 20000, 'expense');     // dans 5 jours
+  add('2026-11-28', 300000, 'income');     // fin de mois
+  add('2026-12-05', 7000, 'expense');      // mois suivant
+  ok(L.balance(a.id) === 95000, 'à venir : le solde ne compte pas les opérations futures');
+  ok(L.balance(a.id, true) === 95000 - 20000 + 300000 - 7000, 'à venir : solde prévisionnel avec tout');
+  var s = L.summary('2026-11');
+  ok(s.expense === 5000 && s.income === 0 && s.planned.count === 2 && s.planned.expense === 20000 && s.planned.income === 300000, 'à venir : totaux du mois sans le futur, et le prévu à part');
+  ok(L.summary('2026-12').expense === 0 && L.summary('2026-12').planned.expense === 7000, 'à venir : un mois futur est entièrement « à venir »');
+  var st = L.accountStats('2026-11');
+  ok(st.list[0].balance === 95000 && st.list[0].forecast === 368000 && st.list[0].monthExpense === 5000, 'à venir : fiche du compte');
+  ok(L.upcoming().length === 3 && L.upcoming()[0].date === '2026-11-20', 'à venir : liste de la plus proche à la plus lointaine');
+  var later = new C.Ledger(C.Storage.memory(), new Date(2026, 10, 25));
+  later.importJSON(L.exportJSON());
+  ok(later.balance(later.accounts()[0].id) === 95000 - 20000, 'à venir : le jour venu, l\'opération compte toute seule (rien à faire)');
+  ok(later.summary('2026-11').expense === 25000 && later.upcoming().length === 2, 'à venir : les totaux suivent la date');
+  ok(L.balance(a.id) === 95000 && add('2026-11-15', 1000, 'expense').ok && L.balance(a.id) === 94000, 'à venir : une opération d\'aujourd\'hui compte tout de suite');
+})();
+
 /* ---------- Ledger ---------- */
 var NOW = new Date(2026, 10, 15);   // novembre 2026
 var store = C.Storage.memory();

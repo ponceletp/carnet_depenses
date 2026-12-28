@@ -142,6 +142,11 @@
     var bus = U.emitter();
     var state = load();
 
+    /* « À venir » : une opération datée d'après aujourd'hui n'est pas encore comptée (solde, dépenses et revenus du mois, budgets).
+     * Elle compte toute seule le jour venu ; rien n'est stocké pour cela. */
+    function todayIso() { var d = now || new Date(); return d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()); }
+    function isPlanned(x) { return x.date > todayIso(); }
+
     function load() {
       var raw = storage.read();
       var st = raw && Array.isArray(raw.items) ? normalize(raw, now) : seed(now);
@@ -166,13 +171,19 @@
     }
 
     /* Solde actuel d'un compte : solde de départ + tout ce qui est entré - tout ce qui est sorti. */
-    function balance(id) {
+    function balance(id, withPlanned) {
       var a = account(id);
       if (!a) return 0;
       return a.opening + state.items.reduce(function (s, x) {
+        if (!withPlanned && isPlanned(x)) return s;
         if (isTransfer(x)) return s + (x.toAccountId === id ? x.amount : 0) - (x.accountId === id ? x.amount : 0);
         return x.accountId === id ? s + (isInflow(x) ? x.amount : -x.amount) : s;
       }, 0);
+    }
+
+    /* Opérations à venir (datées d'après aujourd'hui), la plus proche d'abord. */
+    function upcoming() {
+      return state.items.filter(isPlanned).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
     }
 
     function itemsInMonth(month) {
@@ -197,7 +208,14 @@
 
     /* Résumé d'un mois. Les transferts et les mouvements vers ou depuis un placement ne comptent ni comme dépense ni comme revenu. */
     function summary(month) {
-      var inMonth = itemsInMonth(month);
+      var all = itemsInMonth(month);
+      var inMonth = all.filter(function (x) { return !isPlanned(x); });
+      var later = all.filter(isPlanned);
+      var planned = {
+        count: later.length,
+        expense: later.filter(isExpense).reduce(function (s, x) { return s + x.amount; }, 0),
+        income: later.filter(isIncome).reduce(function (s, x) { return s + x.amount; }, 0)
+      };
       var expenses = inMonth.filter(isExpense);
       var expense = expenses.reduce(function (s, x) { return s + x.amount; }, 0);
       var income = inMonth.filter(isIncome).reduce(function (s, x) { return s + x.amount; }, 0);
@@ -206,12 +224,12 @@
       var byCategory = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; }).map(function (cat) {
         return { category: cat, amount: byCat[cat], share: expense ? byCat[cat] / expense : 0 };
       });
-      return { expense: expense, income: income, net: income - expense, byCategory: byCategory, budget: budgetStatus(expense) };
+      return { expense: expense, income: income, net: income - expense, byCategory: byCategory, budget: budgetStatus(expense), planned: planned };
     }
 
     /* Une ligne par compte : solde actuel, revenus et dépenses du mois (transferts exclus). */
     function accountStats(month) {
-      var inMonth = itemsInMonth(month);
+      var inMonth = itemsInMonth(month).filter(function (x) { return !isPlanned(x); });
       var total = 0;
       var list = state.accounts.map(function (a) {
         var bal = balance(a.id);
@@ -219,6 +237,7 @@
         return {
           account: a,
           balance: bal,
+          forecast: balance(a.id, true),          // solde une fois toutes les opérations à venir passées
           monthExpense: inMonth.reduce(function (s, x) { return x.accountId === a.id && isExpense(x) ? s + x.amount : s; }, 0),
           monthIncome: inMonth.reduce(function (s, x) { return x.accountId === a.id && isIncome(x) ? s + x.amount : s; }, 0)
         };
@@ -497,7 +516,7 @@
     return {
       onChange: bus.on,
       accounts: accounts, account: account, items: items, item: item, setItemAmount: setItemAmount, budget: budget, hasExamples: hasExamples,
-      balance: balance, itemsForMonth: itemsForMonth, summary: summary, accountStats: accountStats, relatedCount: relatedCount,
+      balance: balance, isPlanned: isPlanned, upcoming: upcoming, today: todayIso, itemsForMonth: itemsForMonth, summary: summary, accountStats: accountStats, relatedCount: relatedCount,
       addAccount: addAccount, setOpening: setOpening, removeAccount: removeAccount,
       addItem: addItem, addMany: addMany, removeMany: removeMany, updateItem: updateItem, removeItem: removeItem, undo: undo,
       categories: categories, customCategories: customCategories, addCategory: addCategory, renameCategory: renameCategory,
