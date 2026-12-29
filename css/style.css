@@ -435,3 +435,8 @@ details.fold > summary h3 { margin: 0; font-size: 1rem; }
 #ad-range-f { flex-wrap: wrap; width: 100%; }
 #ad-range-f input { flex: 1 1 130px; min-width: 0; width: auto; }
 @media (min-width: 700px) { #ad-range-f { width: auto; } #ad-range-f input { flex: none; } }
+
+/* Variation d'une catégorie par rapport au mois précédent (une dépense qui monte est en rouge) */
+.bars .chg { font-size: 0.75rem; margin-left: 8px; color: var(--muted); white-space: nowrap; }
+.bars .chg.up { color: var(--crit); }
+.bars .chg.down { color: var(--ok); }

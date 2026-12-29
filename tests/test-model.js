@@ -324,6 +324,15 @@ dl.addItem({ type: 'expense', date: '2026-12-10', amount: 12000, accountId: da.i
 dl.addItem({ type: 'transfer', date: '2026-12-11', amount: 20000, accountId: da.id, toAccountId: db.id, label: 'virement' });
 dl.addItem({ type: 'expense', date: '2025-06-01', amount: 5000, accountId: da.id, category: 'Santé', label: 'vieux' });
 
+/* Variation par catégorie d'un mois à l'autre */
+(function () {
+  var sm = dl.summary('2026-12');
+  var courses = sm.byCategory.filter(function (c) { return c.category === 'Courses'; })[0];
+  var loisirs = sm.byCategory.filter(function (c) { return c.category === 'Loisirs'; })[0];
+  ok(courses.previous === 40000 && courses.change === -12, 'catégorie : baisse en montant par rapport au mois précédent (350 € contre 400 €)');
+  ok(loisirs.previous === 0 && loisirs.change === null, 'catégorie : « nouveau » si rien le mois précédent');
+})();
+
 /* Récapitulatif d'un compte */
 (function () {
   var AR = new C.AccountReport(dl, DN);

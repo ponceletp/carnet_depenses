@@ -221,8 +221,16 @@
       var income = inMonth.filter(isIncome).reduce(function (s, x) { return s + x.amount; }, 0);
       var byCat = {};
       expenses.forEach(function (x) { byCat[x.cat] = (byCat[x.cat] || 0) + x.amount; });
+      /* Dépenses du mois précédent par catégorie : sert à dire de combien chaque catégorie a monté ou baissé (en montant). */
+      var before = {};
+      itemsInMonth(U.shiftMonth(month, -1)).filter(function (x) { return !isPlanned(x) && isExpense(x); })
+        .forEach(function (x) { before[x.cat] = (before[x.cat] || 0) + x.amount; });
       var byCategory = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; }).map(function (cat) {
-        return { category: cat, amount: byCat[cat], share: expense ? byCat[cat] / expense : 0 };
+        var prev = before[cat] || 0;
+        return {
+          category: cat, amount: byCat[cat], share: expense ? byCat[cat] / expense : 0,
+          previous: prev, change: prev > 0 ? Math.round((byCat[cat] - prev) / prev * 100) : null   // null = rien le mois d'avant
+        };
       });
       return { expense: expense, income: income, net: income - expense, byCategory: byCategory, budget: budgetStatus(expense), planned: planned };
     }

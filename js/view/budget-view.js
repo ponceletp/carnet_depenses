@@ -442,6 +442,11 @@
         var li = el('li');
         var val = el('span', 'num', F.cents(b.amount));
         val.appendChild(el('span', 'pct', Math.round(b.share * 100) + ' %'));
+        var chg = el('span', 'chg ' + (b.change === null ? 'new' : b.change > 0 ? 'up' : b.change < 0 ? 'down' : ''),
+          b.change === null ? 'nouveau' : (b.change > 0 ? '▲ +' : b.change < 0 ? '▼ −' : '= ') + Math.abs(b.change) + ' %');
+        chg.title = b.change === null ? 'Aucune dépense dans cette catégorie le mois précédent'
+          : 'Mois précédent : ' + F.cents(b.previous) + ' (variation du montant)';
+        val.appendChild(chg);
         var track = el('div', 'track');
         var fill = el('span'); fill.style.width = Math.max(2, Math.round(b.share * 100)) + '%';
         track.appendChild(fill);

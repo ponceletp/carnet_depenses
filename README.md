@@ -163,6 +163,10 @@ Une opération datée d'après aujourd'hui est « à venir » : elle n'entre ni 
 
 Le choix de l'année est en haut du tableau de bord et vaut pour tout ce qui concerne le passé : la vue annuelle, mais aussi le patrimoine net et sa courbe (12 mois jusqu'au 31 décembre de l'année choisie). L'année en cours montre la situation d'aujourd'hui. Les budgets gardent leur propre choix de mois.
 
+## Variation par catégorie
+
+Dans le récapitulatif du mois (« Mes comptes »), chaque catégorie de dépenses indique, à côté de sa part du total, de combien son MONTANT a changé par rapport au mois précédent (▲ en rouge si la dépense monte, ▼ en vert si elle baisse, « nouveau » si rien le mois d'avant). Survolez le chiffre pour voir le montant du mois précédent.
+
 ## Récapitulatif d'un compte
 
 Dans « Mes comptes », un clic sur le nom d'un compte ouvre son récapitulatif : solde avant et après la période, revenus, dépenses, transferts et placements, variation, courbe et répartition par catégorie. La période est un mois, une année ou un intervalle libre (les opérations à venir ne comptent pas). Le graphique montre soit le solde du compte (total), soit les revenus et dépenses (gains) ; on peut ne pas compter les transferts et placements, et ne garder que certaines catégories. Jusqu'à environ deux mois, la courbe est jour par jour, au-delà mois par mois. Avec un filtre, la courbe du total part de 0 (cumul des opérations gardées) ; les soldes de départ et d'arrivée restent ceux du compte. Rien n'est enregistré : c'est un affichage. Fichiers : `model/accountreport.js` (calcul), `view/account-view.js`, `controller/account-controller.js`.
