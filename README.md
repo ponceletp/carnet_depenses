@@ -163,6 +163,10 @@ Une opération datée d'après aujourd'hui est « à venir » : elle n'entre ni 
 
 Le choix de l'année est en haut du tableau de bord et vaut pour tout ce qui concerne le passé : la vue annuelle, mais aussi le patrimoine net et sa courbe (12 mois jusqu'au 31 décembre de l'année choisie). L'année en cours montre la situation d'aujourd'hui. Les budgets gardent leur propre choix de mois.
 
+## Groupes de dépenses
+
+Dans le formulaire d'une dépense, le champ « Groupe de dépenses » permet de la ranger dans un groupe existant ou d'en créer un (« + Nouveau groupe… »), par exemple « Voyage en Espagne ». Dans la liste du mois, les dépenses d'un même groupe sont réunies en UNE ligne repliable avec leur total (un clic la déplie). Chaque dépense garde sa date, sa catégorie et son compte : les statistiques par catégorie, par mois et les budgets restent exacts. Un groupe peut s'étaler sur plusieurs mois (la ligne montre alors la part du mois et le total du groupe). On peut renommer un groupe (✎) ou le dissoudre (⛓) : ses dépenses restent. Dans une recherche, les dépenses sont listées seules avec le nom de leur groupe. Données : `groups` (liste { id, name }) et `groupId` sur les dépenses, conservés dans la sauvegarde. Le total d'un groupe tient compte des remboursements liés.
+
 ## Remboursements liés à une dépense
 
 En ajoutant (ou en modifiant) un revenu, le champ « Rembourse une dépense » permet de le lier à une dépense. Le remboursement vient alors en déduction de CETTE dépense : sa catégorie et son mois baissent, le remboursement n'est plus compté comme revenu, et le solde du compte monte quand même (l'argent est rentré). Un remboursement peut être partiel, et une dépense peut en avoir plusieurs, sans jamais dépasser son montant. Un remboursement daté dans le futur ne déduit rien avant sa date. Si la dépense est supprimée, le remboursement redevient un simple revenu. Le lien est noté `refundOf` (identifiant de la dépense) et conservé dans la sauvegarde. Le récapitulatif d'un compte reste, lui, « de caisse » : il montre le remboursement à sa date.

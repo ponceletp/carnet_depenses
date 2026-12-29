@@ -46,7 +46,7 @@
     var mine = (custom && custom[type === 'income' ? 'income' : 'expense']) || [];
     return base.slice(0, -1).concat(mine, base[base.length - 1]);
   }
-  var MAX_CUSTOM = 20, CATEGORY_NAME_MAX = 30;
+  var MAX_CUSTOM = 20, CATEGORY_NAME_MAX = 30, GROUP_NAME_MAX = 40;
   function cleanCustom(c) {
     var out = { expense: [], income: [] };
     ['expense', 'income'].forEach(function (k) {
@@ -126,8 +126,12 @@
         (findAccount(s.accounts, x.accountId) && findAccount(s.accounts, x.toAccountId) && x.accountId !== x.toAccountId);
     });
     s.categories = cleanCustom(s.categories);
+    /* Groupes de dépenses : { id, name }. Une dépense dont le groupe n'existe plus devient une dépense simple. */
+    s.groups = (Array.isArray(s.groups) ? s.groups : []).filter(function (g) { return g && typeof g.id === 'string' && typeof g.name === 'string' && g.name.trim(); })
+      .map(function (g) { return { id: g.id, name: g.name.trim().slice(0, GROUP_NAME_MAX) }; });
     s.items.forEach(function (x) {
       x.type = typeOf(x.type);
+      if (x.groupId && (x.type !== 'expense' || !s.groups.some(function (g) { return g.id === x.groupId; }))) delete x.groupId;
       if (!findAccount(s.accounts, x.accountId)) {
         var a = s.accounts[0];
         if (!a) { a = { id: U.uid(), name: 'Compte courant', opening: 0 }; s.accounts.push(a); }
@@ -151,6 +155,7 @@
       var raw = storage.read();
       var st = raw && Array.isArray(raw.items) ? normalize(raw, now) : seed(now);
       st.categories = cleanCustom(st.categories);
+      if (!Array.isArray(st.groups)) st.groups = [];
       return st;
     }
     /* Toute modification passe par là : on enregistre, puis on prévient les écouteurs. */
@@ -329,6 +334,46 @@
       return receipt;
     }
 
+    /* ---------------- Groupes de dépenses ----------------
+     * Un groupe réunit plusieurs dépenses (un voyage, une fête…) pour les voir comme UNE dépense dans la liste.
+     * Chaque dépense garde sa date, sa catégorie et son compte : les statistiques par catégorie et par mois restent exactes. */
+    function groups() { return state.groups.map(function (g) { return { id: g.id, name: g.name }; }); }
+    function group(id) { for (var i = 0; i < state.groups.length; i++) if (state.groups[i].id === id) return state.groups[i]; return null; }
+    function cleanGroupName(n) { return String(n || '').trim().slice(0, GROUP_NAME_MAX); }
+    function groupNameError(name, exceptId) {
+      if (!name) return 'group-empty';
+      var low = name.toLowerCase();
+      return state.groups.some(function (g) { return g.id !== exceptId && g.name.toLowerCase() === low; }) ? 'group-duplicate' : '';
+    }
+    function addGroup(name) {
+      name = cleanGroupName(name);
+      var err = groupNameError(name, null);
+      if (err) return { ok: false, error: err };
+      var g = { id: U.uid(), name: name };
+      state.groups.push(g);
+      commit();
+      return { ok: true, group: { id: g.id, name: g.name } };
+    }
+    function renameGroup(id, name) {
+      var g = group(id);
+      if (!g) return { ok: false, error: 'no-group' };
+      name = cleanGroupName(name);
+      var err = groupNameError(name, id);
+      if (err) return { ok: false, error: err };
+      g.name = name; commit();
+      return { ok: true };
+    }
+    /* Dissout le groupe : ses dépenses restent, simplement séparées. */
+    function removeGroup(id) {
+      var g = group(id);
+      if (!g) return false;
+      state.groups = state.groups.filter(function (x) { return x.id !== id; });
+      state.items.forEach(function (x) { if (x.groupId === id) delete x.groupId; });
+      commit();
+      return true;
+    }
+    function groupItems(id) { return state.items.filter(function (x) { return x.groupId === id; }); }
+
     /* ---------------- Opérations ---------------- */
     /* fields : { type, date, amount (centimes ou null), accountId, toAccountId, category, label, note } */
     function makeItem(fields) {
@@ -350,6 +395,10 @@
       var note = cleanNote(fields.note);
       if (note) item.note = note;
       if (fields.check === true) item.check = true;
+      if (type === 'expense' && fields.groupId) {
+        if (!group(fields.groupId)) return { ok: false, error: 'no-group' };
+        item.groupId = fields.groupId;
+      }
       if (type === 'income' && fields.refundOf) {
         var rerr = refundError(fields.refundOf, fields.amount, null);
         if (rerr) return { ok: false, error: rerr };
@@ -417,6 +466,10 @@
         return { ok: false, error: 'refund-too-big' };
       }
       if (isExpense(x) && fields.amount < refundsOf(x.id).reduce(function (s, r) { return s + r.amount; }, 0)) return { ok: false, error: 'below-refunds' };
+      if (isExpense(x) && 'groupId' in fields) {
+        if (fields.groupId && !group(fields.groupId)) return { ok: false, error: 'no-group' };
+        if (fields.groupId) x.groupId = fields.groupId; else delete x.groupId;
+      }
       Object.keys(next).forEach(function (k) { x[k] = next[k]; });
       if (note) x.note = note; else delete x.note;
       if (fields.check === true) x.check = true; else if (fields.check === false) delete x.check;
@@ -534,11 +587,12 @@
       return JSON.stringify({
         budget: budget(),
         categories: customCategories(),
+        groups: state.groups.map(function (g) { return { id: g.id, name: g.name }; }),
         accounts: state.accounts.map(function (a) { return { id: a.id, name: a.name, opening: a.opening }; }),
         items: state.items.map(function (x) {
           var t = refundTarget(x);   // les identifiants ne sont pas sauvegardés : le lien est noté par la place de la dépense dans la liste
           return { type: x.type, date: x.date, amount: x.amount, accountId: x.accountId, toAccountId: x.toAccountId, cat: x.cat, label: x.label, note: x.note, check: x.check === true ? true : undefined,
-            refundIndex: t ? state.items.indexOf(t) : undefined };
+            refundIndex: t ? state.items.indexOf(t) : undefined, groupId: x.groupId };
         })
       }, null, 2);
     }
@@ -565,6 +619,7 @@
         state = normalize({
           categories: custom,
           budget: Number.isInteger(data.budget) && data.budget > 0 ? data.budget : 0,
+          groups: Array.isArray(data.groups) ? data.groups : [],
           accounts: accs,
           items: data.items.map(function (x) {
             var type = typeOf(x.type);
@@ -577,6 +632,7 @@
             if (type === 'transfer') item.toAccountId = x.toAccountId;
             if (cleanNote(x.note)) item.note = cleanNote(x.note);
             if (x.check === true) item.check = true;
+            if (type === 'expense' && typeof x.groupId === 'string') item.groupId = x.groupId;   // normalize() l'enlève si le groupe n'existe pas
             return item;
           })
         }, now);
@@ -596,6 +652,7 @@
       onChange: bus.on,
       accounts: accounts, account: account, items: items, item: item, netAmount: netAmount, isLinkedRefund: isLinkedRefund, refundTarget: refundTarget, refundedAmount: refundedAmount, refundable: refundable, setItemAmount: setItemAmount, setItemCheck: setItemCheck, budget: budget, hasExamples: hasExamples,
       balance: balance, isPlanned: isPlanned, upcoming: upcoming, today: todayIso, itemsForMonth: itemsForMonth, summary: summary, accountStats: accountStats, relatedCount: relatedCount,
+      groups: groups, group: group, addGroup: addGroup, renameGroup: renameGroup, removeGroup: removeGroup, groupItems: groupItems,
       addAccount: addAccount, setOpening: setOpening, removeAccount: removeAccount,
       addItem: addItem, addMany: addMany, removeMany: removeMany, updateItem: updateItem, removeItem: removeItem, undo: undo,
       categories: categories, customCategories: customCategories, addCategory: addCategory, renameCategory: renameCategory,

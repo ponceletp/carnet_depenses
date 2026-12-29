@@ -30,6 +30,9 @@
     'refund-target': 'La dépense choisie n\'existe plus.',
     'refund-too-big': 'Ce remboursement dépasse ce qu\'il reste à rembourser sur cette dépense.',
     'below-refunds': 'Cette dépense a déjà des remboursements plus élevés que ce nouveau montant.',
+    'group-empty': 'Donnez un nom au groupe.',
+    'group-duplicate': 'Un groupe porte déjà ce nom.',
+    'no-group': 'Ce groupe n\'existe plus.',
     'no-item': 'Cette opération n\'existe plus.'
   };
 
@@ -54,7 +57,8 @@
       confirmId: null,
       editItemId: null,                           // opération en cours de correction (le formulaire « Nouvelle opération » sert à la modifier)
       catEdit: null, catEditError: '', catConfirm: null,
-      lastUndo: null
+      lastUndo: null,
+      openGroups: {}, renamingGroup: null, renameRaw: '', renameError: ''
     };
 
     /* ---------------- Préparer les données pour la vue ---------------- */
@@ -123,16 +127,39 @@
         fromName: from ? from.name : null, toName: to ? to.name : null,
         refundOfLabel: ledger.isLinkedRefund(x) ? (ledger.refundTarget(x).label || ledger.refundTarget(x).cat) : '',
         refunded: x.type === 'expense' ? ledger.refundedAmount(x.id) : 0,
+        groupId: x.groupId || '', groupName: x.groupId && ledger.group(x.groupId) ? ledger.group(x.groupId).name : '',
         editable: !Ledger.isInvestment(x) && !isLinked(x.id)
       };
+    }
+
+    /* Dans la liste d'un mois (pas dans une recherche) : les dépenses d'un même groupe sont réunies en une ligne, à la place de la plus récente. */
+    function withGroups(rows) {
+      var out = [], seen = {};
+      rows.forEach(function (x) {
+        var g = x.groupId && x.groupName ? ledger.group(x.groupId) : null;
+        if (!g) { out.push(x); return; }
+        var block = seen[g.id];
+        if (!block) {
+          var all = ledger.groupItems(g.id);
+          var months = {}; all.forEach(function (i) { months[i.date.slice(0, 7)] = true; });
+          block = seen[g.id] = {
+            group: true, id: g.id, name: g.name, date: x.date, items: [], total: 0, count: 0,
+            grandTotal: all.reduce(function (s, i) { return s + ledger.netAmount(i); }, 0), allCount: all.length, spread: Object.keys(months).length > 1,
+            open: !!ui.openGroups[g.id], renaming: ui.renamingGroup === g.id, renameRaw: ui.renameRaw, renameError: ui.renameError
+          };
+          out.push(block);
+        }
+        block.items.push(x); block.count++; block.total += ledger.netAmount(ledger.item(x.id));
+      });
+      return out;
     }
 
     function buildViewModel() {
       var summary = ledger.summary(ui.month);
       var stats = ledger.accountStats(ui.month);
       var search = { active: false, count: 0, expense: 0, income: 0, truncated: false };
-      var rows;
-      if (C.Search && ui.search.trim()) {
+      var rows, searching = !!(C.Search && ui.search.trim());
+      if (searching) {
         /* Recherche : tous les mois ; les filtres compte et catégorie s'appliquent encore. */
         var found = C.Search.run(ledger.items().filter(function (x) {
           return (!ui.filterCategory || x.cat === ui.filterCategory) && (!ui.filterAccount || x.accountId === ui.filterAccount || x.toAccountId === ui.filterAccount);
@@ -176,7 +203,7 @@
         },
         bars: summary.byCategory,
         cats: categoryGroups(),
-        rows: rows.map(rowOf),
+        rows: searching ? rows.map(rowOf) : withGroups(rows.map(rowOf)),
         upcoming: { count: planned.length, expense: plannedExpense, income: plannedIncome, rows: planned.map(rowOf) },
         rowsEmpty: rows.length ? null : search.active ? 'search' : (ledger.itemsForMonth(ui.month).length ? 'filters' : 'month')
       };
@@ -184,7 +211,7 @@
 
     function renderForm() {
       if (ui.editItemId && !ledger.item(ui.editItemId)) ui.editItemId = null;
-      view.renderForm({ type: ui.formType, categories: ledger.categories(ui.formType), accounts: accountOptions(), editing: !!ui.editItemId, refunds: refundOptions() });
+      view.renderForm({ type: ui.formType, categories: ledger.categories(ui.formType), accounts: accountOptions(), editing: !!ui.editItemId, refunds: refundOptions(), groups: ledger.groups() });
       syncTransferTarget();
     }
 
@@ -266,8 +293,18 @@
         view.setItemError('');
         view.fillItemForm({
           date: x.date, amount: U.centsText(x.amount), accountId: x.accountId, toAccountId: x.toAccountId || '',
-          category: x.type === 'transfer' ? '' : x.cat, label: x.label, note: x.note || '', hasPhoto: receipts.has(x.id), check: !!x.check, refundOf: x.refundOf || ''
+          category: x.type === 'transfer' ? '' : x.cat, label: x.label, note: x.note || '', hasPhoto: receipts.has(x.id), check: !!x.check, refundOf: x.refundOf || '', groupId: x.groupId || ''
         });
+      },
+      onToggleGroup: function (id) { ui.openGroups[id] = !ui.openGroups[id]; render(); },
+      onGroupRename: function (id) { ui.renamingGroup = id; ui.renameError = ''; var g = id ? ledger.group(id) : null; ui.renameRaw = g ? g.name : ''; render(); },
+      onGroupRenameSave: function (id, raw) {
+        var res = ledger.renameGroup(id, raw);
+        if (!res.ok) { ui.renameRaw = raw; ui.renameError = MESSAGES[res.error]; render(); return; }
+        ui.renamingGroup = null; ui.renameError = ''; render();
+      },
+      onGroupDissolve: function (id) {
+        if (ledger.removeGroup(id)) { delete ui.openGroups[id]; view.showToast('Groupe dissous : ses dépenses sont conservées.', true); }
       },
       onCancelEdit: function () {
         ui.editItemId = null; view.setItemError(''); view.resetItemForm(); render();
@@ -296,10 +333,16 @@
       },
 
       onSubmitItem: function (raw) {
+        if (raw.type === 'expense' && raw.groupId === '__new') {   // nouveau groupe créé à la volée
+          var made = ledger.addGroup(raw.groupNew);
+          if (!made.ok) { view.setItemError(MESSAGES[made.error]); return; }
+          raw.groupId = made.group.id;
+          view.selectGroup(made.group.id);
+        }
         if (ui.editItemId) {
           var upd = ledger.updateItem(ui.editItemId, {
             date: raw.date, amount: U.parseCents(raw.amount),
-            accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note, check: raw.check, refundOf: raw.refundOf
+            accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note, check: raw.check, refundOf: raw.refundOf, groupId: raw.groupId
           });
           if (!upd.ok) { view.setItemError(MESSAGES[upd.error]); return; }
           view.setItemError('');
@@ -311,7 +354,7 @@
         }
         var res = ledger.addItem({
           type: raw.type, date: raw.date, amount: U.parseCents(raw.amount),
-          accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note, check: raw.check, refundOf: raw.refundOf
+          accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note, check: raw.check, refundOf: raw.refundOf, groupId: raw.groupId
         });
         if (!res.ok) { view.setItemError(MESSAGES[res.error]); return; }
         view.setItemError('');

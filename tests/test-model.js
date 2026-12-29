@@ -324,6 +324,27 @@ dl.addItem({ type: 'expense', date: '2026-12-10', amount: 12000, accountId: da.i
 dl.addItem({ type: 'transfer', date: '2026-12-11', amount: 20000, accountId: da.id, toAccountId: db.id, label: 'virement' });
 dl.addItem({ type: 'expense', date: '2025-06-01', amount: 5000, accountId: da.id, category: 'Santé', label: 'vieux' });
 
+/* Groupes de dépenses */
+(function () {
+  var Lg = new C.Ledger(C.Storage.memory(), new Date(2026, 11, 20)); Lg.clearExamples();
+  var ac = Lg.addAccount('Courant', 100000).account;
+  var g = Lg.addGroup('Voyage Espagne').group;
+  ok(Lg.addGroup('voyage espagne').error === 'group-duplicate' && Lg.addGroup('  ').error === 'group-empty', 'groupe : nom obligatoire et unique');
+  var a = Lg.addItem({ type: 'expense', date: '2026-11-29', amount: 30000, accountId: ac.id, category: 'Transport', label: 'Hôtel', groupId: g.id }).item;
+  var b = Lg.addItem({ type: 'expense', date: '2026-12-02', amount: 12000, accountId: ac.id, category: 'Loisirs', label: 'Musée', groupId: g.id }).item;
+  var c = Lg.addItem({ type: 'expense', date: '2026-12-03', amount: 5000, accountId: ac.id, category: 'Courses', label: 'Pain' }).item;
+  ok(Lg.groupItems(g.id).length === 2 && !c.groupId, 'groupe : réunit des dépenses');
+  ok(Lg.summary('2026-12').expense === 17000 && Lg.summary('2026-11').expense === 30000 && Lg.summary('2026-12').byCategory.length === 2, 'groupe : chaque dépense garde son mois et sa catégorie');
+  ok(Lg.addItem({ type: 'expense', date: '2026-12-03', amount: 100, accountId: ac.id, groupId: 'inconnu' }).error === 'no-group' && !Lg.addItem({ type: 'income', date: '2026-12-03', amount: 100, accountId: ac.id, groupId: g.id }).item.groupId, 'groupe : réservé aux dépenses, groupe inconnu refusé');
+  ok(Lg.updateItem(c.id, { date: c.date, amount: c.amount, accountId: ac.id, category: 'Courses', label: 'Pain', groupId: g.id }).ok && Lg.groupItems(g.id).length === 3, 'groupe : ajouter une dépense existante');
+  ok(Lg.updateItem(c.id, { date: c.date, amount: c.amount, accountId: ac.id, category: 'Courses', label: 'Pain', groupId: '' }).ok && Lg.groupItems(g.id).length === 2, 'groupe : en retirer une dépense');
+  ok(Lg.renameGroup(g.id, 'Espagne 2026').ok && Lg.group(g.id).name === 'Espagne 2026', 'groupe : renommer');
+  var back = new C.Ledger(C.Storage.memory(), new Date(2026, 11, 20));
+  ok(back.importJSON(Lg.exportJSON()).ok && back.groups().length === 1 && back.groupItems(back.groups()[0].id).length === 2, 'groupe : conservé dans la sauvegarde');
+  Lg.removeGroup(g.id);
+  ok(Lg.groups().length === 0 && Lg.items().every(function (x) { return !x.groupId; }) && Lg.summary('2026-12').expense === 17000, 'groupe : dissoudre garde les dépenses');
+})();
+
 /* Remboursements liés à une dépense */
 (function () {
   var Lr = new C.Ledger(C.Storage.memory(), new Date(2026, 11, 20)); Lr.clearExamples();

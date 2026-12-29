@@ -39,6 +39,8 @@
         toAccountId: $('f-to').value,
         category: $('f-cat').value,
         refundOf: currentType() === 'income' ? $('f-refund').value : '',
+        groupId: currentType() === 'expense' ? $('f-group').value : '',
+        groupNew: $('f-group-new').value.trim(),
         label: $('f-label').value.trim()
       };
     }
@@ -53,6 +55,7 @@
       });
       $('f-acc').addEventListener('change', function () { h.onFromChange(); });
       $('f-cancel').addEventListener('click', function () { h.onCancelEdit(); });
+      $('f-group').addEventListener('change', function () { $('group-new-field').hidden = this.value !== '__new'; if (this.value === '__new') $('f-group-new').focus(); });
       $('f-refund').addEventListener('change', function () {
         $('f-refund-note').hidden = !this.value;
         if (!this.value) return;
@@ -194,6 +197,10 @@
 
       D.setOptions($('f-cat'), f.categories.map(function (c) { return { value: c, label: c }; }), $('f-cat').value);
       $('cat-field').hidden = isTransfer;
+      var groupsList = f.groups || [];
+      D.setOptions($('f-group'), [{ value: '', label: 'Aucun groupe' }].concat(groupsList.map(function (g) { return { value: g.id, label: g.name }; }), [{ value: '__new', label: '+ Nouveau groupe…' }]), $('f-group').value);
+      $('group-field').hidden = f.type !== 'expense';
+      $('group-new-field').hidden = f.type !== 'expense' || $('f-group').value !== '__new';
       var refunds = f.refunds || [];
       var isIncomeForm = f.type === 'income';
       $('refund-field').hidden = !isIncomeForm || !refunds.length;
@@ -230,14 +237,16 @@
       $('f-label').value = v.label;
       $('f-note').value = v.note || '';
       $('f-check').checked = !!v.check;
+      if (v.groupId !== undefined) { $('f-group').value = v.groupId; $('group-new-field').hidden = true; }
       if (v.refundOf !== undefined) { $('f-refund').value = v.refundOf; $('f-refund-note').hidden = !v.refundOf; }
       clearPhotoState(v.hasPhoto);
       if (phone.matches) openSheet(); else $('add-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
       $('f-amount').focus();
     }
-    function resetItemForm() { $('f-refund').value = ''; $('f-refund-note').hidden = true; $('f-amount').value = ''; $('f-label').value = ''; $('f-note').value = ''; $('f-check').checked = false; clearPhotoState(false); closeSheet(); }
+    function resetItemForm() { $('f-group').value = ''; $('f-group-new').value = ''; $('group-new-field').hidden = true; $('f-refund').value = ''; $('f-refund-note').hidden = true; $('f-amount').value = ''; $('f-label').value = ''; $('f-note').value = ''; $('f-check').checked = false; clearPhotoState(false); closeSheet(); }
 
     function setTransferTarget(accountId) { $('f-to').value = accountId; }
+    function selectGroup(id) { $('f-group').value = id; $('group-new-field').hidden = id !== '__new'; }
     function setItemError(msg) { $('f-err').textContent = msg; }
     function afterItemAdded() {
       $('f-amount').value = '';
@@ -245,6 +254,7 @@
       $('f-note').value = '';
       $('f-check').checked = false;
       $('f-refund').value = ''; $('f-refund-note').hidden = true;
+      $('f-group-new').value = ''; $('group-new-field').hidden = $('f-group').value !== '__new';   // on garde le groupe choisi : on en saisit souvent plusieurs à la suite
       clearPhotoState(false);
       if (phone.matches) closeSheet(); else $('f-amount').focus();
     }
@@ -556,6 +566,57 @@
           lastDay = x.date;
           list.appendChild(el('li', 'day', searching ? F.date(x.date) : F.day(x.date)));
         }
+        list.appendChild(x.group ? buildGroup(x) : buildRow(x));
+      });
+    }
+
+    /* Un groupe de dépenses : une ligne repliable avec le total ; dépliée, elle montre chaque dépense. */
+    function buildGroup(g) {
+      var li = el('li', 'group' + (g.open ? ' open' : ''));
+      var head = el('div', 'group-head');
+      var tog = el('button', 'group-toggle', (g.open ? '▾ ' : '▸ ') + g.name); tog.type = 'button';
+      tog.setAttribute('aria-expanded', g.open ? 'true' : 'false');
+      tog.addEventListener('click', function () { h.onToggleGroup(g.id); });
+      var what = el('div', 'what');
+      what.appendChild(tog);
+      what.appendChild(el('span', 'cat', g.count + (g.count > 1 ? ' dépenses' : ' dépense') +
+        (g.spread ? ' · total du groupe ' + F.cents(g.grandTotal) + ' (' + g.allCount + ' dépenses)' : '')));
+      head.appendChild(what);
+      head.appendChild(el('span', 'amt num', F.cents(g.total)));
+      var ren = el('button', 'del edit', '✎'); ren.type = 'button';
+      ren.setAttribute('aria-label', 'Renommer le groupe ' + g.name); ren.setAttribute('title', 'Renommer le groupe');
+      ren.addEventListener('click', function () { h.onGroupRename(g.id); });
+      var dis = el('button', 'del', '⛓'); dis.type = 'button';
+      dis.setAttribute('aria-label', 'Dissoudre le groupe ' + g.name); dis.setAttribute('title', 'Dissoudre le groupe (les dépenses restent)');
+      dis.addEventListener('click', function () { h.onGroupDissolve(g.id); });
+      head.appendChild(ren); head.appendChild(dis);
+      li.appendChild(head);
+      if (g.renaming) {
+        var f = el('form', 'group-rename'); f.noValidate = true;
+        var inp = el('input'); inp.type = 'text'; inp.maxLength = 40; inp.value = g.renameRaw; inp.setAttribute('aria-label', 'Nouveau nom du groupe');
+        var ok = el('button', 'btn small', 'Enregistrer'); ok.type = 'submit';
+        var no = el('button', 'btn ghost small', 'Annuler'); no.type = 'button';
+        f.appendChild(inp); f.appendChild(ok); f.appendChild(no);
+        if (g.renameError) f.appendChild(el('p', 'err', g.renameError));
+        f.addEventListener('submit', function (ev) { ev.preventDefault(); h.onGroupRenameSave(g.id, inp.value); });
+        no.addEventListener('click', function () { h.onGroupRename(null); });
+        li.appendChild(f);
+        setTimeout(function () { inp.focus(); inp.select(); }, 0);
+      }
+      if (g.open) {
+        var ul = el('ul', 'group-items');
+        var day = '';
+        g.items.forEach(function (x) {
+          if (x.date !== day) { day = x.date; ul.appendChild(el('li', 'day', F.day(x.date))); }
+          ul.appendChild(buildRow(x, true));
+        });
+        li.appendChild(ul);
+      }
+      return li;
+    }
+
+    function buildRow(x, inGroup) {
+      {
         var li = el('li', 'row ledger' + (x.planned ? ' planned' : '') + (x.check ? ' flagged' : ''));
         var what = el('div', 'what');
         var title = el('span', '', x.label || x.category);
@@ -565,7 +626,7 @@
         what.appendChild(title);
         what.appendChild(el('span', 'cat', x.type === 'transfer'
           ? 'Transfert · ' + (x.fromName || '?') + ' → ' + (x.toName || '?')
-          : x.category + ' · ' + (x.fromName || 'Compte supprimé')));
+          : x.category + ' · ' + (x.fromName || 'Compte supprimé') + (x.groupName && !inGroup ? ' · groupe « ' + x.groupName + ' »' : '')));
         if (x.refundOfLabel) what.appendChild(el('span', 'cat refund-line', '↩ Remboursement de « ' + x.refundOfLabel + ' »'));
         if (x.refunded) what.appendChild(el('span', 'cat refund-line', '↩ Remboursé : ' + F.cents(x.refunded) + ' · coût réel ' + F.cents(Math.max(0, x.amount - x.refunded))));
         if (x.note) what.appendChild(el('span', 'note-line', x.note));
@@ -597,8 +658,8 @@
                     li.appendChild(lk);
         }
         li.appendChild(del);
-        list.appendChild(li);
-      });
+        return li;
+      }
     }
 
     /* ---------------- Message sous la sauvegarde, et petit bandeau « Annuler » ---------------- */
@@ -620,7 +681,7 @@
 
     return {
       bind: bind, render: render, renderForm: renderForm, renderFilters: renderFilters,
-      readItemForm: readItemForm, setTransferTarget: setTransferTarget, setItemError: setItemError, afterItemAdded: afterItemAdded,
+      readItemForm: readItemForm, setTransferTarget: setTransferTarget, setItemError: setItemError, selectGroup: selectGroup, afterItemAdded: afterItemAdded,
       setAccountError: setAccountError, afterAccountAdded: afterAccountAdded,
       fillItemForm: fillItemForm, resetItemForm: resetItemForm, setCategoryError: setCategoryError, afterCategoryAdded: afterCategoryAdded,
       setDataMessage: setDataMessage, setBackupText: setBackupText, reload: reload, showToast: showToast, hideToast: hideToast, showFutureHint: showFutureHint, showPhoto: showPhoto, hidePhoto: hidePhoto, setDefaultDate: setDefaultDate

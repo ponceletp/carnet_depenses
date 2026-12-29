@@ -443,3 +443,15 @@ details.fold > summary h3 { margin: 0; font-size: 1rem; }
 
 /* Remboursement lié à une dépense */
 .row .refund-line { color: var(--ok); }
+
+/* Groupes de dépenses */
+li.group { list-style: none; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); margin: 6px 0; }
+li.group .group-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
+li.group .group-head .what { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+li.group .group-toggle { all: unset; cursor: pointer; font-weight: 600; text-align: left; }
+li.group .group-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+li.group .group-items { list-style: none; margin: 0 8px 8px 14px; padding: 0 0 0 8px; border-left: 2px solid var(--line); }
+li.group .group-rename { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 8px; }
+li.group .group-rename input { flex: 1 1 160px; min-width: 0; }
+li.group .group-rename .err { flex-basis: 100%; margin: 0; }
+li.group .what .cat { font-size: 0.8rem; color: var(--muted); }
