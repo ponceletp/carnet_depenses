@@ -61,7 +61,10 @@
     var found = p.empty ? [] : items.filter(function (x) { return matches(x, p, ctx); });
     found.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
     var expense = 0, income = 0;
-    found.forEach(function (x) { if (x.type === 'expense') expense += x.amount; else if (x.type === 'income') income += x.amount; });
+    found.forEach(function (x) {
+      if (x.type === 'expense') expense += ctx && ctx.netAmount ? ctx.netAmount(x) : x.amount;
+      else if (x.type === 'income' && !(ctx && ctx.isLinkedRefund && ctx.isLinkedRefund(x))) income += x.amount;
+    });
     return { items: found, count: found.length, expense: expense, income: income, active: !p.empty };
   }
 

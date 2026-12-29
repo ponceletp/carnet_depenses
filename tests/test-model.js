@@ -324,6 +324,31 @@ dl.addItem({ type: 'expense', date: '2026-12-10', amount: 12000, accountId: da.i
 dl.addItem({ type: 'transfer', date: '2026-12-11', amount: 20000, accountId: da.id, toAccountId: db.id, label: 'virement' });
 dl.addItem({ type: 'expense', date: '2025-06-01', amount: 5000, accountId: da.id, category: 'Santé', label: 'vieux' });
 
+/* Remboursements liés à une dépense */
+(function () {
+  var Lr = new C.Ledger(C.Storage.memory(), new Date(2026, 11, 20)); Lr.clearExamples();
+  var ac = Lr.addAccount('Courant', 100000).account;
+  var ex = Lr.addItem({ type: 'expense', date: '2026-11-10', amount: 10000, accountId: ac.id, category: 'Santé', label: 'Dentiste' }).item;
+  var bal0 = Lr.balance(ac.id);
+  var rf = Lr.addItem({ type: 'income', date: '2026-12-05', amount: 6000, accountId: ac.id, category: 'Remboursement', label: 'Mutuelle', refundOf: ex.id });
+  ok(rf.ok && Lr.isLinkedRefund(rf.item), 'remboursement : lié à la dépense');
+  ok(Lr.balance(ac.id) === bal0 + 6000, 'remboursement : le solde du compte augmente bien');
+  var nov = Lr.summary('2026-11'), dec = Lr.summary('2026-12');
+  ok(nov.expense === 4000 && nov.byCategory[0].amount === 4000 && nov.refunded === 6000, 'remboursement : déduit dans le mois et la catégorie de la dépense');
+  ok(dec.income === 0 && dec.expense === 0, 'remboursement : plus compté comme revenu');
+  ok(Lr.accountStats('2026-12').list[0].monthIncome === 0 && Lr.accountStats('2026-11').list[0].monthExpense === 4000, 'remboursement : aussi dans les comptes');
+  ok(Lr.addItem({ type: 'income', date: '2026-12-06', amount: 5000, accountId: ac.id, category: 'Remboursement', label: 'x', refundOf: ex.id }).error === 'refund-too-big', 'remboursement : pas plus que ce qu\'il reste');
+  ok(Lr.addItem({ type: 'income', date: '2026-12-06', amount: 1000, accountId: ac.id, label: 'x', refundOf: 'nimporte' }).error === 'refund-target', 'remboursement : dépense inconnue refusée');
+  ok(Lr.refundable(ex.id) === 4000 && Lr.updateItem(ex.id, { date: '2026-11-10', amount: 5000, accountId: ac.id, category: 'Santé', label: 'Dentiste' }).error === 'below-refunds', 'remboursement : une dépense ne descend pas sous ses remboursements');
+  var fut = Lr.addItem({ type: 'income', date: '2026-12-28', amount: 4000, accountId: ac.id, category: 'Remboursement', label: 'Reste', refundOf: ex.id }).item;
+  ok(Lr.summary('2026-11').expense === 4000, 'remboursement à venir : rien ne change avant sa date');
+  var Lx2 = new C.Ledger(C.Storage.memory(), new Date(2026, 11, 30));
+  var back = new C.Ledger(C.Storage.memory(), new Date(2026, 11, 20));
+  ok(back.importJSON(Lr.exportJSON()).ok && back.summary('2026-11').expense === 4000 && back.items().filter(function (x) { return back.isLinkedRefund(x); }).length === 2, 'remboursement : conservé dans la sauvegarde');
+  Lr.removeItem(ex.id);
+  ok(Lr.items().every(function (x) { return !Lr.isLinkedRefund(x); }) && Lr.summary('2026-12').income === 6000, 'remboursement : si la dépense disparaît, il redevient un revenu');
+})();
+
 /* Variation par catégorie d'un mois à l'autre */
 (function () {
   var sm = dl.summary('2026-12');

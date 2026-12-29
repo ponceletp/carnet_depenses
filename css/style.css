@@ -440,3 +440,6 @@ details.fold > summary h3 { margin: 0; font-size: 1rem; }
 .bars .chg { font-size: 0.75rem; margin-left: 8px; color: var(--muted); white-space: nowrap; }
 .bars .chg.up { color: var(--crit); }
 .bars .chg.down { color: var(--ok); }
+
+/* Remboursement lié à une dépense */
+.row .refund-line { color: var(--ok); }

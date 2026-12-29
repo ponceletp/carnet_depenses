@@ -38,6 +38,7 @@
         accountId: $('f-acc').value,
         toAccountId: $('f-to').value,
         category: $('f-cat').value,
+        refundOf: currentType() === 'income' ? $('f-refund').value : '',
         label: $('f-label').value.trim()
       };
     }
@@ -52,6 +53,13 @@
       });
       $('f-acc').addEventListener('change', function () { h.onFromChange(); });
       $('f-cancel').addEventListener('click', function () { h.onCancelEdit(); });
+      $('f-refund').addEventListener('change', function () {
+        $('f-refund-note').hidden = !this.value;
+        if (!this.value) return;
+        var rests = {}; try { rests = JSON.parse(this.dataset.rests || '{}'); } catch (e) { rests = {}; }
+        if (!$('f-amount').value.trim() && rests[this.value]) $('f-amount').value = U.centsText(rests[this.value]);   // par défaut : ce qu'il reste à rembourser
+        var cat = $('f-cat'); if (Array.prototype.some.call(cat.options, function (o) { return o.value === 'Remboursement'; })) cat.value = 'Remboursement';
+      });
       $('check-chip').addEventListener('click', function () { $('search').value = '!'; h.onSearch('!'); $('search').focus(); });
       $('f-date').addEventListener('input', function () { if (h.onDateInput) h.onDateInput($('f-date').value); });
       $('search').addEventListener('input', function () { h.onSearch(this.value); });
@@ -186,6 +194,11 @@
 
       D.setOptions($('f-cat'), f.categories.map(function (c) { return { value: c, label: c }; }), $('f-cat').value);
       $('cat-field').hidden = isTransfer;
+      var refunds = f.refunds || [];
+      var isIncomeForm = f.type === 'income';
+      $('refund-field').hidden = !isIncomeForm || !refunds.length;
+      D.setOptions($('f-refund'), [{ value: '', label: 'Aucune : revenu ordinaire' }].concat(refunds.map(function (r) { return { value: r.id, label: r.label }; })), $('f-refund').value);
+      $('f-refund-note').hidden = !isIncomeForm || !$('f-refund').value;
       $('to-field').hidden = !isTransfer;
       $('f-acc-label').textContent = isTransfer ? 'Depuis le compte' : 'Compte';
       $('f-submit').textContent = f.editing ? 'Enregistrer la modification'
@@ -193,6 +206,7 @@
       $('f-title').textContent = f.editing ? 'Modifier l\'opération' : 'Nouvelle opération';
       $('f-cancel').hidden = !f.editing;
       Array.prototype.forEach.call(document.querySelectorAll('input[name="f-type"]'), function (r) { r.disabled = !!f.editing; });
+      $('f-refund').dataset.rests = JSON.stringify(refunds.reduce(function (m, r) { m[r.id] = r.rest; return m; }, {}));
       $('f-label').placeholder = isTransfer ? 'ex. Retrait d\'espèces' : f.type === 'income' ? 'ex. Salaire de novembre' : 'ex. Courses au Delhaize';
 
       var from = $('f-acc'), to = $('f-to');
@@ -216,11 +230,12 @@
       $('f-label').value = v.label;
       $('f-note').value = v.note || '';
       $('f-check').checked = !!v.check;
+      if (v.refundOf !== undefined) { $('f-refund').value = v.refundOf; $('f-refund-note').hidden = !v.refundOf; }
       clearPhotoState(v.hasPhoto);
       if (phone.matches) openSheet(); else $('add-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
       $('f-amount').focus();
     }
-    function resetItemForm() { $('f-amount').value = ''; $('f-label').value = ''; $('f-note').value = ''; $('f-check').checked = false; clearPhotoState(false); closeSheet(); }
+    function resetItemForm() { $('f-refund').value = ''; $('f-refund-note').hidden = true; $('f-amount').value = ''; $('f-label').value = ''; $('f-note').value = ''; $('f-check').checked = false; clearPhotoState(false); closeSheet(); }
 
     function setTransferTarget(accountId) { $('f-to').value = accountId; }
     function setItemError(msg) { $('f-err').textContent = msg; }
@@ -229,6 +244,7 @@
       $('f-label').value = '';
       $('f-note').value = '';
       $('f-check').checked = false;
+      $('f-refund').value = ''; $('f-refund-note').hidden = true;
       clearPhotoState(false);
       if (phone.matches) closeSheet(); else $('f-amount').focus();
     }
@@ -550,6 +566,8 @@
         what.appendChild(el('span', 'cat', x.type === 'transfer'
           ? 'Transfert · ' + (x.fromName || '?') + ' → ' + (x.toName || '?')
           : x.category + ' · ' + (x.fromName || 'Compte supprimé')));
+        if (x.refundOfLabel) what.appendChild(el('span', 'cat refund-line', '↩ Remboursement de « ' + x.refundOfLabel + ' »'));
+        if (x.refunded) what.appendChild(el('span', 'cat refund-line', '↩ Remboursé : ' + F.cents(x.refunded) + ' · coût réel ' + F.cents(Math.max(0, x.amount - x.refunded))));
         if (x.note) what.appendChild(el('span', 'note-line', x.note));
         var income = x.type === 'income' || x.type === 'divest';   // l'argent entre sur le compte
         var amt = el('span', 'amt num' + (income ? ' inc' : ''), (income ? '+ ' : '') + F.cents(x.amount));

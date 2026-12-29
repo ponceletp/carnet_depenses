@@ -170,6 +170,41 @@
       return state.items.some(function (x) { return x.ex; }) || state.accounts.some(function (a) { return a.ex; });
     }
 
+    /* ---------------- Remboursements liés à une dépense ----------------
+     * Un revenu peut porter refundOf = identifiant d'une dépense : c'est alors un remboursement de CETTE dépense.
+     *   - il vient en déduction de la dépense (donc de sa catégorie et de son mois), et n'est plus compté comme revenu ;
+     *   - le solde du compte ne change pas : l'argent est bien rentré ;
+     *   - un remboursement à venir ne déduit rien avant sa date ; si la dépense disparaît, il redevient un simple revenu. */
+    function refundTarget(x) {
+      if (!x || x.type !== 'income' || !x.refundOf) return null;
+      var t = findItem(x.refundOf);
+      return t && isExpense(t) ? t : null;
+    }
+    function isLinkedRefund(x) { return !!refundTarget(x); }
+    function refundsOf(expenseId) {
+      return state.items.filter(function (x) { return x.type === 'income' && x.refundOf === expenseId; });
+    }
+    /* Montant déjà remboursé (les remboursements à venir ne comptent pas encore). */
+    function refundedAmount(expenseId) {
+      return refundsOf(expenseId).reduce(function (s, x) { return isPlanned(x) ? s : s + x.amount; }, 0);
+    }
+    /* Ce que la dépense coûte vraiment : montant moins remboursements déjà reçus. */
+    function netAmount(x) {
+      return isExpense(x) ? Math.max(0, x.amount - refundedAmount(x.id)) : x.amount;
+    }
+    /* Combien reste-t-il à rembourser sur cette dépense (en ignorant éventuellement un remboursement, quand on le modifie) ? */
+    function refundable(expenseId, exceptId) {
+      var e = findItem(expenseId);
+      if (!e || !isExpense(e)) return 0;
+      return e.amount - refundsOf(expenseId).reduce(function (s, x) { return x.id === exceptId ? s : s + x.amount; }, 0);
+    }
+    /* Vérifie le lien d'un revenu avec une dépense. Renvoie un code d'erreur, ou '' si tout va bien. */
+    function refundError(refundOf, amount, exceptId) {
+      var t = findItem(refundOf);
+      if (!t || !isExpense(t)) return 'refund-target';
+      return amount > refundable(refundOf, exceptId) ? 'refund-too-big' : '';
+    }
+
     /* Solde actuel d'un compte : solde de départ + tout ce qui est entré - tout ce qui est sorti. */
     function balance(id, withPlanned) {
       var a = account(id);
@@ -214,17 +249,18 @@
       var planned = {
         count: later.length,
         expense: later.filter(isExpense).reduce(function (s, x) { return s + x.amount; }, 0),
-        income: later.filter(isIncome).reduce(function (s, x) { return s + x.amount; }, 0)
+        income: later.filter(function (x) { return isIncome(x) && !isLinkedRefund(x); }).reduce(function (s, x) { return s + x.amount; }, 0)
       };
       var expenses = inMonth.filter(isExpense);
-      var expense = expenses.reduce(function (s, x) { return s + x.amount; }, 0);
-      var income = inMonth.filter(isIncome).reduce(function (s, x) { return s + x.amount; }, 0);
+      var expense = expenses.reduce(function (s, x) { return s + netAmount(x); }, 0);
+      var income = inMonth.filter(function (x) { return isIncome(x) && !isLinkedRefund(x); }).reduce(function (s, x) { return s + x.amount; }, 0);
+      var refunded = expenses.reduce(function (s, x) { return s + (x.amount - netAmount(x)); }, 0);   // déjà déduit des dépenses ci-dessus
       var byCat = {};
-      expenses.forEach(function (x) { byCat[x.cat] = (byCat[x.cat] || 0) + x.amount; });
+      expenses.forEach(function (x) { byCat[x.cat] = (byCat[x.cat] || 0) + netAmount(x); });
       /* Dépenses du mois précédent par catégorie : sert à dire de combien chaque catégorie a monté ou baissé (en montant). */
       var before = {};
       itemsInMonth(U.shiftMonth(month, -1)).filter(function (x) { return !isPlanned(x) && isExpense(x); })
-        .forEach(function (x) { before[x.cat] = (before[x.cat] || 0) + x.amount; });
+        .forEach(function (x) { before[x.cat] = (before[x.cat] || 0) + netAmount(x); });
       var byCategory = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; }).map(function (cat) {
         var prev = before[cat] || 0;
         return {
@@ -232,7 +268,7 @@
           previous: prev, change: prev > 0 ? Math.round((byCat[cat] - prev) / prev * 100) : null   // null = rien le mois d'avant
         };
       });
-      return { expense: expense, income: income, net: income - expense, byCategory: byCategory, budget: budgetStatus(expense), planned: planned };
+      return { expense: expense, income: income, refunded: refunded, net: income - expense, byCategory: byCategory, budget: budgetStatus(expense), planned: planned };
     }
 
     /* Une ligne par compte : solde actuel, revenus et dépenses du mois (transferts exclus). */
@@ -246,8 +282,8 @@
           account: a,
           balance: bal,
           forecast: balance(a.id, true),          // solde une fois toutes les opérations à venir passées
-          monthExpense: inMonth.reduce(function (s, x) { return x.accountId === a.id && isExpense(x) ? s + x.amount : s; }, 0),
-          monthIncome: inMonth.reduce(function (s, x) { return x.accountId === a.id && isIncome(x) ? s + x.amount : s; }, 0)
+          monthExpense: inMonth.reduce(function (s, x) { return x.accountId === a.id && isExpense(x) ? s + netAmount(x) : s; }, 0),
+          monthIncome: inMonth.reduce(function (s, x) { return x.accountId === a.id && isIncome(x) && !isLinkedRefund(x) ? s + x.amount : s; }, 0)
         };
       });
       return { list: list, total: total };
@@ -314,6 +350,11 @@
       var note = cleanNote(fields.note);
       if (note) item.note = note;
       if (fields.check === true) item.check = true;
+      if (type === 'income' && fields.refundOf) {
+        var rerr = refundError(fields.refundOf, fields.amount, null);
+        if (rerr) return { ok: false, error: rerr };
+        item.refundOf = fields.refundOf;
+      }
       return { ok: true, item: item };
     }
     function addItem(fields) {
@@ -366,6 +407,16 @@
         var list = categoriesFor(x.type, state.categories);
         next.cat = list.indexOf(fields.category) >= 0 ? fields.category : list[list.length - 1];
       }
+      if (x.type === 'income' && 'refundOf' in fields) {
+        if (fields.refundOf) {
+          var rerr = refundError(fields.refundOf, fields.amount, x.id);
+          if (rerr) return { ok: false, error: rerr };
+        }
+        if (fields.refundOf) x.refundOf = fields.refundOf; else delete x.refundOf;
+      } else if (x.type === 'income' && x.refundOf && fields.amount > refundable(x.refundOf, x.id)) {
+        return { ok: false, error: 'refund-too-big' };
+      }
+      if (isExpense(x) && fields.amount < refundsOf(x.id).reduce(function (s, r) { return s + r.amount; }, 0)) return { ok: false, error: 'below-refunds' };
       Object.keys(next).forEach(function (k) { x[k] = next[k]; });
       if (note) x.note = note; else delete x.note;
       if (fields.check === true) x.check = true; else if (fields.check === false) delete x.check;
@@ -485,7 +536,9 @@
         categories: customCategories(),
         accounts: state.accounts.map(function (a) { return { id: a.id, name: a.name, opening: a.opening }; }),
         items: state.items.map(function (x) {
-          return { type: x.type, date: x.date, amount: x.amount, accountId: x.accountId, toAccountId: x.toAccountId, cat: x.cat, label: x.label, note: x.note, check: x.check === true ? true : undefined };
+          var t = refundTarget(x);   // les identifiants ne sont pas sauvegardés : le lien est noté par la place de la dépense dans la liste
+          return { type: x.type, date: x.date, amount: x.amount, accountId: x.accountId, toAccountId: x.toAccountId, cat: x.cat, label: x.label, note: x.note, check: x.check === true ? true : undefined,
+            refundIndex: t ? state.items.indexOf(t) : undefined };
         })
       }, null, 2);
     }
@@ -508,6 +561,7 @@
         });
         if (!valid) throw new Error('lignes');
         var custom = cleanCustom(data.categories);
+        var built = data.items.map(function (x) { return x; });
         state = normalize({
           categories: custom,
           budget: Number.isInteger(data.budget) && data.budget > 0 ? data.budget : 0,
@@ -526,6 +580,11 @@
             return item;
           })
         }, now);
+        /* Liens remboursement → dépense (par place dans la liste) */
+        built.forEach(function (x, i) {
+          var tgt = Number.isInteger(x.refundIndex) ? state.items[x.refundIndex] : null;
+          if (tgt && isExpense(tgt) && state.items[i] && state.items[i].type === 'income') state.items[i].refundOf = tgt.id;
+        });
         commit();
         return { ok: true, accounts: state.accounts.length, operations: state.items.length };
       } catch (e) {
@@ -535,7 +594,7 @@
 
     return {
       onChange: bus.on,
-      accounts: accounts, account: account, items: items, item: item, setItemAmount: setItemAmount, setItemCheck: setItemCheck, budget: budget, hasExamples: hasExamples,
+      accounts: accounts, account: account, items: items, item: item, netAmount: netAmount, isLinkedRefund: isLinkedRefund, refundTarget: refundTarget, refundedAmount: refundedAmount, refundable: refundable, setItemAmount: setItemAmount, setItemCheck: setItemCheck, budget: budget, hasExamples: hasExamples,
       balance: balance, isPlanned: isPlanned, upcoming: upcoming, today: todayIso, itemsForMonth: itemsForMonth, summary: summary, accountStats: accountStats, relatedCount: relatedCount,
       addAccount: addAccount, setOpening: setOpening, removeAccount: removeAccount,
       addItem: addItem, addMany: addMany, removeMany: removeMany, updateItem: updateItem, removeItem: removeItem, undo: undo,

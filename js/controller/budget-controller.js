@@ -27,6 +27,9 @@
     'cat-duplicate': 'Une catégorie porte déjà ce nom.',
     'cat-max': 'Vous ne pouvez pas créer plus de 20 catégories de ce type.',
     'linked': 'Cette opération vient de « Placements » ou « Entre nous » : modifiez-la là-bas.',
+    'refund-target': 'La dépense choisie n\'existe plus.',
+    'refund-too-big': 'Ce remboursement dépasse ce qu\'il reste à rembourser sur cette dépense.',
+    'below-refunds': 'Cette dépense a déjà des remboursements plus élevés que ce nouveau montant.',
     'no-item': 'Cette opération n\'existe plus.'
   };
 
@@ -55,6 +58,20 @@
     };
 
     /* ---------------- Préparer les données pour la vue ---------------- */
+    /* Dépenses qu'un remboursement peut viser : les plus récentes d'abord, avec ce qu'il reste à rembourser. */
+    function refundOptions() {
+      if (ui.formType !== 'income') return [];
+      var F = C.Format;
+      return ledger.items().filter(function (x) { return x.type === 'expense'; })
+        .map(function (x) { return { x: x, rest: ledger.refundable(x.id, ui.editItemId) }; })
+        .filter(function (r) { return r.rest > 0; })
+        .sort(function (a, b) { return a.x.date < b.x.date ? 1 : a.x.date > b.x.date ? -1 : 0; })
+        .slice(0, 200)
+        .map(function (r) {
+          return { id: r.x.id, rest: r.rest, label: F.date(r.x.date) + ' · ' + (r.x.label || r.x.cat) + ' · ' + F.cents(r.x.amount) + (r.rest < r.x.amount ? ' (reste ' + F.cents(r.rest) + ')' : '') };
+        });
+    }
+
     function accountOptions() {
       return ledger.accounts().map(function (a) { return { id: a.id, name: a.name }; });
     }
@@ -104,6 +121,8 @@
         id: x.id, date: x.date, label: x.label, category: x.cat, type: x.type, amount: x.amount, example: !!x.ex,
         note: x.note || '', hasPhoto: receipts.has(x.id), planned: ledger.isPlanned(x), check: !!x.check,
         fromName: from ? from.name : null, toName: to ? to.name : null,
+        refundOfLabel: ledger.isLinkedRefund(x) ? (ledger.refundTarget(x).label || ledger.refundTarget(x).cat) : '',
+        refunded: x.type === 'expense' ? ledger.refundedAmount(x.id) : 0,
         editable: !Ledger.isInvestment(x) && !isLinked(x.id)
       };
     }
@@ -117,7 +136,7 @@
         /* Recherche : tous les mois ; les filtres compte et catégorie s'appliquent encore. */
         var found = C.Search.run(ledger.items().filter(function (x) {
           return (!ui.filterCategory || x.cat === ui.filterCategory) && (!ui.filterAccount || x.accountId === ui.filterAccount || x.toAccountId === ui.filterAccount);
-        }), ui.search, { accountName: function (id) { var a = ledger.account(id); return a ? a.name : ''; } });
+        }), ui.search, { accountName: function (id) { var a = ledger.account(id); return a ? a.name : ''; }, netAmount: ledger.netAmount, isLinkedRefund: ledger.isLinkedRefund });
         search = { active: found.active, count: found.count, expense: found.expense, income: found.income, truncated: found.count > SEARCH_MAX };
         rows = found.items.slice(0, SEARCH_MAX);
       } else rows = ledger.itemsForMonth(ui.month, { category: ui.filterCategory, accountId: ui.filterAccount });
@@ -165,7 +184,7 @@
 
     function renderForm() {
       if (ui.editItemId && !ledger.item(ui.editItemId)) ui.editItemId = null;
-      view.renderForm({ type: ui.formType, categories: ledger.categories(ui.formType), accounts: accountOptions(), editing: !!ui.editItemId });
+      view.renderForm({ type: ui.formType, categories: ledger.categories(ui.formType), accounts: accountOptions(), editing: !!ui.editItemId, refunds: refundOptions() });
       syncTransferTarget();
     }
 
@@ -247,7 +266,7 @@
         view.setItemError('');
         view.fillItemForm({
           date: x.date, amount: U.centsText(x.amount), accountId: x.accountId, toAccountId: x.toAccountId || '',
-          category: x.type === 'transfer' ? '' : x.cat, label: x.label, note: x.note || '', hasPhoto: receipts.has(x.id), check: !!x.check
+          category: x.type === 'transfer' ? '' : x.cat, label: x.label, note: x.note || '', hasPhoto: receipts.has(x.id), check: !!x.check, refundOf: x.refundOf || ''
         });
       },
       onCancelEdit: function () {
@@ -280,7 +299,7 @@
         if (ui.editItemId) {
           var upd = ledger.updateItem(ui.editItemId, {
             date: raw.date, amount: U.parseCents(raw.amount),
-            accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note, check: raw.check
+            accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note, check: raw.check, refundOf: raw.refundOf
           });
           if (!upd.ok) { view.setItemError(MESSAGES[upd.error]); return; }
           view.setItemError('');
@@ -292,7 +311,7 @@
         }
         var res = ledger.addItem({
           type: raw.type, date: raw.date, amount: U.parseCents(raw.amount),
-          accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note, check: raw.check
+          accountId: raw.accountId, toAccountId: raw.toAccountId, category: raw.category, label: raw.label, note: raw.note, check: raw.check, refundOf: raw.refundOf
         });
         if (!res.ok) { view.setItemError(MESSAGES[res.error]); return; }
         view.setItemError('');

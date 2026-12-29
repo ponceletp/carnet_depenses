@@ -163,6 +163,10 @@ Une opération datée d'après aujourd'hui est « à venir » : elle n'entre ni 
 
 Le choix de l'année est en haut du tableau de bord et vaut pour tout ce qui concerne le passé : la vue annuelle, mais aussi le patrimoine net et sa courbe (12 mois jusqu'au 31 décembre de l'année choisie). L'année en cours montre la situation d'aujourd'hui. Les budgets gardent leur propre choix de mois.
 
+## Remboursements liés à une dépense
+
+En ajoutant (ou en modifiant) un revenu, le champ « Rembourse une dépense » permet de le lier à une dépense. Le remboursement vient alors en déduction de CETTE dépense : sa catégorie et son mois baissent, le remboursement n'est plus compté comme revenu, et le solde du compte monte quand même (l'argent est rentré). Un remboursement peut être partiel, et une dépense peut en avoir plusieurs, sans jamais dépasser son montant. Un remboursement daté dans le futur ne déduit rien avant sa date. Si la dépense est supprimée, le remboursement redevient un simple revenu. Le lien est noté `refundOf` (identifiant de la dépense) et conservé dans la sauvegarde. Le récapitulatif d'un compte reste, lui, « de caisse » : il montre le remboursement à sa date.
+
 ## Variation par catégorie
 
 Dans le récapitulatif du mois (« Mes comptes »), chaque catégorie de dépenses indique, à côté de sa part du total, de combien son MONTANT a changé par rapport au mois précédent (▲ en rouge si la dépense monte, ▼ en vert si elle baisse, « nouveau » si rien le mois d'avant). Survolez le chiffre pour voir le montant du mois précédent.
