@@ -345,6 +345,26 @@ dl.addItem({ type: 'expense', date: '2025-06-01', amount: 5000, accountId: da.id
   ok(Lg.groups().length === 0 && Lg.items().every(function (x) { return !x.groupId; }) && Lg.summary('2026-12').expense === 17000, 'groupe : dissoudre garde les dépenses');
 })();
 
+/* Remboursement d'un groupe de dépenses */
+(function () {
+  var Lq = new C.Ledger(C.Storage.memory(), new Date(2026, 11, 20)); Lq.clearExamples();
+  var ac = Lq.addAccount('Courant', 100000).account;
+  var g = Lq.addGroup('Voyage').group;
+  var a = Lq.addItem({ type: 'expense', date: '2026-11-28', amount: 30000, accountId: ac.id, category: 'Transport', label: 'Hôtel', groupId: g.id }).item;
+  var b = Lq.addItem({ type: 'expense', date: '2026-12-02', amount: 10000, accountId: ac.id, category: 'Loisirs', label: 'Musée', groupId: g.id }).item;
+  var r = Lq.addItem({ type: 'income', date: '2026-12-10', amount: 10000, accountId: ac.id, category: 'Remboursement', label: 'Assurance', refundOf: 'g:' + g.id });
+  ok(r.ok && Lq.isLinkedRefund(r.item) && Lq.refundLabel(r.item) === 'Voyage', 'remboursement de groupe : accepté');
+  ok(Lq.netAmount(a) === 22500 && Lq.netAmount(b) === 7500 && Lq.refundedAmount(a.id) === 7500, 'remboursement de groupe : réparti au prorata des dépenses');
+  ok(Lq.summary('2026-11').expense === 22500 && Lq.summary('2026-12').expense === 7500 && Lq.summary('2026-12').income === 0, 'remboursement de groupe : chaque mois et chaque catégorie');
+  ok(Lq.refundable('g:' + g.id) === 30000 && Lq.addItem({ type: 'income', date: '2026-12-11', amount: 30001, accountId: ac.id, refundOf: 'g:' + g.id }).error === 'refund-too-big', 'remboursement de groupe : pas plus que le total');
+  var odd = Lq.addItem({ type: 'income', date: '2026-12-12', amount: 1, accountId: ac.id, category: 'Remboursement', label: 'cent', refundOf: 'g:' + g.id }).item;
+  ok(Lq.netAmount(a) + Lq.netAmount(b) === 40000 - 10001, 'remboursement de groupe : les centimes tombent juste');
+  var back = new C.Ledger(C.Storage.memory(), new Date(2026, 11, 20));
+  ok(back.importJSON(Lq.exportJSON()).ok && back.summary('2026-11').expense === Lq.summary('2026-11').expense && back.items().filter(function (x) { return back.isLinkedRefund(x); }).length === 2, 'remboursement de groupe : conservé dans la sauvegarde');
+  Lq.removeGroup(g.id);
+  ok(Lq.summary('2026-12').income === 10001 && Lq.summary('2026-11').expense === 30000, 'remboursement de groupe : si le groupe est dissous, il redevient un revenu');
+})();
+
 /* Remboursements liés à une dépense */
 (function () {
   var Lr = new C.Ledger(C.Storage.memory(), new Date(2026, 11, 20)); Lr.clearExamples();

@@ -66,7 +66,12 @@
     function refundOptions() {
       if (ui.formType !== 'income') return [];
       var F = C.Format;
-      return ledger.items().filter(function (x) { return x.type === 'expense'; })
+      var groupsOpt = ledger.groups().map(function (g) {
+        var all = ledger.groupItems(g.id), rest = ledger.refundable('g:' + g.id, ui.editItemId);
+        var total = all.reduce(function (s, i) { return s + i.amount; }, 0);
+        return { id: 'g:' + g.id, rest: rest, label: 'Groupe « ' + g.name + ' » · ' + F.cents(total) + (rest < total ? ' (reste ' + F.cents(rest) + ')' : '') };
+      }).filter(function (g) { return g.rest > 0; });
+      var items = ledger.items().filter(function (x) { return x.type === 'expense'; })
         .map(function (x) { return { x: x, rest: ledger.refundable(x.id, ui.editItemId) }; })
         .filter(function (r) { return r.rest > 0; })
         .sort(function (a, b) { return a.x.date < b.x.date ? 1 : a.x.date > b.x.date ? -1 : 0; })
@@ -74,6 +79,7 @@
         .map(function (r) {
           return { id: r.x.id, rest: r.rest, label: F.date(r.x.date) + ' · ' + (r.x.label || r.x.cat) + ' · ' + F.cents(r.x.amount) + (r.rest < r.x.amount ? ' (reste ' + F.cents(r.rest) + ')' : '') };
         });
+      return groupsOpt.concat(items);
     }
 
     function accountOptions() {
@@ -125,7 +131,7 @@
         id: x.id, date: x.date, label: x.label, category: x.cat, type: x.type, amount: x.amount, example: !!x.ex,
         note: x.note || '', hasPhoto: receipts.has(x.id), planned: ledger.isPlanned(x), check: !!x.check,
         fromName: from ? from.name : null, toName: to ? to.name : null,
-        refundOfLabel: ledger.isLinkedRefund(x) ? (ledger.refundTarget(x).label || ledger.refundTarget(x).cat) : '',
+        refundOfLabel: ledger.refundLabel(x), refundOfGroup: !!(x.refundOf && x.refundOf.slice(0, 2) === 'g:' && ledger.isLinkedRefund(x)),
         refunded: x.type === 'expense' ? ledger.refundedAmount(x.id) : 0,
         groupId: x.groupId || '', groupName: x.groupId && ledger.group(x.groupId) ? ledger.group(x.groupId).name : '',
         editable: !Ledger.isInvestment(x) && !isLinked(x.id)
@@ -144,7 +150,7 @@
           var months = {}; all.forEach(function (i) { months[i.date.slice(0, 7)] = true; });
           block = seen[g.id] = {
             group: true, id: g.id, name: g.name, date: x.date, items: [], total: 0, count: 0,
-            grandTotal: all.reduce(function (s, i) { return s + ledger.netAmount(i); }, 0), allCount: all.length, spread: Object.keys(months).length > 1,
+            grandTotal: all.reduce(function (s, i) { return s + ledger.netAmount(i); }, 0), refunded: all.reduce(function (s, i) { return s + (i.amount - ledger.netAmount(i)); }, 0), allCount: all.length, spread: Object.keys(months).length > 1,
             open: !!ui.openGroups[g.id], renaming: ui.renamingGroup === g.id, renameRaw: ui.renameRaw, renameError: ui.renameError
           };
           out.push(block);

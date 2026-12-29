@@ -580,7 +580,7 @@
       var what = el('div', 'what');
       what.appendChild(tog);
       what.appendChild(el('span', 'cat', g.count + (g.count > 1 ? ' dépenses' : ' dépense') +
-        (g.spread ? ' · total du groupe ' + F.cents(g.grandTotal) + ' (' + g.allCount + ' dépenses)' : '')));
+        (g.refunded ? ' · ↩ remboursé ' + F.cents(g.refunded) : '') + (g.spread ? ' · total du groupe ' + F.cents(g.grandTotal) + ' (' + g.allCount + ' dépenses)' : '')));
       head.appendChild(what);
       head.appendChild(el('span', 'amt num', F.cents(g.total)));
       var ren = el('button', 'del edit', '✎'); ren.type = 'button';
@@ -627,7 +627,7 @@
         what.appendChild(el('span', 'cat', x.type === 'transfer'
           ? 'Transfert · ' + (x.fromName || '?') + ' → ' + (x.toName || '?')
           : x.category + ' · ' + (x.fromName || 'Compte supprimé') + (x.groupName && !inGroup ? ' · groupe « ' + x.groupName + ' »' : '')));
-        if (x.refundOfLabel) what.appendChild(el('span', 'cat refund-line', '↩ Remboursement de « ' + x.refundOfLabel + ' »'));
+        if (x.refundOfLabel) what.appendChild(el('span', 'cat refund-line', (x.refundOfGroup ? '↩ Remboursement du groupe « ' : '↩ Remboursement de « ') + x.refundOfLabel + ' »'));
         if (x.refunded) what.appendChild(el('span', 'cat refund-line', '↩ Remboursé : ' + F.cents(x.refunded) + ' · coût réel ' + F.cents(Math.max(0, x.amount - x.refunded))));
         if (x.note) what.appendChild(el('span', 'note-line', x.note));
         var income = x.type === 'income' || x.type === 'divest';   // l'argent entre sur le compte

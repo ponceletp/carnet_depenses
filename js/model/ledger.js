@@ -175,39 +175,78 @@
       return state.items.some(function (x) { return x.ex; }) || state.accounts.some(function (a) { return a.ex; });
     }
 
-    /* ---------------- Remboursements liés à une dépense ----------------
-     * Un revenu peut porter refundOf = identifiant d'une dépense : c'est alors un remboursement de CETTE dépense.
+    /* ---------------- Remboursements liés à une dépense ou à un groupe ----------------
+     * Un revenu peut porter refundOf : l'identifiant d'une dépense, ou « g: » + l'identifiant d'un groupe de dépenses.
      *   - il vient en déduction de la dépense (donc de sa catégorie et de son mois), et n'est plus compté comme revenu ;
+     *   - pour un groupe, la déduction est répartie entre ses dépenses au prorata de leurs montants ;
      *   - le solde du compte ne change pas : l'argent est bien rentré ;
-     *   - un remboursement à venir ne déduit rien avant sa date ; si la dépense disparaît, il redevient un simple revenu. */
-    function refundTarget(x) {
-      if (!x || x.type !== 'income' || !x.refundOf) return null;
+     *   - un remboursement à venir ne déduit rien avant sa date ; si la dépense ou le groupe disparaît, il redevient un simple revenu. */
+    function groupRef(ref) { return typeof ref === 'string' && ref.slice(0, 2) === 'g:' ? ref.slice(2) : null; }
+    function refundTarget(x) {      // la dépense visée (null si le remboursement vise un groupe, ou rien)
+      if (!x || x.type !== 'income' || !x.refundOf || groupRef(x.refundOf)) return null;
       var t = findItem(x.refundOf);
       return t && isExpense(t) ? t : null;
     }
-    function isLinkedRefund(x) { return !!refundTarget(x); }
-    function refundsOf(expenseId) {
-      return state.items.filter(function (x) { return x.type === 'income' && x.refundOf === expenseId; });
+    function isLinkedRefund(x) {
+      if (!x || x.type !== 'income' || !x.refundOf) return false;
+      return groupRef(x.refundOf) ? !!group(groupRef(x.refundOf)) : !!refundTarget(x);
     }
-    /* Montant déjà remboursé (les remboursements à venir ne comptent pas encore). */
-    function refundedAmount(expenseId) {
-      return refundsOf(expenseId).reduce(function (s, x) { return isPlanned(x) ? s : s + x.amount; }, 0);
+    /* Nom de ce que le remboursement rembourse (dépense ou groupe), pour l'affichage. */
+    function refundLabel(x) {
+      if (!isLinkedRefund(x)) return '';
+      if (groupRef(x.refundOf)) return group(groupRef(x.refundOf)).name;
+      var t = refundTarget(x); return t.label || t.cat;
     }
-    /* Ce que la dépense coûte vraiment : montant moins remboursements déjà reçus. */
+    function refundsOf(ref) {
+      return state.items.filter(function (x) { return x.type === 'income' && x.refundOf === ref; });
+    }
+    function ownRefunded(e) {       // remboursements reçus qui visent directement cette dépense
+      return refundsOf(e.id).reduce(function (s, x) { return isPlanned(x) ? s : s + x.amount; }, 0);
+    }
+    /* Part des remboursements de groupe qui revient à cette dépense (centimes entiers, répartis au plus fort reste). */
+    function groupShare(e) {
+      if (!e.groupId || !group(e.groupId)) return 0;
+      var paid = refundsOf('g:' + e.groupId).reduce(function (s, x) { return isPlanned(x) ? s : s + x.amount; }, 0);
+      if (!paid) return 0;
+      var members = state.items.filter(function (x) { return x.groupId === e.groupId && isExpense(x); });
+      var base = members.map(function (m) { return Math.max(0, m.amount - ownRefunded(m)); });
+      var total = base.reduce(function (a, v) { return a + v; }, 0);
+      if (!total) return 0;
+      var d = Math.min(paid, total);
+      var parts = base.map(function (v, i) { var q = d * v / total; return { i: i, whole: Math.floor(q), frac: q - Math.floor(q) }; });
+      var left = d - parts.reduce(function (a, p) { return a + p.whole; }, 0);
+      parts.slice().sort(function (a, b) { return b.frac - a.frac || a.i - b.i; }).forEach(function (p) { if (left > 0) { p.whole++; left--; } });
+      var idx = members.indexOf(e);
+      return idx >= 0 ? parts[idx].whole : 0;
+    }
+    /* Ce que la dépense coûte vraiment : montant moins remboursements déjà reçus (directs et via son groupe). */
     function netAmount(x) {
-      return isExpense(x) ? Math.max(0, x.amount - refundedAmount(x.id)) : x.amount;
+      if (!isExpense(x)) return x.amount;
+      return Math.max(0, x.amount - ownRefunded(x) - groupShare(x));
     }
-    /* Combien reste-t-il à rembourser sur cette dépense (en ignorant éventuellement un remboursement, quand on le modifie) ? */
-    function refundable(expenseId, exceptId) {
+    /* Montant déjà déduit de cette dépense (les remboursements à venir ne comptent pas encore). */
+    function refundedAmount(expenseId) {
       var e = findItem(expenseId);
-      if (!e || !isExpense(e)) return 0;
-      return e.amount - refundsOf(expenseId).reduce(function (s, x) { return x.id === exceptId ? s : s + x.amount; }, 0);
+      return e && isExpense(e) ? e.amount - netAmount(e) : 0;
     }
-    /* Vérifie le lien d'un revenu avec une dépense. Renvoie un code d'erreur, ou '' si tout va bien. */
-    function refundError(refundOf, amount, exceptId) {
-      var t = findItem(refundOf);
-      if (!t || !isExpense(t)) return 'refund-target';
-      return amount > refundable(refundOf, exceptId) ? 'refund-too-big' : '';
+    /* Combien reste-t-il à rembourser sur cette dépense (ou sur « g:groupe »), en ignorant éventuellement un remboursement qu'on modifie ? */
+    function refundable(ref, exceptId) {
+      var gid = groupRef(ref);
+      function others(r) { return refundsOf(r).reduce(function (s, x) { return x.id === exceptId ? s : s + x.amount; }, 0); }
+      if (gid) {
+        if (!group(gid)) return 0;
+        var members = state.items.filter(function (x) { return x.groupId === gid && isExpense(x); });
+        return members.reduce(function (s, m) { return s + m.amount - refundsOf(m.id).reduce(function (a, x) { return x.id === exceptId ? a : a + x.amount; }, 0); }, 0) - others(ref);
+      }
+      var e = findItem(ref);
+      if (!e || !isExpense(e)) return 0;
+      return e.amount - others(ref);
+    }
+    /* Vérifie le lien d'un revenu avec une dépense ou un groupe. Renvoie un code d'erreur, ou '' si tout va bien. */
+    function refundError(ref, amount, exceptId) {
+      var gid = groupRef(ref);
+      if (gid ? !group(gid) : !(findItem(ref) && isExpense(findItem(ref)))) return 'refund-target';
+      return amount > refundable(ref, exceptId) ? 'refund-too-big' : '';
     }
 
     /* Solde actuel d'un compte : solde de départ + tout ce qui est entré - tout ce qui est sorti. */
@@ -368,7 +407,7 @@
       var g = group(id);
       if (!g) return false;
       state.groups = state.groups.filter(function (x) { return x.id !== id; });
-      state.items.forEach(function (x) { if (x.groupId === id) delete x.groupId; });
+      state.items.forEach(function (x) { if (x.groupId === id) delete x.groupId; if (x.refundOf === 'g:' + id) delete x.refundOf; });
       commit();
       return true;
     }
@@ -592,7 +631,7 @@
         items: state.items.map(function (x) {
           var t = refundTarget(x);   // les identifiants ne sont pas sauvegardés : le lien est noté par la place de la dépense dans la liste
           return { type: x.type, date: x.date, amount: x.amount, accountId: x.accountId, toAccountId: x.toAccountId, cat: x.cat, label: x.label, note: x.note, check: x.check === true ? true : undefined,
-            refundIndex: t ? state.items.indexOf(t) : undefined, groupId: x.groupId };
+            refundIndex: t ? state.items.indexOf(t) : undefined, refundGroup: groupRef(x.refundOf) || undefined, groupId: x.groupId };
         })
       }, null, 2);
     }
@@ -640,6 +679,7 @@
         built.forEach(function (x, i) {
           var tgt = Number.isInteger(x.refundIndex) ? state.items[x.refundIndex] : null;
           if (tgt && isExpense(tgt) && state.items[i] && state.items[i].type === 'income') state.items[i].refundOf = tgt.id;
+          if (typeof x.refundGroup === 'string' && group(x.refundGroup) && state.items[i] && state.items[i].type === 'income') state.items[i].refundOf = 'g:' + x.refundGroup;
         });
         commit();
         return { ok: true, accounts: state.accounts.length, operations: state.items.length };
@@ -650,7 +690,7 @@
 
     return {
       onChange: bus.on,
-      accounts: accounts, account: account, items: items, item: item, netAmount: netAmount, isLinkedRefund: isLinkedRefund, refundTarget: refundTarget, refundedAmount: refundedAmount, refundable: refundable, setItemAmount: setItemAmount, setItemCheck: setItemCheck, budget: budget, hasExamples: hasExamples,
+      accounts: accounts, account: account, items: items, item: item, netAmount: netAmount, isLinkedRefund: isLinkedRefund, refundTarget: refundTarget, refundLabel: refundLabel, refundedAmount: refundedAmount, refundable: refundable, setItemAmount: setItemAmount, setItemCheck: setItemCheck, budget: budget, hasExamples: hasExamples,
       balance: balance, isPlanned: isPlanned, upcoming: upcoming, today: todayIso, itemsForMonth: itemsForMonth, summary: summary, accountStats: accountStats, relatedCount: relatedCount,
       groups: groups, group: group, addGroup: addGroup, renameGroup: renameGroup, removeGroup: removeGroup, groupItems: groupItems,
       addAccount: addAccount, setOpening: setOpening, removeAccount: removeAccount,
