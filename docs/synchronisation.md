@@ -70,6 +70,6 @@ Si vous avez modifié des données sur deux appareils sans synchroniser entre-te
 
 ## Ce qui est synchronisé, ce qui ne l'est pas
 
-Synchronisé : Mes comptes, Simulation immobilière, Placements (simulation et réels), Entre nous — c'est-à-dire exactement le contenu de la sauvegarde fichier. Reste sur chaque appareil : les réglages de synchronisation (adresse, connexion) et l'affichage (mois choisi, filtres).
+Synchronisé : Mes comptes, Simulation immobilière, Placements (simulation et réels), anciennes données « Entre nous » (onglet retiré) — c'est-à-dire exactement le contenu de la sauvegarde fichier. Reste sur chaque appareil : les réglages de synchronisation (adresse, connexion) et l'affichage (mois choisi, filtres).
 
 Limite connue : tout est envoyé d'un bloc (pas ligne par ligne). C'est très largement suffisant pour des données personnelles, mais cela veut dire que la version la plus récente remplace l'autre en entier, d'où le choix proposé en cas de différence.

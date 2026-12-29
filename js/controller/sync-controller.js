@@ -3,7 +3,7 @@
  *
  * Il relie la vue au modèle de synchronisation et décide QUAND synchroniser :
  *   - au démarrage, puis chaque fois que la page redevient visible (retour sur l'application, sur téléphone surtout) ;
- *   - 4 secondes après un changement de données (de n'importe quelle partie : comptes, placements, Entre nous…) ;
+ *   - 4 secondes après un changement de données (de n'importe quelle partie : comptes, placements…) ;
  *   - à la demande, avec le bouton.
  * Après avoir repris des données en ligne, il recharge la page pour que chaque partie les relise.
  * La liste `watched` contient les modèles dont un changement doit être envoyé.

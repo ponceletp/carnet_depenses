@@ -1,7 +1,7 @@
 /*
  * MODÈLE · backup.js  (sauvegarde COMPLÈTE : toutes les parties de l'application en un seul texte)
  *
- * Chaque partie (Mes comptes, Simulation immobilière, Placements simulés, Placements réels, Entre nous, Opérations récurrentes) garde ses données
+ * Chaque partie (Mes comptes, Simulation immobilière, Placements simulés, Placements réels, Entre nous (onglet retiré : données seulement conservées), Opérations récurrentes) garde ses données
  * dans son propre « stockage ». Ce modèle les rassemble pour la sauvegarde et les remet en place pour la restauration.
  * Il travaille sur les stockages, pas sur les modèles : il ne connaît pas leurs règles. Au démarrage suivant, chaque
  * modèle relit et nettoie lui-même ses données (comme pour des données d'une ancienne version).

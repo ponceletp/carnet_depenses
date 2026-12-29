@@ -654,7 +654,7 @@
           ed.addEventListener('click', function () { h.onEditItem(x.id); });
           li.appendChild(ed);
         } else {
-          var lk = el('span', 'lock', 'liée'); lk.setAttribute('title', 'Liée à « Entre nous » ou « Placements » : à modifier là-bas');
+          var lk = el('span', 'lock', 'liée'); lk.setAttribute('title', 'Liée à « Placements » : à modifier là-bas');
                     li.appendChild(lk);
         }
         li.appendChild(del);

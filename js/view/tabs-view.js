@@ -14,7 +14,6 @@
     { key: 'dash',   tab: 'tab-dash',   panel: 'view-dash' },
     { key: 'sim',    tab: 'tab-sim',    panel: 'view-sim' },
     { key: 'invest', tab: 'tab-invest', panel: 'view-invest' },
-    { key: 'shared', tab: 'tab-shared', panel: 'view-shared' },
     { key: 'sync',   tab: 'tab-sync',   panel: 'view-sync' }
   ];
 

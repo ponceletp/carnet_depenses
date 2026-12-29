@@ -46,13 +46,10 @@ js/model/invest.js               les mathématiques des placements (capitalisati
 js/model/portfolio.js            la liste des placements simulés (8 au plus), la durée, l'inflation
 js/model/tracking.js             les mathématiques du suivi RÉEL (valeur à une date, gain, rendement annualisé, évolution)
 js/model/holdings.js             vos placements réels et leur historique (versements, retraits, relevés)
-js/model/settlement.js           les mathématiques du décompte « Entre nous » (qui doit combien)
-js/model/shared.js               les personnes et leurs lignes (dépenses, remboursements)
 js/model/backup.js               la sauvegarde COMPLÈTE (toutes les parties en un fichier, avec numéro de version)
 js/model/vault.js                chiffrer / déchiffrer un texte avec une phrase secrète (AES-256)
 js/model/cloud.js                le client du service en ligne (Supabase) : connexion, lecture, écriture conditionnelle
 js/model/sync.js                 la synchronisation entre appareils (quand envoyer, reprendre, signaler un conflit)
-js/model/groupsync.js            le partage d'un décompte « Entre nous » entre deux personnes (fusion des lignes)
 
 js/view/dom.js                   petits outils pour fabriquer des éléments de page
 js/view/budget-view.js           l'onglet « Mes comptes »
@@ -90,19 +87,15 @@ Règle simple pour s'y retrouver : si le code parle de **données ou de règles*
 
 Elles sont enregistrées dans le navigateur (`localStorage`, clés `carnet-depenses-v1`, `carnet-simulation-v1`, `carnet-placements-v1` et `carnet-suivi-placements-v1` et `carnet-entre-nous-v1`), exactement comme avant : elles sont retrouvées telles quelles. Elles ne passent pas d'un navigateur ou d'un appareil à l'autre : utilisez « Sauvegarde et restauration » (en bas de « Mes comptes ») pour les déplacer.
 
-Cette sauvegarde est **complète** : comptes, simulation immobilière, placements simulés, placements réels et « Entre nous », en un seul fichier (`carnet-depenses-AAAA-MM-JJ.json`) avec un numéro de version du format. Téléchargez-la régulièrement. Pour restaurer, choisissez le fichier puis cliquez sur « Restaurer » : tout est vérifié avant d'écrire, et si le fichier est abîmé rien ne change. Une ancienne sauvegarde (comptes seulement) reste restaurable ; elle ne touche pas aux placements.
+Cette sauvegarde est **complète** : comptes, simulation immobilière, placements simulés, placements réels (et les anciennes données « Entre nous »), en un seul fichier (`carnet-depenses-AAAA-MM-JJ.json`) avec un numéro de version du format. Téléchargez-la régulièrement. Pour restaurer, choisissez le fichier puis cliquez sur « Restaurer » : tout est vérifié avant d'écrire, et si le fichier est abîmé rien ne change. Une ancienne sauvegarde (comptes seulement) reste restaurable ; elle ne touche pas aux placements.
 
 ## L'onglet « Synchro » : plusieurs appareils
 
 Pour retrouver les mêmes données sur l'ordinateur et le téléphone : un service en ligne gratuit (Supabase) conserve une copie **chiffrée sur votre appareil** (phrase secrète, AES-256) ; il ne peut pas la lire. Mise en place pas à pas, avec le script SQL : **docs/synchronisation.md**. Les réglages de synchronisation restent sur chaque appareil (ils ne sont pas dans la sauvegarde). En cas de modifications sur deux appareils à la fois, rien n'est écrasé : l'application vous demande quelle version garder.
 
-## L'onglet « Entre nous » : régler ses comptes
+## L'ancien onglet « Entre nous » (retiré)
 
-Un décompte par personne (conjoint, ami, voyage…). Pour chaque **dépense**, indiquez qui a payé et le montant **total** ; puis, s'il y a lieu, la part qui ne concerne **qu'une personne** (achat pour soi seul, tarif préférentiel sur une entrée…) : elle n'est pas remboursée. Le reste (la partie commune) est partagé 50/50 par défaut, ou selon le pourcentage choisi pour cette dépense. L'application indique en haut qui doit combien ; un **remboursement** fait baisser la dette (le bouton « Enregistrer le remboursement » préremplit le solde).
-
-Lien avec « Mes comptes » : une dépense payée par vous crée une dépense du montant total dans le compte choisi ; un remboursement que vous faites est une dépense (catégorie « Autre »), un remboursement reçu est un revenu (catégorie « Remboursement »). Choisissez « Aucun » pour ne rien enregistrer dans vos comptes. Supprimer une ligne retire aussi l'opération liée (et « Annuler » remet les deux).
-
-**À deux personnes** : un décompte peut être partagé avec l'autre personne, chacune avec **son propre compte** de synchronisation. Vous créez une invitation (un code + une **phrase secrète propre à ce décompte**, différente de celle de votre compte, à transmettre séparément) ; l'autre la saisit dans « Rejoindre un décompte ». Chacun peut ajouter et supprimer des lignes ; tout est chiffré sur l'appareil. Un décompte déjà saisi peut être partagé en gardant son historique. Mise en place : **docs/partage.md** (script SQL : docs/partage.sql).
+L'onglet « Entre nous » (régler ses comptes avec une personne, avec partage à deux) a été retiré : les groupes de dépenses et les remboursements liés couvrent mieux ce besoin. Rien n'est effacé : les décomptes déjà saisis restent dans le navigateur (`carnet-entre-nous-v1`), dans la sauvegarde et dans la synchronisation, simplement sans être affichés, et une sauvegarde ancienne qui les contient se restaure sans erreur. Les dépenses que cet onglet avait créées dans « Mes comptes » sont de vraies dépenses, désormais modifiables comme les autres. Les tables du partage en ligne éventuellement créées dans Supabase ne servent plus (on peut les laisser ou les supprimer).
 
 ## L'onglet « Placements » : mes placements réels
 

@@ -4,7 +4,7 @@ var root = path.join(__dirname, '..', 'js') + path.sep;
 var webcrypto = require('crypto').webcrypto;
 var ctx = vm.createContext({ crypto: webcrypto, TextEncoder: TextEncoder, TextDecoder: TextDecoder, Uint8Array: Uint8Array, btoa: btoa, atob: atob, Promise: Promise, setTimeout: setTimeout, console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/settlement.js', 'model/shared.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/accountreport.js', 'model/csvimport.js', 'model/appearance.js', 'model/receipts.js', 'model/search.js', 'model/reminder.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js', 'model/groupsync.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/accountreport.js', 'model/csvimport.js', 'model/appearance.js', 'model/receipts.js', 'model/search.js', 'model/reminder.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -771,54 +771,21 @@ ok(hr.summary('2026-01-01').total.gain === 4000 && hr.summary('2026-01-01').tota
 ok(hr.series('2026-01-01')[0].invested === 101000, 'l\'option change aussi la courbe');
 ok(new C.Holdings(C.Storage.memory({ holdings: [], entries: [], realGain: true }), NOW).realGain() === true && new C.Holdings(C.Storage.memory({ holdings: [], entries: [] }), NOW).realGain() === false, 'option conservée ; anciennes données : désactivée');
 
-/* ---------- Entre nous (décompte avec une personne) ---------- */
-var ST = C.Settlement;
-var tkt = { type: 'expense', payer: 'me', amount: 1700, personalMe: 1000, personalOther: 700, myPct: 50 };
-ok(ST.effect(tkt) === 700 && ST.split(tkt).shared === 0, 'entrées à tarifs différents (10 € + 7 €) : chacun paie sa part, l\'autre me doit 7 €');
-var rest = { type: 'expense', payer: 'me', amount: 10000, personalMe: 0, personalOther: 0, myPct: 50 };
-ok(ST.effect(rest) === 5000, 'dépense commune de 100 € payée par moi, 50/50 : l\'autre me doit 50 €');
-var mixte = { type: 'expense', payer: 'other', amount: 6000, personalMe: 1000, personalOther: 0, myPct: 50 };
-ok(ST.effect(mixte) === -3500, 'payé par l\'autre, 10 € pour moi seul + 50 € à moitié : je dois 35 €');
-ok(ST.effect({ type: 'expense', payer: 'me', amount: 10000, personalMe: 0, personalOther: 0, myPct: 70 }) === 3000, 'part modifiée à 70 % : l\'autre me doit 30 €');
-var odd = { type: 'expense', payer: 'me', amount: 101, personalMe: 0, personalOther: 0, myPct: 50 };
-var so = ST.split(odd);
-ok(so.consumedMe + so.consumedOther === 101, 'arrondi : le total reste exact au centime');
-ok(ST.effect({ type: 'payment', payer: 'other', amount: 2000 }) === -2000 && ST.effect({ type: 'payment', payer: 'me', amount: 2000 }) === 2000, 'un remboursement fait bouger le solde dans le bon sens');
-var tt = ST.totals([rest, mixte, { type: 'payment', payer: 'other', amount: 1500 }]);
-ok(tt.balance === 5000 - 3500 - 1500 && tt.paidMe === 10000 && tt.paidOther === 6000 && tt.repaidByOther === 1500, 'totaux : solde ' + tt.balance);
-ok(ST.totals([]).balance === 0, 'sans ligne : comptes à jour');
-
-var shNow = new Date(2026, 10, 15);
-var shStore = C.Storage.memory();
-var SH = new C.Shared(shStore, shNow);
-var shChanges = 0; SH.onChange(function () { shChanges++; });
-var anna = SH.addPerson('  Anna ').person;
-ok(anna.name === 'Anna' && SH.people().length === 1 && shChanges === 1, 'ajout d\'une personne');
-ok(SH.addPerson('anna').error === 'name-duplicate' && SH.addPerson(' ').error === 'name-empty', 'doublon et nom vide refusés');
-var good = { personId: anna.id, type: 'expense', date: '2026-11-10', payer: 'me', amount: 6000, personalMe: 1000, personalOther: 0, label: 'Restaurant' };
-ok(SH.checkEntry(good) === null, 'ligne correcte acceptée');
-ok(SH.checkEntry(Object.assign({}, good, { amount: 0 })) === 'invalid-amount', 'montant nul refusé');
-ok(SH.checkEntry(Object.assign({}, good, { date: '2026-12-01' })) === 'future-date', 'date future refusée');
-ok(SH.checkEntry(Object.assign({}, good, { personalMe: 5000, personalOther: 2000 })) === 'personal-too-high', 'parts personnelles > total refusées');
-ok(SH.checkEntry(Object.assign({}, good, { myPct: 120 })) === 'invalid-pct' && SH.checkEntry(Object.assign({}, good, { payer: 'x' })) === 'invalid-payer', 'pourcentage et payeur invalides refusés');
-ok(SH.checkEntry(Object.assign({}, good, { personId: 'nope' })) === 'no-person', 'personne inconnue refusée');
-var r1 = SH.addEntry(good);
-ok(r1.ok && r1.entry.myPct === 50 && SH.summary(anna.id).balance === 2500, 'dépense ajoutée, 50/50 par défaut : Anna me doit 25 €');
-SH.addEntry({ personId: anna.id, type: 'payment', date: '2026-11-12', payer: 'other', amount: 1000 });
-ok(SH.summary(anna.id).balance === 1500 && SH.entries(anna.id)[0].date === '2026-11-12', 'remboursement reçu : solde 15 € ; tri du plus récent');
-var bob = SH.addPerson('Bob').person;
-ok(SH.summary(bob.id).balance === 0 && SH.entries(bob.id).length === 0, 'un décompte par personne : Bob est à égalité');
-var rcp = SH.removeEntry(r1.entry.id);
-ok(SH.entries(anna.id).length === 1 && SH.undo(rcp) && SH.entries(anna.id).length === 2 && SH.summary(anna.id).balance === 1500, 'suppression d\'une ligne puis annulation');
-var rcpP = SH.removePerson(anna.id);
-ok(SH.people().length === 1 && SH.entries(anna.id).length === 0 && SH.undo(rcpP) && SH.people().length === 2 && SH.entries(anna.id).length === 2, 'suppression d\'une personne avec son historique puis annulation');
-var SH2 = new C.Shared(shStore, shNow);
-ok(SH2.people().length === 2 && SH2.summary(anna.id).balance === 1500, 'les données sont conservées au rechargement');
-ok(new C.Shared(C.Storage.memory({ people: 'x', entries: 5 }), shNow).people().length === 0 && new C.Shared(C.Storage.memory({ people: [{ id: 'a', name: 'A' }], entries: [{ id: 'e', personId: 'zz', type: 'expense', payer: 'me', date: '2026-01-01', amount: 100 }] }), shNow).entries('a').length === 0, 'données abîmées : ignorées sans erreur');
+/* Les données de l'ancien onglet « Entre nous » ne sont plus utilisées par l'application, mais la sauvegarde et la synchronisation
+ * les conservent telles quelles. Ce petit outil de test écrit des données de cette forme ({ people, entries }) dans un stockage. */
+function TestPeople(store) {
+  var raw = store.read() || {};
+  var st = { people: Array.isArray(raw.people) ? raw.people : [], entries: Array.isArray(raw.entries) ? raw.entries : [] };
+  return {
+    addPerson: function (name) { var p = { id: 'p' + (st.people.length + 1) + name, name: name }; st.people.push(p); store.write(st); return { person: p }; },
+    people: function () { return st.people.slice(); },
+    addEntry: function (e) { st.entries.push(e); store.write(st); }
+  };
+}
 
 /* ---------- Sauvegarde complète ---------- */
 var bkStores = { ledger: C.Storage.memory(), simulation: C.Storage.memory(), portfolio: C.Storage.memory(), holdings: C.Storage.memory(), shared: C.Storage.memory() };
-var bkL = new C.Ledger(bkStores.ledger, NOW), bkH = new C.Holdings(bkStores.holdings, NOW), bkS = new C.Shared(bkStores.shared, NOW);
+var bkL = new C.Ledger(bkStores.ledger, NOW), bkH = new C.Holdings(bkStores.holdings, NOW), bkS = new TestPeople(bkStores.shared);
 var bkAcc = bkL.accounts()[0];
 var bkItem = bkL.addItem({ type: 'invest', date: '2026-11-01', amount: 10000, accountId: bkAcc.id, label: 'Versement' }).item;
 var bkHold = bkH.addHolding('ETF Monde').holding;
@@ -837,13 +804,13 @@ var bkStores2 = { ledger: C.Storage.memory(), simulation: C.Storage.memory(), po
 var BK2 = new C.Backup(bkStores2, NOW);
 var bkRes = BK2.importText(bkText);
 ok(bkRes.ok && bkRes.parts.length === 3, 'restauration : trois parties remises en place');
-var L2 = new C.Ledger(bkStores2.ledger, NOW), H2 = new C.Holdings(bkStores2.holdings, NOW), S2 = new C.Shared(bkStores2.shared, NOW);
+var L2 = new C.Ledger(bkStores2.ledger, NOW), H2 = new C.Holdings(bkStores2.holdings, NOW), S2 = new TestPeople(bkStores2.shared);
 ok(L2.item(bkItem.id) && L2.balance(bkAcc.id) === bkL.balance(bkAcc.id), 'comptes restaurés à l\'identique (mêmes identifiants et soldes)');
-ok(H2.entries(bkHold.id)[0].ledgerItemId === bkItem.id && S2.summary(bkPerson.id).balance === 2500, 'placements et « Entre nous » restaurés');
+ok(H2.entries(bkHold.id)[0].ledgerItemId === bkItem.id && S2.people()[0].name === 'Anna' && bkStores2.shared.read().entries.length === 1, 'placements et anciennes données « Entre nous » restaurés tels quels');
 /* une partie absente est remise à zéro */
 var partial = JSON.stringify({ app: 'carnet-depenses', version: 1, data: { shared: bkData.data.shared } });
 BK2.importText(partial);
-ok(new C.Holdings(bkStores2.holdings, NOW).holdings().length === 0 && new C.Shared(bkStores2.shared, NOW).people().length === 1, 'partie absente de la sauvegarde : remise à zéro');
+ok(new C.Holdings(bkStores2.holdings, NOW).holdings().length === 0 && new TestPeople(bkStores2.shared).people().length === 1, 'partie absente de la sauvegarde : remise à zéro');
 /* refus : rien n'est écrit */
 var before = JSON.stringify(bkStores2.shared.read());
 ok(BK2.importText('pas du json').error === 'unreadable', 'texte illisible refusé');
@@ -933,7 +900,7 @@ function fakeServer() {
 }
 function device() {
   var st = { ledger: C.Storage.memory(), simulation: C.Storage.memory(), portfolio: C.Storage.memory(), holdings: C.Storage.memory(), shared: C.Storage.memory() };
-  var d = { st: st, shared: new C.Shared(st.shared, NOW), holdings: new C.Holdings(st.holdings, NOW), ledger: new C.Ledger(st.ledger, NOW) };
+  var d = { st: st, shared: new TestPeople(st.shared), holdings: new C.Holdings(st.holdings, NOW), ledger: new C.Ledger(st.ledger, NOW) };
   d.backup = new C.Backup(st, NOW);
   d.state = C.Storage.memory();
   d.make = function (server) { d.sync = new C.Sync(d.state, d.backup, C.Vault, server.fetch, function () { return 1700000000000; }); return d.sync; };
@@ -979,7 +946,7 @@ var SYNC_KEY = 'a'.repeat(30), PASS = 'phrase secrete 1';
   sw.configure('https://fake.test', SYNC_KEY); await sw.signIn('a@b.be', 'motdepasse1'); sw.setPassphrase('autre phrase 99', false);
   ok((await sw.resolve('cloud')).error === 'bad-passphrase' && wrong.shared.people().length === 0, 'mauvaise phrase secrète : rien n\'est repris');
   ok((await sb.resolve('cloud')).status === 'pulled', 'choix « garder la version en ligne » : données reprises');
-  var B2 = new C.Shared(B.st.shared, NOW);
+  var B2 = new TestPeople(B.st.shared);
   ok(B2.people().length === 1 && B2.people()[0].name === 'Anna' && !sb.info().dirty, 'les données de A sont chez B, déchiffrées');
   ok((await sb.sync()).status === 'uptodate', 'B est à jour');
 
@@ -987,16 +954,16 @@ var SYNC_KEY = 'a'.repeat(30), PASS = 'phrase secrete 1';
   B.shared = B2; B2.addPerson('Bob'); sb.markDirty();
   ok(sb.info().dirty && (await sb.sync()).status === 'pushed', 'B envoie sa modification (révision 2)');
   var ra = await sa.sync();
-  ok(ra.status === 'pulled' && new C.Shared(A.st.shared, NOW).people().length === 2, 'A reprend la modification de B sans conflit');
+  ok(ra.status === 'pulled' && new TestPeople(A.st.shared).people().length === 2, 'A reprend la modification de B sans conflit');
 
   /* conflit : A et B modifient chacun de leur côté */
-  var A3 = new C.Shared(A.st.shared, NOW); A3.addPerson('Chloé'); sa.markDirty();
+  var A3 = new TestPeople(A.st.shared); A3.addPerson('Chloé'); sa.markDirty();
   B2.addPerson('David'); sb.markDirty();
   ok((await sb.sync()).status === 'pushed', 'B envoie en premier');
   var rc = await sa.sync();
   ok(rc.status === 'conflict' && sa.info().dirty, 'A a aussi modifié : conflit signalé, rien n\'est écrasé');
   ok((await sa.resolve('local')).status === 'pushed', 'choix « garder cet appareil » : la version de A est envoyée');
-  ok((await sb.sync()).status === 'pulled' && new C.Shared(B.st.shared, NOW).people().some(function (x) { return x.name === 'Chloé'; }), 'B reprend la version de A');
+  ok((await sb.sync()).status === 'pulled' && new TestPeople(B.st.shared).people().some(function (x) { return x.name === 'Chloé'; }), 'B reprend la version de A');
 
   /* écriture simultanée : l'écriture conditionnelle ne laisse passer qu'un seul appareil */
   var rowRev = Object.keys(srv.rows).map(function (k) { return srv.rows[k].revision; })[0];
@@ -1015,78 +982,6 @@ var SYNC_KEY = 'a'.repeat(30), PASS = 'phrase secrete 1';
   var T1 = new C.Sync(C.Storage.memory(), C1.backup, C.Vault, srv.fetch, undefined, tabStore); T1.setPassphrase(PASS, false);
   ok(new C.Sync(C.Storage.memory(), C1.backup, C.Vault, srv.fetch, undefined, tabStore).info().hasPassphrase, 'phrase gardée le temps de l\'onglet : pas à la retaper après un rechargement de la page');
 
-  /* ---------- Décompte partagé entre deux comptes ---------- */
-  var srv2 = fakeServer();
-  async function user(email) {
-    var d = device(), sy = d.make(srv2);
-    sy.configure('https://fake.test', SYNC_KEY);
-    await sy.signUp(email, 'motdepasse1'); await sy.signIn(email, 'motdepasse1');
-    d.gs = new C.GroupSync(d.shared, sy, C.Vault);
-    return d;
-  }
-  var U1 = await user('un@x.be'), U2 = await user('deux@x.be'), U3 = await user('trois@x.be');
-  var SHARE_PASS = 'phrase commune 7';
-
-  /* neutralisation des points de vue */
-  var gsT = U1.gs;
-  var le = { id: 'e1', type: 'expense', date: '2026-11-01', payer: 'me', amount: 6000, personalMe: 1000, personalOther: 0, myPct: 70, label: 'x' };
-  var rr = gsT.toRemote(le, 'b');
-  ok(rr.payer === 'b' && rr.personalB === 1000 && rr.personalA === 0 && rr.pctA === 30, 'ligne vue du côté B : exprimée en A / B');
-  var back = gsT.fromRemote(rr, 'a');
-  ok(back.payer === 'other' && back.personalOther === 1000 && back.myPct === 30, 'lue du côté A : « payé par l\'autre », sa part de 1 000 €, ma part 30 %');
-  ok(gsT.fromRemote(rr, 'b').payer === 'me' && gsT.fromRemote(rr, 'b').myPct === 70, 'et retraduite du côté B : identique à l\'original');
-
-  /* U1 crée un partage avec une personne déjà saisie (son historique est conservé et envoyé) */
-  var anna1 = U1.shared.addPerson('Léa').person;
-  U1.shared.addEntry({ personId: anna1.id, type: 'expense', date: '2026-11-10', payer: 'me', amount: 8000, personalMe: 2000, label: 'Resto' });
-  ok((await U1.gs.create(anna1.id, 'court')).error === 'short-passphrase', 'partage : phrase trop courte refusée');
-  var cr = await U1.gs.create(anna1.id, SHARE_PASS);
-  ok(cr.status === 'created' && /^CODE/.test(cr.code) && U1.shared.link(anna1.id).side === 'a', 'partage créé : code d\'invitation obtenu');
-  var rawBlob = JSON.stringify(srv2.gentries);
-  ok(rawBlob.indexOf('Resto') < 0 && Object.keys(srv2.gentries[U1.shared.link(anna1.id).groupId]).length === 1, 'en ligne : une ligne chiffrée par ligne, rien de lisible');
-  ok((await U1.gs.create(anna1.id, SHARE_PASS)).error === 'already-linked', 'une personne déjà partagée ne peut pas l\'être deux fois');
-
-  /* U2 rejoint */
-  ok((await U2.gs.join('mauvaiscode1234567', SHARE_PASS, { name: 'Moi' })).error === 'invalid-code', 'code inconnu refusé');
-  ok((await U2.gs.join(cr.code, 'mauvaise phrase 9', { name: 'Paul' })).error === 'bad-passphrase' && U2.shared.people().length === 0, 'mauvaise phrase commune : rien n\'est créé chez la personne qui rejoint');
-  var jn = await U2.gs.join(cr.code, SHARE_PASS, { name: 'Paul' });
-  ok(jn.status === 'joined' && U2.shared.link(jn.personId).side === 'b', 'la deuxième personne rejoint avec le code et la phrase');
-  var paulId = jn.personId;
-  var got = U2.shared.entries(paulId);
-  ok(got.length === 1, 'la ligne de U1 arrive chez U2')
-  ok(got[0].payer === 'other' && got[0].personalOther === 2000 && got[0].myPct === 50, 'chez U2 : « payé par l\'autre », 20 € pour l\'autre seul');
-  ok(U1.shared.summary(anna1.id).balance === 3000 && U2.shared.summary(paulId).balance === -3000, 'les deux soldes sont opposés : U1 est créditée de 30 €, U2 doit 30 €');
-  ok((await U3.gs.join(cr.code, SHARE_PASS, { name: 'Intrus' })).status === 'joined' ? false : true, 'une troisième personne est refusée (2 membres au plus)');
-  ok(U3.shared.people().length === 0, 'et rien n\'est créé chez elle');
-
-  /* ajouts simultanés des deux côtés : ils se cumulent */
-  U1.shared.addEntry({ personId: anna1.id, type: 'expense', date: '2026-11-11', payer: 'me', amount: 1000, label: 'Pain' });
-  U2.shared.addEntry({ personId: paulId, type: 'expense', date: '2026-11-12', payer: 'me', amount: 4000, myPct: 25, label: 'Essence' });
-  await U1.gs.syncAll(); await U2.gs.syncAll(); await U1.gs.syncAll();
-  ok(U1.shared.entries(anna1.id).length === 3 && U2.shared.entries(paulId).length === 3, 'ajouts faits en même temps : les deux côtés ont les trois lignes');
-  ok(U1.shared.summary(anna1.id).balance === -U2.shared.summary(paulId).balance, 'soldes toujours opposés après fusion (' + U1.shared.summary(anna1.id).balance + ')');
-  var ess = U1.shared.entries(anna1.id).filter(function (e) { return e.label === 'Essence'; })[0];
-  ok(ess.payer === 'other' && ess.myPct === 75, 'l\'essence payée par U2 à 25 % pour lui : chez U1, sa part est de 75 %');
-  ok((await U1.gs.syncAll()).status === 'uptodate', 'rien à faire : à jour');
-
-  /* suppression chez U2 -> disparaît chez U1 ; elle n'est pas « ressuscitée » */
-  var pain = U2.shared.entries(paulId).filter(function (e) { return e.label === 'Pain'; })[0];
-  U2.shared.removeEntry(pain.id);
-  await U2.gs.syncAll(); var s1 = await U1.gs.syncAll();
-  ok(s1.results[0].removedHere === 1 && U1.shared.entries(anna1.id).every(function (e) { return e.label !== 'Pain'; }), 'ligne supprimée par U2 : retirée aussi chez U1');
-  await U2.gs.syncAll(); await U1.gs.syncAll();
-  ok(U1.shared.entries(anna1.id).length === 2 && U2.shared.entries(paulId).length === 2, 'la ligne supprimée ne revient pas');
-  ok(JSON.stringify(srv2.gentries).indexOf('Pain') < 0 && Object.keys(srv2.gentries[U1.shared.link(anna1.id).groupId]).length === 3, 'en ligne : la ligne supprimée est vidée (3 lignes dont 1 marquée supprimée)');
-
-  /* arrêt du partage : les lignes restent, plus d'échange */
-  ok(U2.gs.unlink(paulId) && !U2.shared.link(paulId) && U2.shared.entries(paulId).length === 2, 'arrêt du partage : les lignes restent chez celui qui arrête');
-  U1.shared.addEntry({ personId: anna1.id, type: 'payment', date: '2026-11-13', payer: 'me', amount: 500 });
-  await U1.gs.syncAll();
-  ok(U2.shared.entries(paulId).length === 2, 'U2 ne reçoit plus rien après avoir arrêté');
-
-  /* sans connexion */
-  var off = device(); off.make(srv2); off.gs = new C.GroupSync(off.shared, off.sync, C.Vault);
-  ok((await off.gs.join(cr.code, SHARE_PASS, { name: 'X' })).status === 'not-signed-in', 'sans compte connecté : le partage demande d\'abord de se connecter');
   console.log(fails ? ('\nÉCHECS : ' + fails) : '\nTOUS LES TESTS DU MODÈLE PASSENT');
   process.exit(fails ? 1 : 0);
 })();

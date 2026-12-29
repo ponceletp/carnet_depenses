@@ -26,7 +26,7 @@
     'cat-empty': 'Donnez un nom à la catégorie.',
     'cat-duplicate': 'Une catégorie porte déjà ce nom.',
     'cat-max': 'Vous ne pouvez pas créer plus de 20 catégories de ce type.',
-    'linked': 'Cette opération vient de « Placements » ou « Entre nous » : modifiez-la là-bas.',
+    'linked': 'Cette opération vient de « Placements » : modifiez-la là-bas.',
     'refund-target': 'La dépense choisie n\'existe plus.',
     'refund-too-big': 'Ce remboursement dépasse ce qu\'il reste à rembourser sur cette dépense.',
     'below-refunds': 'Cette dépense a déjà des remboursements plus élevés que ce nouveau montant.',

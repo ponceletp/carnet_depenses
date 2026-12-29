@@ -10,7 +10,7 @@
  * Si vous ajoutez un fichier à l'application (un script, une image…), ajoutez-le aussi à la liste ASSETS :
  * « npm test » vous préviendra si la liste et index.html ne correspondent plus.
  */
-var CACHE = 'carnet-v5';
+var CACHE = 'carnet-v6';
 var ASSETS = [
   './',
   'index.html',
@@ -30,8 +30,6 @@ var ASSETS = [
   'js/model/portfolio.js',
   'js/model/tracking.js',
   'js/model/holdings.js',
-  'js/model/settlement.js',
-  'js/model/shared.js',
   'js/model/recurring.js',
   'js/model/budgets.js',
   'js/model/dashboard.js',
@@ -41,7 +39,6 @@ var ASSETS = [
   'js/model/vault.js',
   'js/model/cloud.js',
   'js/model/sync.js',
-  'js/model/groupsync.js',
   'js/view/dom.js',
   'js/view/charts.js',
   'js/view/budget-view.js',
@@ -52,7 +49,6 @@ var ASSETS = [
   'js/view/simulation-view.js',
   'js/view/invest-view.js',
   'js/view/tracking-view.js',
-  'js/view/shared-view.js',
   'js/view/sync-view.js',
   'js/view/tabs-view.js',
   'js/controller/budget-controller.js',
@@ -63,7 +59,6 @@ var ASSETS = [
   'js/controller/simulation-controller.js',
   'js/controller/invest-controller.js',
   'js/controller/tracking-controller.js',
-  'js/controller/shared-controller.js',
   'js/controller/sync-controller.js',
   'js/pwa.js',
   'js/model/appearance.js',

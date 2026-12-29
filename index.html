@@ -40,7 +40,6 @@
     <button class="tab" role="tab" type="button" id="tab-dash" aria-controls="view-dash" aria-selected="false" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lbl">Tableau de bord</span><span class="lbl-s">Bord</span></button>
     <button class="tab" role="tab" type="button" id="tab-sim" aria-controls="view-sim" aria-selected="false" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6"/></svg><span class="lbl">Simulation immobilière</span><span class="lbl-s">Immo</span></button>
     <button class="tab" role="tab" type="button" id="tab-invest" aria-controls="view-invest" aria-selected="false" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l5-5 4 4 7-8"/></svg><span class="lbl">Placements</span><span class="lbl-s">Placements</span></button>
-    <button class="tab" role="tab" type="button" id="tab-shared" aria-controls="view-shared" aria-selected="false" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 11a4 4 0 1 0-8 0M3 21a7 7 0 0 1 18 0"/></svg><span class="lbl">Entre nous</span><span class="lbl-s">Partage</span></button>
     <button class="tab" role="tab" type="button" id="tab-sync" aria-controls="view-sync" aria-selected="false" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg><span class="lbl">Synchro</span><span class="lbl-s">Synchro</span></button>
   </div>
 
@@ -311,7 +310,7 @@
     <details class="data">
       <summary>Sauvegarde et restauration</summary>
       <div class="body">
-        <p class="note">Vos données restent dans ce navigateur. La sauvegarde contient TOUT : comptes, simulations, placements et « Entre nous ». Téléchargez-la régulièrement dans un fichier, ou copiez le texte. Pour restaurer, choisissez un fichier ou collez le texte, puis cliquez sur « Restaurer ».</p>
+        <p class="note">Vos données restent dans ce navigateur. La sauvegarde contient TOUT : comptes, simulations et placements. Téléchargez-la régulièrement dans un fichier, ou copiez le texte. Pour restaurer, choisissez un fichier ou collez le texte, puis cliquez sur « Restaurer ».</p>
         <textarea id="json" aria-label="Données au format JSON" spellcheck="false"></textarea>
         <div class="actions">
           <button class="btn small" id="download" type="button">Télécharger la sauvegarde (fichier)</button>
@@ -477,122 +476,6 @@
       </form>
       <div class="tablewrap" id="sc-wrap"></div>
     </section>
-  </div>
-
-  <div class="view" id="view-shared" role="tabpanel" aria-labelledby="tab-shared" hidden>
-    <section class="panel" aria-label="Personnes">
-      <div class="panel-head">
-        <h2>Régler mes comptes avec…</h2>
-        <span class="sum">Un décompte séparé par personne</span>
-      </div>
-      <div class="people" id="s-people" role="group" aria-label="Choisir la personne"></div>
-      <form class="newacc" id="s-person-form" novalidate>
-        <label class="field"><span>Ajouter une personne</span><input id="s-person-name" type="text" maxlength="30" placeholder="ex. Anna, voyage à Rome"></label>
-        <button class="btn" type="submit">Ajouter</button>
-        <p class="err" id="s-person-err" role="alert"></p>
-      </form>
-      <details class="join" id="s-join-box">
-        <summary>Rejoindre un décompte partagé par quelqu'un d'autre</summary>
-        <form class="sync-step" id="s-join-form" novalidate>
-          <p class="note">La personne qui a créé le partage vous donne un <strong>code d'invitation</strong> et une <strong>phrase secrète commune</strong>. Il faut d'abord vous connecter dans l'onglet « Synchro » (même service en ligne, votre propre compte).</p>
-          <label class="field"><span>Code d'invitation</span><input id="s-join-code" type="text" autocomplete="off" spellcheck="false"></label>
-          <label class="field"><span>Phrase secrète commune</span><input id="s-join-pass" type="password" autocomplete="off"></label>
-          <label class="field"><span>Associer à</span><select id="s-join-target"></select></label>
-          <label class="field" id="s-join-name-field"><span>Nom de cette personne</span><input id="s-join-name" type="text" maxlength="30" placeholder="ex. Anna"></label>
-          <button class="btn" type="submit" id="s-join-submit">Rejoindre</button>
-          <p class="err" id="s-join-err" role="alert"></p>
-        </form>
-      </details>
-    </section>
-
-    <div id="s-main">
-      <section class="panel" id="s-share" aria-label="Partage en ligne">
-        <div class="panel-head">
-          <h2>Partage en ligne</h2>
-          <span class="sum" id="s-share-status"></span>
-        </div>
-        <p class="note" id="s-share-note"></p>
-        <div class="sync-step" id="s-share-off" hidden>
-          <button class="btn ghost" type="button" id="s-share-open">Partager ce décompte avec cette personne…</button>
-          <form class="sync-step" id="s-share-form" novalidate hidden>
-            <label class="field"><span>Phrase secrète commune (8 caractères au moins)</span><input id="s-share-pass1" type="password" autocomplete="off"></label>
-            <label class="field"><span>Retapez-la</span><input id="s-share-pass2" type="password" autocomplete="off"></label>
-            <button class="btn" type="submit">Créer l'invitation</button>
-            <p class="note"><strong>Attention :</strong> choisissez une phrase DIFFÉRENTE de celle de votre compte, et communiquez-la à l'autre personne par un autre moyen que le code. Elle ne peut pas être retrouvée si vous l'oubliez toutes les deux.</p>
-          </form>
-        </div>
-        <div class="sync-step" id="s-share-on" hidden>
-          <dl class="kv" id="s-share-kv"></dl>
-          <div class="actions">
-            <button class="btn" type="button" id="s-share-refresh">Actualiser maintenant</button>
-            <button class="btn ghost small" type="button" id="s-share-stop">Arrêter le partage</button>
-          </div>
-        </div>
-        <p class="err" id="s-share-err" role="alert"></p>
-        <p class="note" id="s-share-msg" role="status"></p>
-      </section>
-
-      <section class="panel summary" aria-label="Situation">
-        <div class="total">
-          <div class="k" id="s-name"></div>
-          <div class="v" id="s-sentence"></div>
-          <div class="sub" id="s-sub"></div>
-          <button class="btn ghost small" type="button" id="s-settle" hidden>Enregistrer le remboursement</button>
-        </div>
-        <div class="budget">
-          <dl class="kv num" id="s-kv"></dl>
-        </div>
-      </section>
-
-      <div class="cols">
-        <section class="panel" aria-label="Ajouter une ligne">
-          <h2>Nouvelle ligne</h2>
-          <form class="add" id="s-form" novalidate>
-            <fieldset class="seg two full">
-              <legend>Type</legend>
-              <div class="opts">
-                <label><input type="radio" name="s-type" value="expense" checked><span>Dépense</span></label>
-                <label><input type="radio" name="s-type" value="payment"><span>Remboursement</span></label>
-              </div>
-            </fieldset>
-            <fieldset class="seg two full">
-              <legend id="s-payer-legend">Qui a payé ?</legend>
-              <div class="opts">
-                <label><input type="radio" name="s-payer" value="me" checked><span>Moi</span></label>
-                <label><input type="radio" name="s-payer" value="other"><span id="s-payer-other">L'autre</span></label>
-              </div>
-            </fieldset>
-            <label class="field"><span>Date</span><input id="s-date" type="date"></label>
-            <label class="field"><span id="s-amount-label">Montant total payé (€)</span><input id="s-amount" class="num" type="text" inputmode="decimal" placeholder="60,00"></label>
-            <label class="field full"><span>Description (facultatif)</span><input id="s-label" type="text" maxlength="60" placeholder="ex. Restaurant, entrées au musée"></label>
-            <div class="full sfields" id="s-expense-fields">
-              <label class="field"><span>Dont pour moi seul (€)</span><input id="s-pme" class="num" type="text" inputmode="decimal" placeholder="0,00"></label>
-              <label class="field"><span id="s-pother-label">Dont pour l'autre seul (€)</span><input id="s-pother" class="num" type="text" inputmode="decimal" placeholder="0,00"></label>
-              <label class="field"><span>Ma part du reste (%)</span><input id="s-pct" class="num" type="text" inputmode="numeric" value="50"></label>
-            </div>
-            <label class="field" id="s-account-field"><span id="s-account-label">Compte concerné</span><select id="s-account"></select></label>
-            <label class="field" id="s-cat-field"><span>Catégorie dans « Mes comptes »</span><select id="s-cat"></select></label>
-            <p class="callout full" id="s-preview" hidden></p>
-            <p class="note full" id="s-help"></p>
-            <p class="err full" id="s-err" role="alert"></p>
-            <button class="btn full" type="submit" id="s-submit">Ajouter la dépense</button>
-          </form>
-        </section>
-
-        <section class="panel" aria-label="Historique du décompte">
-          <div class="panel-head">
-            <h2>Historique</h2>
-            <button class="btn ghost small" type="button" id="s-del-person">Supprimer cette personne</button>
-          </div>
-          <div class="callout" id="s-confirm" hidden>
-            <p id="s-confirm-text"></p>
-            <div class="actions"><button class="btn small" type="button" id="s-confirm-yes">Oui, supprimer</button><button class="btn ghost small" type="button" id="s-confirm-no">Non</button></div>
-          </div>
-          <ul class="list" id="s-list"></ul>
-          <p class="note">Pour une dépense, indiquez le montant TOTAL payé, puis ce qui ne concerne qu'une personne (achat pour soi seul, tarif préférentiel…) : cette partie n'est pas remboursée. Le reste est partagé selon le pourcentage choisi (50 % par défaut). Les lignes qui vous concernent sont aussi enregistrées dans « Mes comptes » (vous pouvez choisir « Aucun »).</p>
-        </section>
-      </div>
-    </div>
   </div>
 
   <div class="view" id="view-sync" role="tabpanel" aria-labelledby="tab-sync" hidden>
@@ -874,8 +757,6 @@
 <script src="js/model/portfolio.js"></script>
 <script src="js/model/tracking.js"></script>
 <script src="js/model/holdings.js"></script>
-<script src="js/model/settlement.js"></script>
-<script src="js/model/shared.js"></script>
 <script src="js/model/recurring.js"></script>
 <script src="js/model/budgets.js"></script>
 <script src="js/model/dashboard.js"></script>
@@ -889,7 +770,6 @@
 <script src="js/model/vault.js"></script>
 <script src="js/model/cloud.js"></script>
 <script src="js/model/sync.js"></script>
-<script src="js/model/groupsync.js"></script>
 
 <script src="js/view/dom.js"></script>
 <script src="js/view/charts.js"></script>
@@ -901,7 +781,6 @@
 <script src="js/view/simulation-view.js"></script>
 <script src="js/view/invest-view.js"></script>
 <script src="js/view/tracking-view.js"></script>
-<script src="js/view/shared-view.js"></script>
 <script src="js/view/sync-view.js"></script>
 <script src="js/view/appearance-view.js"></script>
 <script src="js/view/tabs-view.js"></script>
@@ -914,7 +793,6 @@
 <script src="js/controller/simulation-controller.js"></script>
 <script src="js/controller/invest-controller.js"></script>
 <script src="js/controller/tracking-controller.js"></script>
-<script src="js/controller/shared-controller.js"></script>
 <script src="js/controller/sync-controller.js"></script>
 <script src="js/controller/appearance-controller.js"></script>
 
