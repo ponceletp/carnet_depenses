@@ -25,6 +25,16 @@
 </script>
 </head>
 <body data-tab="budget">
+<main class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="g-title" hidden>
+  <form class="gate-box" id="g-login" novalidate>
+    <h1 id="g-title">Carnet de dépenses</h1>
+    <p class="note">Connectez-vous pour ouvrir l'application. Vos données restent sur cet appareil.</p>
+    <label class="field"><span>Adresse e-mail</span><input id="g-email" type="email" autocomplete="username"></label>
+    <label class="field"><span>Mot de passe</span><input id="g-password" type="password" autocomplete="current-password"></label>
+    <button class="btn" type="submit" id="g-submit">Se connecter</button>
+    <p class="err" id="g-error" role="alert"></p>
+  </form>
+</main>
 <div class="wrap">
   <header class="top">
     <h1>Carnet de dépenses</h1>
@@ -529,11 +539,15 @@
         <p class="note"><strong>Attention :</strong> cette phrase ne peut pas être retrouvée. Si vous la perdez, les données en ligne sont perdues (vos données locales et vos sauvegardes fichier restent utilisables). Utilisez la MÊME phrase sur tous vos appareils.</p>
       </form>
 
+      <div class="sync-step" id="y-lock-box" hidden>
+        <label class="real-opt"><input type="checkbox" id="y-lock"> Écran de connexion : demander l'e-mail et le mot de passe après une déconnexion</label>
+        <div class="actions"><button class="btn ghost small" type="button" id="y-signout">Se déconnecter</button></div>
+      </div>
+
       <div class="sync-step" id="y-ready" hidden>
         <dl class="kv" id="y-kv"></dl>
         <div class="actions">
           <button class="btn" type="button" id="y-now">Synchroniser maintenant</button>
-          <button class="btn ghost small" type="button" id="y-signout">Se déconnecter</button>
         </div>
       </div>
 
@@ -800,6 +814,7 @@
 <script src="js/view/invest-view.js"></script>
 <script src="js/view/tracking-view.js"></script>
 <script src="js/view/sync-view.js"></script>
+<script src="js/view/gate-view.js"></script>
 <script src="js/view/appearance-view.js"></script>
 <script src="js/view/tabs-view.js"></script>
 
@@ -813,6 +828,7 @@
 <script src="js/controller/invest-controller.js"></script>
 <script src="js/controller/tracking-controller.js"></script>
 <script src="js/controller/sync-controller.js"></script>
+<script src="js/controller/gate-controller.js"></script>
 <script src="js/controller/appearance-controller.js"></script>
 
 <script src="js/pwa.js"></script>

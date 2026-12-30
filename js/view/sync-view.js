@@ -21,6 +21,7 @@
       $('y-pass').addEventListener('submit', function (ev) {
         ev.preventDefault(); h.onPassphrase($('y-pass1').value, $('y-pass2').value, $('y-remember').checked);
       });
+      $('y-lock').addEventListener('change', function () { h.onLock(this.checked); });
       $('y-now').addEventListener('click', function () { h.onSyncNow(); });
       $('y-signout').addEventListener('click', function () { h.onSignOut(); });
       $('y-keep-cloud').addEventListener('click', function () { h.onResolve('cloud'); });
@@ -36,6 +37,8 @@
       $('y-pass').hidden = vm.step !== 'pass';
       $('y-ready').hidden = vm.step !== 'ready';
       $('y-status').textContent = vm.status;
+      $('y-lock-box').hidden = !vm.signedIn;
+      $('y-lock').checked = !!vm.lock;
       if (vm.step === 'config' && !$('y-url').value) $('y-url').value = vm.form.url;
       if (vm.step === 'login' && !$('y-email').value) $('y-email').value = vm.form.email;
       var dl = $('y-kv'); dl.textContent = '';

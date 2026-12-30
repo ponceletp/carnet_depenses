@@ -65,7 +65,7 @@
       var i = sync.info(), step = stepOf(i);
       view.render({
         step: step, status: statusText(i, step), busy: i.busy,
-        form: { url: i.url, email: i.email },
+        form: { url: i.url, email: i.email }, lock: i.lock, signedIn: i.signedIn,
         rows: step === 'ready' ? [['Compte', i.email], ['Dernière synchronisation', timeText(i.lastSyncAt)],
           ['Modifications en attente', i.dirty ? 'oui' : 'non'], ['Phrase secrète', i.remember ? 'retenue sur cet appareil' : 'en mémoire jusqu\'à la fermeture de la page']] : [],
         conflict: ui.conflict, error: ui.error, message: ui.message
@@ -129,8 +129,9 @@
         run();
       },
       onSyncNow: function () { run(); },
+      onLock: function (on) { sync.setLock(on); },
       onResolve: function (choice) { ui.conflict = null; sync.resolve(choice).then(handle); },
-      onSignOut: function () { sync.signOut(); ui.conflict = null; ui.message = 'Déconnecté. Vos données restent sur cet appareil.'; ui.error = ''; render(); },
+      onSignOut: function () { sync.signOut(); ui.conflict = null; ui.message = 'Déconnecté. Vos données restent sur cet appareil' + (sync.locked() ? ' ; l\'application demande maintenant de se reconnecter.' : '.'); ui.error = ''; render(); },
       onVisible: function () { if (sync.ready() && !ui.conflict) run(); }
     };
     MESSAGES.mismatch = 'Les deux phrases secrètes sont différentes.';
@@ -143,7 +144,7 @@
       if (sync.ready()) run();
     }
 
-    return { start: start };
+    return { start: start, syncNow: function () { if (sync.ready()) return run(); } };
   }
 
   C.SyncController = SyncController;

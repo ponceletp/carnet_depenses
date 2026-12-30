@@ -190,3 +190,9 @@ Un projet peut aussi recevoir tout l'argent libre (bouton « Tout l'argent libre
 Le cadre calcule aussi **ce qui reste chaque mois** sur les comptes (revenus − dépenses, moyenne sur les 3, 6 ou 12 derniers mois complets) et en déduit, pour chaque projet avec objectif, le mois d'arrivée estimé. Les projets se remplissent dans l'ordre de la liste : d'abord avec l'argent libre des comptes, puis avec ce surplus mensuel. L'estimation est comparée à la date cible.
 
 Dans Placements → « Évolution », la liste « Période affichée » limite le graphique aux 3, 6, 12 derniers mois, aux 2 dernières années, ou à une année précise (les années présentes dans vos données) ; « Tout » montre l'ensemble. C'est un simple filtre d'affichage : les chiffres du résumé ne changent pas.
+
+## Écran de connexion au démarrage
+
+Quand un service en ligne est configuré (onglet « Synchro ») et que vous êtes déconnecté, l'application n'affiche qu'un écran **e-mail + mot de passe** (le compte Supabase de la synchronisation) : `js/view/gate-view.js`, `js/controller/gate-controller.js`, `Sync.locked()` dans `js/model/sync.js`. Une fois connecté, la session reste sur l'appareil : l'application s'ouvre ensuite **sans réseau** jusqu'à « Se déconnecter » (onglet Synchro). La case « Écran de connexion » (même onglet, visible une fois connecté) permet de le désactiver ; réglage propre à l'appareil. Sans service configuré, rien n'est verrouillé (la première configuration se fait dans l'onglet Synchro).
+
+Limite à connaître : c'est un verrou d'affichage. Les données restent stockées dans le navigateur de l'appareil, non chiffrées ; l'écran protège d'un simple curieux, pas d'une personne technique qui a accès à l'appareil.

@@ -39,6 +39,7 @@
       dirty: !!saved.dirty,
       lastSyncAt: typeof saved.lastSyncAt === 'string' ? saved.lastSyncAt : '',
       remember: !!saved.remember,
+      lock: saved.lock !== false,         // écran de connexion au démarrage (activé par défaut)
       pass: saved.remember && typeof saved.pass === 'string' ? saved.pass : ''
     };
     /* Phrase secrète : en mémoire, et dans passStorage (le temps de l'onglet) pour survivre à un rechargement de la page. */
@@ -52,7 +53,7 @@
 
     function save() {
       stateStorage.write({ url: state.url, anonKey: state.anonKey, email: state.email, session: state.session,
-        lastRevision: state.lastRevision, dirty: state.dirty, lastSyncAt: state.lastSyncAt, remember: state.remember,
+        lastRevision: state.lastRevision, dirty: state.dirty, lastSyncAt: state.lastSyncAt, remember: state.remember, lock: state.lock,
         pass: state.remember ? memoryPass : '' });
       bus.emit();
     }
@@ -61,8 +62,12 @@
     function info() {
       return { configured: !!(state.url && state.anonKey), signedIn: !!state.session, email: state.email, url: state.url,
         hasPassphrase: !!memoryPass, remember: state.remember, dirty: state.dirty, lastSyncAt: state.lastSyncAt,
-        linked: state.lastRevision !== null, busy: busy };
+        linked: state.lastRevision !== null, busy: busy, lock: state.lock };
     }
+    /* L'application est verrouillée : un service est configuré, l'écran de connexion est activé et personne n'est connecté.
+       Sans service configuré, on ne peut pas se connecter : rien n'est verrouillé. Une session gardée sur l'appareil suffit (pas besoin de réseau). */
+    function locked() { var i = info(); return i.configured && i.lock && !i.signedIn; }
+    function setLock(on) { state.lock = !!on; save(); }
     function ready() { var i = info(); return i.configured && i.signedIn && i.hasPassphrase; }
 
     /* ---------------- Réglages ---------------- */
@@ -177,7 +182,7 @@
       });
     }
 
-    return { cloud: cloud, onChange: bus.on, info: info, ready: ready, configure: configure, signIn: signIn, signUp: signUp, signOut: signOut,
+    return { cloud: cloud, onChange: bus.on, info: info, ready: ready, locked: locked, setLock: setLock, configure: configure, signIn: signIn, signUp: signUp, signOut: signOut,
       disconnect: disconnect, setPassphrase: setPassphrase, markDirty: markDirty, sync: sync, resolve: resolve };
   }
 

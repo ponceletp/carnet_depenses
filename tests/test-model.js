@@ -332,6 +332,19 @@ dl.addItem({ type: 'expense', date: '2025-06-01', amount: 5000, accountId: da.id
   ok(C.Tracking.window(pts, 'y2025').length === 12 && C.Tracking.window(pts, 'y2027').length === 4 && C.Tracking.window(pts, 'y2020').length === 0, 'graphique : une année donnée');
 })();
 
+/* Écran de connexion : verrouillage */
+(function () {
+  var st = C.Storage.memory();
+  var Sg = new C.Sync(st, { exportText: function () { return ''; }, importText: function () { return { ok: true }; } }, C.Vault, function () { return Promise.reject(new Error('hors ligne')); });
+  ok(!Sg.locked() && Sg.info().lock === true, 'verrou : rien n\'est verrouillé sans service configuré');
+  Sg.configure('https://abcd.supabase.co', 'a'.repeat(30));
+  ok(Sg.locked(), 'verrou : service configuré et personne de connecté = verrouillé');
+  Sg.setLock(false);
+  ok(!Sg.locked() && new C.Sync(st, {}, C.Vault).info().lock === false, 'verrou : désactivable, retenu sur l\'appareil');
+  Sg.setLock(true); Sg.disconnect();
+  ok(!Sg.locked(), 'verrou : plus de service = plus de verrou');
+})();
+
 /* Projets d'épargne */
 (function () {
   var Gs = new C.Goals(C.Storage.memory(), new Date(2026, 11, 20));

@@ -59,6 +59,8 @@
   var sync = new C.Sync(syncState, backup, C.Vault, undefined, undefined, C.Storage.session('carnet-synchro-phrase'));
   var syncController = new C.SyncController(sync, syncView, [ledger, simulation, portfolio, holdings, recurring, budgets, goals]);   // envoie tout changement
 
+  var gateView = new C.GateView();
+  var gateController = new C.GateController(sync, gateView, function () { syncController.syncNow(); });   // écran de connexion au démarrage
   var recurringController = new C.RecurringController(recurring, ledger, holdings, recurringView, function () { return sync.ready(); });   // ajoute à leur date les opérations récurrentes
 
   var dashboard = new C.Dashboard(ledger, holdings, budgets);
@@ -78,6 +80,7 @@
   investController.start();
   trackingController.start();
   syncController.start();
+  gateController.start();
   dashboardController.start();
   goalsController.start();
   accountController.start();
