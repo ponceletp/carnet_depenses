@@ -44,6 +44,7 @@
       formHolding: '',
       formAccount: null,               // null = le premier compte
       filter: '',
+      range: 'all',                    // période du graphique d'évolution : 'all', '3', '6', '12', '24' (mois) ou 'y2025' (année)
       confirmId: null,
       holdingEdit: null,               // { id, kind, lockedUntil, error } : placement dont on modifie le type
       sharesEdit: null,                // { id, raw, error } : ligne dont on modifie le nombre de parts
@@ -76,6 +77,13 @@
     }
 
     function buildViewModel() {
+      var all = holdings.series(ui.date);
+      var years = [];
+      all.forEach(function (p) { var y = p.date.slice(0, 4); if (years.indexOf(y) < 0) years.push(y); });
+      var options = [{ value: 'all', label: 'Tout' }, { value: '3', label: '3 derniers mois' }, { value: '6', label: '6 derniers mois' }, { value: '12', label: '12 derniers mois' }, { value: '24', label: '2 dernières années' }]
+        .concat(years.slice().reverse().map(function (y) { return { value: 'y' + y, label: 'Année ' + y }; }));
+      if (!options.some(function (o) { return o.value === ui.range; })) ui.range = 'all';
+      var chartPoints = { points: C.Tracking.window(all, ui.range), range: ui.range, options: options };
       var s = holdings.summary(ui.date, true);   // seulement les placements affichés
       /* Le choix « Placements affichés » (menu de l'évolution) vaut aussi pour les cartes, la répartition et l'historique. */
       var visible = {};
@@ -105,7 +113,7 @@
             confirm: ui.confirmId === x.holding.id, linked: ui.confirmId === x.holding.id ? linkedItems(x.holding.id).length : 0
           };
         }),
-        points: holdings.series(ui.date),
+        points: chartPoints.points, range: chartPoints.range, rangeOptions: chartPoints.options,
         filter: { holdings: holdings.holdings().filter(function (x) { return visible[x.id]; }), selected: ui.filter },
         rows: rows.map(function (e) {
           var item = e.ledgerItemId ? ledger.item(e.ledgerItemId) : null;
@@ -255,6 +263,7 @@
         render();
       },
 
+      onRange: function (r) { ui.range = r; render(); },
       onFilter: function (id) { ui.filter = id; render(); },
 
       /* Corriger le montant réellement prélevé du compte (ou crédité) pour une ligne déjà enregistrée.

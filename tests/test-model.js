@@ -324,6 +324,14 @@ dl.addItem({ type: 'expense', date: '2026-12-10', amount: 12000, accountId: da.i
 dl.addItem({ type: 'transfer', date: '2026-12-11', amount: 20000, accountId: da.id, toAccountId: db.id, label: 'virement' });
 dl.addItem({ type: 'expense', date: '2025-06-01', amount: 5000, accountId: da.id, category: 'Santé', label: 'vieux' });
 
+/* Période du graphique des placements */
+(function () {
+  var pts = []; for (var i = 0; i < 30; i++) { var m = i + 10; pts.push({ date: (2024 + Math.floor(m / 12)) + '-' + ('0' + (m % 12 + 1)).slice(-2) + '-28', value: i, invested: i }); }   // nov. 2024 → déc. 2026 et jan. 2027
+  ok(C.Tracking.window(pts, 'all').length === 30 && C.Tracking.window(pts, '6').length === 6 && C.Tracking.window(pts, '6')[5] === pts[29], 'graphique : les 6 derniers mois');
+  ok(C.Tracking.window(pts, '24').length === 24 && C.Tracking.window(pts, '99').length === 30, 'graphique : 2 ans, ou tout si la période dépasse');
+  ok(C.Tracking.window(pts, 'y2025').length === 12 && C.Tracking.window(pts, 'y2027').length === 4 && C.Tracking.window(pts, 'y2020').length === 0, 'graphique : une année donnée');
+})();
+
 /* Projets d'épargne */
 (function () {
   var Gs = new C.Goals(C.Storage.memory(), new Date(2026, 11, 20));

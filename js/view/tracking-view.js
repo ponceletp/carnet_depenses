@@ -72,6 +72,7 @@
       $('t-filter').addEventListener('change', function () { h.onFilter(this.value); });
       $('t-toast-undo').addEventListener('click', function () { h.onUndo(); });
       $('t-real').addEventListener('change', function () { h.onToggleReal(this.checked); });
+      $('t-range').addEventListener('change', function () { h.onRange(this.value); });
       $('t-avg-months').addEventListener('change', function () { h.onAvgMonths(+this.value); });
       /* La liste déroulante du graphique se ferme au clic ailleurs ou avec Échap. */
       document.addEventListener('click', function (ev) { var d = $('t-pick'); if (d.open && ev.composedPath().indexOf(d) < 0) d.open = false; });   // composedPath : le menu a pu être redessiné pendant le clic
@@ -147,6 +148,7 @@
       D.setOptions($('t-holding-kind'), kindOptions(vm.kinds), $('t-holding-kind').value);
       $('t-real').checked = vm.real;
       $('t-legend-invested').textContent = vm.real ? 'Coût réel (versé net + frais)' : 'Montant versé (moins les retraits)';
+      D.setOptions($('t-range'), vm.rangeOptions, vm.range);
       renderChart(vm.points, vm.chartHiddenNames.length > 0, vm.real);
       renderPick(vm.pick);
       renderCards(vm.cards, vm.kinds, vm.real, vm.hasHoldings);

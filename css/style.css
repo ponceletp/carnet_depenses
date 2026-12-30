@@ -476,3 +476,4 @@ li.group .what .cat { font-size: 0.8rem; color: var(--muted); }
 .g-rhythm-v { font-weight: 600; font-size: 1.05rem; margin-top: 4px; }
 .g-rhythm-v.neg { color: var(--crit); }
 .g-rhythm .msg.warn { color: var(--warn); font-size: 0.82rem; }
+.t-range { max-width: 260px; margin-bottom: 8px; }

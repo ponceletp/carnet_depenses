@@ -200,7 +200,16 @@
     return points;
   }
 
+  /* Garde seulement une partie des points mensuels : 'all', un nombre de mois ('3', '6', '12', '24' : les derniers) ou une année ('y2025'). */
+  function window(points, range) {
+    var r = String(range || 'all');
+    if (/^y\d{4}$/.test(r)) return points.filter(function (p) { return p.date.slice(0, 4) === r.slice(1); });
+    var n = parseInt(r, 10);
+    return n > 0 ? points.slice(-n) : points.slice();
+  }
+
   C.Tracking = {
+    window: window,
     TYPES: TYPES, MIN_DAYS_FOR_ANNUAL: MIN_DAYS_FOR_ANNUAL,
     position: position, shareInfo: shareInfo, xirr: xirr, annualized: annualized, series: series, daysBetween: daysBetween
   };

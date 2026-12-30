@@ -188,3 +188,5 @@ Dans le tableau de bord, le cadre « Projets d'épargne » permet de réserver u
 Un projet peut aussi recevoir tout l'argent libre (bouton « Tout l'argent libre » dans « + Verser »), et l'argent d'un projet peut être déplacé vers un autre (« ⇄ Transférer » : un retrait d'un côté, un versement de l'autre, total inchangé).
 
 Le cadre calcule aussi **ce qui reste chaque mois** sur les comptes (revenus − dépenses, moyenne sur les 3, 6 ou 12 derniers mois complets) et en déduit, pour chaque projet avec objectif, le mois d'arrivée estimé. Les projets se remplissent dans l'ordre de la liste : d'abord avec l'argent libre des comptes, puis avec ce surplus mensuel. L'estimation est comparée à la date cible.
+
+Dans Placements → « Évolution », la liste « Période affichée » limite le graphique aux 3, 6, 12 derniers mois, aux 2 dernières années, ou à une année précise (les années présentes dans vos données) ; « Tout » montre l'ensemble. C'est un simple filtre d'affichage : les chiffres du résumé ne changent pas.
