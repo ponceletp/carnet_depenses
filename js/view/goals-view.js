@@ -12,7 +12,7 @@
 
   function GoalsView() {
     var h = {};
-    var ui = { move: null, history: {}, edit: null, confirm: null, add: false, last: null };   // move : { id, sign }
+    var ui = { move: null, transfer: null, history: {}, edit: null, confirm: null, add: false, last: null };   // move : { id, sign }
 
     function bind(handlers) {
       h = handlers;
@@ -60,6 +60,8 @@
       var f = el('form', 'newacc g-form g-move'); f.noValidate = true;
       var amt = input('text', 'g-m-amount', '', 'ex. 100', 'num'); amt.inputMode = 'decimal';
       f.appendChild(field(sign > 0 ? 'Montant à verser (€)' : 'Montant à retirer (€)', amt));
+      var free = ui.last ? ui.last.summary.free : 0;
+      if (sign > 0 && free > 0) f.appendChild(btn('Tout l\'argent libre (' + F.cents(free) + ')', 'ghost small', function () { amt.value = euros(free); }));
       f.appendChild(field('Date', input('date', 'g-m-date', today)));
       var note = input('text', 'g-m-note', '', 'facultatif'); note.maxLength = 80;
       f.appendChild(field('Note', note));
@@ -69,6 +71,20 @@
         ev.preventDefault();
         h.onAddMove(g.id, sign, amt.value, $('g-m-date').value, note.value);
       });
+      return f;
+    }
+
+    function transferForm(g, today, others) {
+      var f = el('form', 'newacc g-form g-move'); f.noValidate = true;
+      var dest = el('select'); dest.id = 'g-t-dest';
+      D.setOptions(dest, others.map(function (o) { return { value: o.id, label: o.name }; }), others[0].id);
+      f.appendChild(field('Vers le projet', dest));
+      var amt = input('text', 'g-t-amount', euros(g.saved), '', 'num'); amt.inputMode = 'decimal';
+      f.appendChild(field('Montant à transférer (€)', amt));
+      f.appendChild(field('Date', input('date', 'g-t-date', today)));
+      f.appendChild(el('button', 'btn', 'Transférer')).type = 'submit';
+      f.appendChild(btn('Annuler', 'ghost', function () { ui.transfer = null; h.onClearError(); redraw(); }));
+      f.addEventListener('submit', function (ev) { ev.preventDefault(); h.onTransfer(g.id, dest.value, amt.value, $('g-t-date').value); });
       return f;
     }
 
@@ -96,8 +112,10 @@
         li.appendChild(el('div', 'msg' + (g.late ? ' over' : ''), line));
       }
       var acts = el('div', 'goal-acts');
-      acts.appendChild(btn('+ Verser', 'small', function () { ui.move = { id: g.id, sign: 1 }; h.onClearError(); redraw(); var a = $('g-m-amount'); if (a) a.focus(); }));
-      acts.appendChild(btn('− Retirer', 'ghost small', function () { ui.move = { id: g.id, sign: -1 }; h.onClearError(); redraw(); var a = $('g-m-amount'); if (a) a.focus(); }));
+      acts.appendChild(btn('+ Verser', 'small', function () { ui.move = { id: g.id, sign: 1 }; ui.transfer = null; h.onClearError(); redraw(); var a = $('g-m-amount'); if (a) a.focus(); }));
+      acts.appendChild(btn('− Retirer', 'ghost small', function () { ui.move = { id: g.id, sign: -1 }; ui.transfer = null; h.onClearError(); redraw(); var a = $('g-m-amount'); if (a) a.focus(); }));
+      var others = ui.last.summary.goals.filter(function (o) { return o.id !== g.id; });
+      if (g.saved > 0 && others.length) acts.appendChild(btn('⇄ Transférer', 'ghost small', function () { ui.transfer = g.id; ui.move = null; h.onClearError(); redraw(); }));
       acts.appendChild(btn('Historique (' + g.moves.length + ')', 'ghost small', function () { ui.history[g.id] = !ui.history[g.id]; redraw(); }));
       acts.appendChild(btn('✎', 'ghost small', function () { ui.edit = g.id; ui.add = false; ui.move = null; h.onClearError(); redraw(); }, 'Modifier le projet ' + g.name));
       var del = ui.confirm === g.id
@@ -106,6 +124,7 @@
       acts.appendChild(del);
       li.appendChild(acts);
       if (ui.edit === g.id) li.appendChild(goalForm(g, today));
+      if (ui.transfer === g.id && g.saved > 0 && others.length) li.appendChild(transferForm(g, today, others));
       if (ui.move && ui.move.id === g.id) li.appendChild(moveForm(g, ui.move.sign, today));
       if (ui.history[g.id]) {
         var ul = el('ul', 'goal-moves');
@@ -146,7 +165,7 @@
     }
 
     /* Après un enregistrement réussi : on referme les formulaires. */
-    function closeForms() { ui.add = false; ui.edit = null; ui.move = null; ui.confirm = null; }
+    function closeForms() { ui.add = false; ui.edit = null; ui.move = null; ui.transfer = null; ui.confirm = null; }
 
     return { bind: bind, render: render, closeForms: closeForms };
   }

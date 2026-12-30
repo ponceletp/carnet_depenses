@@ -184,3 +184,5 @@ Dans le tableau de bord, le cadre « Projets d'épargne » permet de réserver u
 
 - Modèle : `js/model/goals.js` (stockage `carnet-projets-epargne-v1`, inclus dans la sauvegarde et la synchronisation).
 - Vue : `js/view/goals-view.js` · Contrôleur : `js/controller/goals-controller.js`.
+
+Un projet peut aussi recevoir tout l'argent libre (bouton « Tout l'argent libre » dans « + Verser »), et l'argent d'un projet peut être déplacé vers un autre (« ⇄ Transférer » : un retrait d'un côté, un versement de l'autre, total inchangé).

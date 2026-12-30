@@ -17,6 +17,7 @@
     'goal-negative': 'Impossible : le projet ne contient pas assez d\'argent pour ce retrait.',
     'goal-max': 'Nombre maximum de projets atteint.',
     'move-max': 'Nombre maximum de mouvements atteint.',
+    'same-goal': 'Choisissez un autre projet de destination.',
     'no-goal': 'Projet introuvable.',
     'no-move': 'Mouvement introuvable.'
   };
@@ -59,6 +60,13 @@
           var c = U.parseCents(raw);
           if (c === null) return fail('invalid-amount');
           var res = goals.addMove({ goalId: id, amount: sign * c, date: date, note: note });
+          if (!res.ok) return fail(res.error);
+          ok();
+        },
+        onTransfer: function (fromId, toId, raw, date) {
+          var c = U.parseCents(raw);
+          if (c === null) return fail('invalid-amount');
+          var res = goals.transfer({ fromId: fromId, toId: toId, amount: c, date: date });
           if (!res.ok) return fail(res.error);
           ok();
         },

@@ -96,6 +96,21 @@
       state.moves.push(m); commit();
       return { ok: true, move: copy(m) };
     }
+    /* Déplace de l'argent d'un projet vers un autre : un retrait d'un côté, un versement de l'autre, à la même date. */
+    function transfer(f) {
+      var a = find(f.fromId), b = find(f.toId);
+      if (!a || !b) return { ok: false, error: 'no-goal' };
+      if (a.id === b.id) return { ok: false, error: 'same-goal' };
+      if (!Number.isInteger(f.amount) || f.amount <= 0) return { ok: false, error: 'invalid-amount' };
+      var date = f.date || today();
+      if (!isoOk(date)) return { ok: false, error: 'invalid-date' };
+      if (saved(a.id) < f.amount) return { ok: false, error: 'goal-negative' };
+      if (state.moves.length + 2 > MAX_MOVES) return { ok: false, error: 'move-max' };
+      state.moves.push({ id: U.uid(), goalId: a.id, date: date, amount: -f.amount, note: 'Transfert vers ' + b.name });
+      state.moves.push({ id: U.uid(), goalId: b.id, date: date, amount: f.amount, note: 'Transfert depuis ' + a.name });
+      commit();
+      return { ok: true };
+    }
     function removeMove(id) {
       var m = state.moves.filter(function (x) { return x.id === id; })[0];
       if (!m) return { ok: false, error: 'no-move' };
@@ -134,7 +149,7 @@
     }
 
     return { onChange: bus.on, today: today, goals: function () { return state.goals.map(copy); }, goal: function (id) { var g = find(id); return g ? copy(g) : null; },
-      saved: saved, addGoal: addGoal, updateGoal: updateGoal, removeGoal: removeGoal, undo: undo, addMove: addMove, removeMove: removeMove, summary: summary };
+      saved: saved, addGoal: addGoal, updateGoal: updateGoal, removeGoal: removeGoal, undo: undo, addMove: addMove, transfer: transfer, removeMove: removeMove, summary: summary };
   }
 
   C.Goals = Goals;

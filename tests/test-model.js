@@ -342,6 +342,9 @@ dl.addItem({ type: 'expense', date: '2025-06-01', amount: 5000, accountId: da.id
   ok(Gs.summary(100000).over && Gs.summary(100000).free === -60000, 'projet : trop réparti par rapport aux comptes');
   var late = new C.Goals(C.Storage.memory(), new Date(2027, 8, 1)); var lg = late.addGoal({ name: 'A', target: 1000, date: '2027-06-15' }).goal;
   ok(late.summary(0).goals[0].late === true && late.summary(0).goals[0].perMonth === null, 'projet : date cible dépassée signalée');
+  var tr = Gs.transfer({ fromId: va.id, toId: tv.id, amount: 10000, date: '2026-12-21' });
+  ok(tr.ok && Gs.saved(va.id) === 20000 && Gs.saved(tv.id) === 140000 && Gs.summary(500000).allocated === 160000, 'projet : transfert d\'un projet à un autre (total inchangé)');
+  ok(Gs.transfer({ fromId: va.id, toId: tv.id, amount: 20001 }).error === 'goal-negative' && Gs.transfer({ fromId: va.id, toId: va.id, amount: 1 }).error === 'same-goal' && Gs.transfer({ fromId: va.id, toId: tv.id, amount: 0 }).error === 'invalid-amount', 'projet : transfert refusé si trop, identique ou nul');
   var st = C.Storage.memory(); var G2 = new C.Goals(st, new Date(2026, 11, 20)); var g2 = G2.addGoal({ name: 'Voiture', target: 100000 }).goal; var mv = G2.addMove({ goalId: g2.id, amount: 5000 }).move;
   ok(new C.Goals(st, new Date(2026, 11, 20)).saved(g2.id) === 5000, 'projet : conservé au rechargement');
   ok(G2.removeMove(mv.id).ok && G2.saved(g2.id) === 0, 'projet : annuler un versement');
