@@ -103,6 +103,10 @@
         var txt = g.done ? 'Objectif atteint ✓ (' + pct + ' %)' : 'Reste ' + F.cents(g.remaining) + ' (' + pct + ' %)';
         li.appendChild(el('div', 'msg', txt));
       }
+      if (ui.last.surplus.value !== null && !g.done) {
+        var av = ui.last.surplus;
+        li.appendChild(el('div', 'msg', 'Il vous reste en moyenne ' + F.signedCents(av.value) + ' par mois sur vos comptes (sur ' + av.months + ' mois)'));
+      }
       if (!g.done && g.target) {
         var eta = null, cl = 'msg';
         if (g.covered) eta = 'Déjà couvert par l\'argent libre de vos comptes ✓';
