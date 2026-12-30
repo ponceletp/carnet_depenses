@@ -10,7 +10,7 @@
  * Si vous ajoutez un fichier à l'application (un script, une image…), ajoutez-le aussi à la liste ASSETS :
  * « npm test » vous préviendra si la liste et index.html ne correspondent plus.
  */
-var CACHE = 'carnet-v6';
+var CACHE = 'carnet-v7';
 var ASSETS = [
   './',
   'index.html',
@@ -32,6 +32,7 @@ var ASSETS = [
   'js/model/holdings.js',
   'js/model/recurring.js',
   'js/model/budgets.js',
+  'js/model/goals.js',
   'js/model/dashboard.js',
   'js/model/accountreport.js',
   'js/model/csvimport.js',
@@ -44,6 +45,7 @@ var ASSETS = [
   'js/view/budget-view.js',
   'js/view/recurring-view.js',
   'js/view/dashboard-view.js',
+  'js/view/goals-view.js',
   'js/view/account-view.js',
   'js/view/import-view.js',
   'js/view/simulation-view.js',
@@ -54,6 +56,7 @@ var ASSETS = [
   'js/controller/budget-controller.js',
   'js/controller/recurring-controller.js',
   'js/controller/dashboard-controller.js',
+  'js/controller/goals-controller.js',
   'js/controller/account-controller.js',
   'js/controller/import-controller.js',
   'js/controller/simulation-controller.js',

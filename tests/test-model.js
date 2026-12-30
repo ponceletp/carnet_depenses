@@ -4,7 +4,7 @@ var root = path.join(__dirname, '..', 'js') + path.sep;
 var webcrypto = require('crypto').webcrypto;
 var ctx = vm.createContext({ crypto: webcrypto, TextEncoder: TextEncoder, TextDecoder: TextDecoder, Uint8Array: Uint8Array, btoa: btoa, atob: atob, Promise: Promise, setTimeout: setTimeout, console: console, Intl: Intl, Date: Date, Math: Math, JSON: JSON, Object: Object, Array: Array, Number: Number, String: String, isFinite: isFinite, parseFloat: parseFloat, Error: Error });
 ctx.globalThis = ctx;
-['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/accountreport.js', 'model/csvimport.js', 'model/appearance.js', 'model/receipts.js', 'model/search.js', 'model/reminder.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js'].forEach(function (f) {
+['util.js', 'model/storage.js', 'model/ledger.js', 'model/loan.js', 'model/simulation.js', 'model/invest.js', 'model/portfolio.js', 'model/tracking.js', 'model/holdings.js', 'model/recurring.js', 'model/budgets.js', 'model/dashboard.js', 'model/accountreport.js', 'model/goals.js', 'model/csvimport.js', 'model/appearance.js', 'model/receipts.js', 'model/search.js', 'model/reminder.js', 'model/backup.js', 'model/vault.js', 'model/cloud.js', 'model/sync.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(root + f, 'utf8'), ctx, { filename: f });
 });
 var C = ctx.Carnet;
@@ -323,6 +323,33 @@ dl.addItem({ type: 'expense', date: '2026-12-02', amount: 35000, accountId: da.i
 dl.addItem({ type: 'expense', date: '2026-12-10', amount: 12000, accountId: da.id, category: 'Loisirs', label: 'l' });
 dl.addItem({ type: 'transfer', date: '2026-12-11', amount: 20000, accountId: da.id, toAccountId: db.id, label: 'virement' });
 dl.addItem({ type: 'expense', date: '2025-06-01', amount: 5000, accountId: da.id, category: 'Santé', label: 'vieux' });
+
+/* Projets d'épargne */
+(function () {
+  var Gs = new C.Goals(C.Storage.memory(), new Date(2026, 11, 20));
+  var tv = Gs.addGoal({ name: ' Travaux ', target: 600000, date: '2027-06-15' }).goal;
+  ok(tv.name === 'Travaux' && Gs.addGoal({ name: 'travaux' }).error === 'name-duplicate' && Gs.addGoal({ name: ' ' }).error === 'name-empty', 'projet : nom nettoyé, unique et obligatoire');
+  var va = Gs.addGoal({ name: 'Vacances' }).goal;
+  ok(Gs.addMove({ goalId: tv.id, amount: 150000 }).ok && Gs.addMove({ goalId: tv.id, amount: -20000, date: '2026-12-10' }).ok && Gs.saved(tv.id) === 130000, 'projet : versements et retraits');
+  ok(Gs.addMove({ goalId: tv.id, amount: -130001 }).error === 'goal-negative' && Gs.addMove({ goalId: tv.id, amount: 0 }).error === 'invalid-amount' && Gs.addMove({ goalId: 'x', amount: 1 }).error === 'no-goal', 'projet : on ne retire pas plus que le projet ne contient');
+  Gs.addMove({ goalId: va.id, amount: 30000 });
+  var sm = Gs.summary(500000);
+  var d = sm.goals[0];
+  ok(sm.allocated === 160000 && sm.free === 340000 && !sm.over, 'projet : réparti et libre');
+  ok(d.remaining === 470000 && Math.round(d.progress * 100) === 22 && !d.done, 'projet : reste à atteindre et avancement');
+  ok(d.monthsLeft === 7 && d.perMonth === Math.ceil(470000 / 7), 'projet : à mettre de côté par mois (de décembre 2026 à juin 2027 compris)');
+  ok(sm.goals[1].progress === null && sm.goals[1].perMonth === null, 'projet sans objectif : ni barre ni mensualité');
+  ok(Gs.summary(100000).over && Gs.summary(100000).free === -60000, 'projet : trop réparti par rapport aux comptes');
+  var late = new C.Goals(C.Storage.memory(), new Date(2027, 8, 1)); var lg = late.addGoal({ name: 'A', target: 1000, date: '2027-06-15' }).goal;
+  ok(late.summary(0).goals[0].late === true && late.summary(0).goals[0].perMonth === null, 'projet : date cible dépassée signalée');
+  var st = C.Storage.memory(); var G2 = new C.Goals(st, new Date(2026, 11, 20)); var g2 = G2.addGoal({ name: 'Voiture', target: 100000 }).goal; var mv = G2.addMove({ goalId: g2.id, amount: 5000 }).move;
+  ok(new C.Goals(st, new Date(2026, 11, 20)).saved(g2.id) === 5000, 'projet : conservé au rechargement');
+  ok(G2.removeMove(mv.id).ok && G2.saved(g2.id) === 0, 'projet : annuler un versement');
+  G2.addMove({ goalId: g2.id, amount: 5000 });
+  var rc = G2.removeGoal(g2.id);
+  ok(G2.goals().length === 0 && G2.undo(rc) && G2.saved(g2.id) === 5000, 'projet : suppression annulable');
+  ok(new C.Goals(C.Storage.memory({ goals: [{ id: 'a', name: 'X', target: -5 }, { name: 'sans id' }], moves: [{ id: 'm', goalId: 'zz', date: '2026-01-01', amount: 5 }] })).goals().length === 1, 'projet : données abîmées nettoyées');
+})();
 
 /* Groupes de dépenses */
 (function () {

@@ -448,3 +448,26 @@ li.group .group-rename { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10
 li.group .group-rename input { flex: 1 1 160px; min-width: 0; }
 li.group .group-rename .err { flex-basis: 100%; margin: 0; }
 li.group .what .cat { font-size: 0.8rem; color: var(--muted); }
+
+/* Projets d'épargne (tableau de bord) */
+.g-summary { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 8px 0 12px; }
+.g-sum .k { font-size: 0.8rem; color: var(--muted); }
+.g-sum .v { font-weight: 600; font-size: 1.05rem; }
+.g-sum .v.neg { color: var(--crit); }
+.goals { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.goals li.goal { display: block; padding-bottom: 14px; border-bottom: 1px solid var(--surface-2); }
+.goals li.goal:last-child { border-bottom: 0; padding-bottom: 0; }
+.goal-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.goal-head .nm { flex: 1 1 120px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.goals .meter { margin-top: 6px; }
+.goals .msg { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+.goals .msg.over { color: var(--crit); font-weight: 600; }
+.goal-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.btn.danger { color: var(--crit); }
+.g-form { margin-top: 10px; flex-wrap: wrap; }
+.g-form .field { flex: 1 1 140px; min-width: 0; }
+.goal-moves { margin: 8px 0 0; padding: 0; list-style: none; font-size: 0.85rem; }
+.goal-moves li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.goal-moves .dt { color: var(--muted); white-space: nowrap; }
+.goal-moves .nt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#g-add { flex: none; }

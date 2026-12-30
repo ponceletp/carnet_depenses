@@ -177,3 +177,10 @@ Dans « Mes comptes », un clic sur le nom d'un compte ouvre son récapitulatif 
 Une opération peut être marquée « à vérifier » (une erreur, un document manquant…) : case dans le formulaire ou drapeau ⚑ sur la ligne. Elle prend une teinte discrète et une étiquette ; le bouton « ⚑ À vérifier (N) » sous la recherche (ou la recherche `!` ou `vérifier`) les retrouve dans tous les mois. Le marquage voyage avec l'opération (sauvegarde, synchronisation).
 
 Même chose dans « Placements » : une ligne de l'historique (versement, retrait, relevé de valeur) peut être marquée « à vérifier » (case dans le formulaire ou drapeau ⚑ sur la ligne) ; un compteur apparaît dans le titre « Historique ». Pas de recherche dans cet onglet.
+
+## Projets d'épargne (tableau de bord)
+
+Dans le tableau de bord, le cadre « Projets d'épargne » permet de réserver une part de l'argent des **comptes** (placements exclus) à des projets : un projet a un nom, un objectif et une date cible facultatifs, et un historique de versements / retraits saisis à la main. C'est un partage virtuel : aucune opération n'est créée sur les comptes. Chaque projet affiche le montant mis de côté, la barre d'avancement, le reste à atteindre et, avec une date cible, le montant à mettre de côté par mois. Le cadre indique aussi ce qui est « libre » (comptes − projets) et prévient si l'on a réparti plus que le solde des comptes.
+
+- Modèle : `js/model/goals.js` (stockage `carnet-projets-epargne-v1`, inclus dans la sauvegarde et la synchronisation).
+- Vue : `js/view/goals-view.js` · Contrôleur : `js/controller/goals-controller.js`.

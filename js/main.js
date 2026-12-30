@@ -20,7 +20,8 @@
     holdings: C.Storage.local('carnet-suivi-placements-v1'),
     shared: C.Storage.local('carnet-entre-nous-v1'),   // ancien onglet « Entre nous » (retiré) : ses données sont seulement conservées telles quelles dans la sauvegarde et la synchronisation
     recurring: C.Storage.local('carnet-recurrentes-v1'),
-    budgets: C.Storage.local('carnet-budgets-categories-v1')
+    budgets: C.Storage.local('carnet-budgets-categories-v1'),
+    goals: C.Storage.local('carnet-projets-epargne-v1')
   };
   var ledger = new C.Ledger(stores.ledger);
   var simulation = new C.Simulation(stores.simulation);
@@ -28,6 +29,7 @@
   var holdings = new C.Holdings(stores.holdings);
   var recurring = new C.Recurring(stores.recurring);
   var budgets = new C.Budgets(stores.budgets);
+  var goals = new C.Goals(stores.goals);
   var syncState = C.Storage.local('carnet-synchro-v1');      // réglages de synchronisation : SUR CET APPAREIL seulement, jamais dans la sauvegarde
   var appearance = new C.Appearance(C.Storage.local('carnet-apparence-v1'));   // look choisi : SUR CET APPAREIL seulement, jamais dans la sauvegarde
   var receipts = new C.Receipts(C.Storage.blobs('carnet-tickets'));   // photos de tickets : SUR CET APPAREIL seulement (ni sauvegarde ni synchro)
@@ -55,12 +57,15 @@
   var investController = new C.InvestController(portfolio, investView, holdings);
   var trackingController = new C.TrackingController(holdings, ledger, trackingView);   // relie placements réels ET comptes
   var sync = new C.Sync(syncState, backup, C.Vault, undefined, undefined, C.Storage.session('carnet-synchro-phrase'));
-  var syncController = new C.SyncController(sync, syncView, [ledger, simulation, portfolio, holdings, recurring, budgets]);   // envoie tout changement
+  var syncController = new C.SyncController(sync, syncView, [ledger, simulation, portfolio, holdings, recurring, budgets, goals]);   // envoie tout changement
 
   var recurringController = new C.RecurringController(recurring, ledger, holdings, recurringView, function () { return sync.ready(); });   // ajoute à leur date les opérations récurrentes
 
   var dashboard = new C.Dashboard(ledger, holdings, budgets);
   var dashboardController = new C.DashboardController(dashboard, budgets, ledger, holdings, dashboardView, function () { tabs.show('dash'); });   // chiffres et budgets par catégorie
+
+  var goalsView = new C.GoalsView();
+  var goalsController = new C.GoalsController(goals, ledger, goalsView);   // projets d'épargne (argent des comptes réservé)
 
   var accountController = new C.AccountController(accountReport, ledger, accountView);   // récapitulatif d'un compte (clic sur son nom)
   var importController = new C.ImportController(ledger, importView);   // relevés de banque (CSV) → opérations
@@ -74,6 +79,7 @@
   trackingController.start();
   syncController.start();
   dashboardController.start();
+  goalsController.start();
   accountController.start();
   importController.start();
   recurringController.start();      // en dernier : tout est prêt, et la synchronisation voit les opérations ajoutées

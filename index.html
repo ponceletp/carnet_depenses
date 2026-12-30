@@ -345,6 +345,20 @@
       </div>
     </section>
 
+    <section class="panel" aria-label="Projets d'épargne" id="d-goals-panel">
+      <div class="panel-head">
+        <h2>Projets d'épargne</h2>
+        <button class="btn small" id="g-add" type="button">+ Nouveau projet</button>
+      </div>
+      <p class="note">Réservez une part de l'argent de vos <strong>comptes</strong> à un projet. C'est un simple partage : rien ne bouge sur vos comptes. Les placements ne sont pas comptés.</p>
+      <div class="g-summary" id="g-summary"></div>
+      <p class="err" id="g-warn" hidden></p>
+      <ul class="goals" id="g-list"></ul>
+      <div id="g-form-box"></div>
+      <p class="err" id="g-err" role="alert"></p>
+    </section>
+
+
     <section class="panel" aria-label="Vue annuelle">
       <div class="panel-head">
         <h2>Vue annuelle</h2>
@@ -759,6 +773,7 @@
 <script src="js/model/holdings.js"></script>
 <script src="js/model/recurring.js"></script>
 <script src="js/model/budgets.js"></script>
+<script src="js/model/goals.js"></script>
 <script src="js/model/dashboard.js"></script>
 <script src="js/model/accountreport.js"></script>
 <script src="js/model/csvimport.js"></script>
@@ -776,6 +791,7 @@
 <script src="js/view/budget-view.js"></script>
 <script src="js/view/recurring-view.js"></script>
 <script src="js/view/dashboard-view.js"></script>
+<script src="js/view/goals-view.js"></script>
 <script src="js/view/account-view.js"></script>
 <script src="js/view/import-view.js"></script>
 <script src="js/view/simulation-view.js"></script>
@@ -788,6 +804,7 @@
 <script src="js/controller/budget-controller.js"></script>
 <script src="js/controller/recurring-controller.js"></script>
 <script src="js/controller/dashboard-controller.js"></script>
+<script src="js/controller/goals-controller.js"></script>
 <script src="js/controller/account-controller.js"></script>
 <script src="js/controller/import-controller.js"></script>
 <script src="js/controller/simulation-controller.js"></script>
