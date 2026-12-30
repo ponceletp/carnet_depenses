@@ -462,7 +462,6 @@ li.group .what .cat { font-size: 0.8rem; color: var(--muted); }
 .goals .meter { margin-top: 6px; }
 .goals .msg { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
 .goals .msg.over { color: var(--crit); font-weight: 600; }
-.goals .msg.warn { color: var(--warn); }
 .goal-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .btn.danger { color: var(--crit); }
 .g-form { margin-top: 10px; flex-wrap: wrap; }
@@ -472,3 +471,8 @@ li.group .what .cat { font-size: 0.8rem; color: var(--muted); }
 .goal-moves .dt { color: var(--muted); white-space: nowrap; }
 .goal-moves .nt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #g-add { flex: none; }
+.g-rhythm { margin: 0 0 12px; font-size: 0.88rem; }
+.g-rhythm select { margin: 0 4px; min-width: 5.5em; }
+.g-rhythm-v { font-weight: 600; font-size: 1.05rem; margin-top: 4px; }
+.g-rhythm-v.neg { color: var(--crit); }
+.g-rhythm .msg.warn { color: var(--warn); font-size: 0.82rem; }

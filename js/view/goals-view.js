@@ -103,6 +103,16 @@
         var txt = g.done ? 'Objectif atteint ✓ (' + pct + ' %)' : 'Reste ' + F.cents(g.remaining) + ' (' + pct + ' %)';
         li.appendChild(el('div', 'msg', txt));
       }
+      if (!g.done && g.target) {
+        var eta = null, cl = 'msg';
+        if (g.covered) eta = 'Déjà couvert par l\'argent libre de vos comptes ✓';
+        else if (g.etaMonth) {
+          eta = 'À ce rythme : objectif atteint vers ' + F.month(g.etaMonth);
+          if (g.onTrack === true) eta += ' ✓ dans les temps';
+          else if (g.onTrack === false) { eta += ' · après la date cible'; cl += ' warn'; }
+        }
+        if (eta) li.appendChild(el('div', cl, eta));
+      }
       if (g.date) {
         var line;
         if (g.done) line = 'Date cible : ' + F.date(g.date);
@@ -110,17 +120,6 @@
         else if (g.perMonth !== null) line = 'Date cible : ' + F.date(g.date) + ' · à mettre de côté : ' + F.cents(g.perMonth) + ' par mois (' + g.monthsLeft + ' mois)';
         else line = 'Date cible : ' + F.date(g.date);
         li.appendChild(el('div', 'msg' + (g.late ? ' over' : ''), line));
-      }
-      if (g.avgMonthly !== null) {
-        var rhythm = 'Rythme réel : ' + F.cents(g.avgMonthly) + ' par mois en moyenne (sur ' + g.avgMonths + ' mois)';
-        var cls = 'msg';
-        if (g.done) { /* objectif atteint : pas d'estimation */ }
-        else if (g.etaMonth) {
-          rhythm += ' → objectif atteint vers ' + F.month(g.etaMonth);
-          if (g.onTrack === true) rhythm += ' ✓ dans les temps';
-          else if (g.onTrack === false) { rhythm += ' · après la date cible'; cls += ' warn'; }
-        } else if (g.target && g.avgMonthly <= 0) { rhythm += ' → objectif hors d\'atteinte à ce rythme'; cls += ' warn'; }
-        li.appendChild(el('div', cls, rhythm));
       }
       var acts = el('div', 'goal-acts');
       acts.appendChild(btn('+ Verser', 'small', function () { ui.move = { id: g.id, sign: 1 }; ui.transfer = null; h.onClearError(); redraw(); var a = $('g-m-amount'); if (a) a.focus(); }));
@@ -163,6 +162,15 @@
         d.appendChild(el('div', 'k', p[0])); d.appendChild(el('div', 'v num ' + p[2], p[1]));
         sum.appendChild(d);
       });
+      var rb = $('g-rhythm'); rb.textContent = '';
+      var sel = el('select'); sel.id = 'g-avg'; sel.setAttribute('aria-label', 'Période de la moyenne');
+      D.setOptions(sel, [3, 6, 12].map(function (n) { return { value: String(n), label: n + ' mois' }; }), String(vm.avgMonths));
+      sel.addEventListener('change', function () { h.onAvgMonths(+sel.value); });
+      var lab = el('label', 'inline'); lab.appendChild(el('span', '', 'Ce qui reste chaque mois sur vos comptes (revenus − dépenses), moyenne sur les ')); lab.appendChild(sel); lab.appendChild(el('span', '', ' derniers'));
+      rb.appendChild(lab);
+      var sv = vm.surplus.value;
+      rb.appendChild(el('div', 'g-rhythm-v num ' + (sv !== null && sv < 0 ? 'neg' : ''), sv === null ? 'Pas encore assez d\'opérations.' : F.signedCents(sv) + ' par mois' + (vm.surplus.months < vm.avgMonths ? ' (calculé sur ' + vm.surplus.months + ' mois seulement)' : '')));
+      if (sv !== null && sv <= 0) rb.appendChild(el('div', 'msg warn', 'Vous ne mettez rien de côté en moyenne : impossible d\'estimer l\'arrivée des projets.'));
       var warn = $('g-warn');
       warn.hidden = !s.over;
       warn.textContent = s.over ? 'Attention : vous avez réparti ' + F.cents(-s.free) + ' de plus que ce qu\'il y a sur vos comptes.' : '';

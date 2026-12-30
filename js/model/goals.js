@@ -19,8 +19,9 @@
 
   function Goals(storage, now) {
     var bus = U.emitter();
-    var state = { goals: [], moves: [] };
+    var state = { goals: [], moves: [], avgMonths: 6 };
     var raw = storage.read();
+    if (raw && (raw.avgMonths === 3 || raw.avgMonths === 6 || raw.avgMonths === 12)) state.avgMonths = raw.avgMonths;
     if (raw && Array.isArray(raw.goals)) {
       raw.goals.slice(0, MAX_GOALS).forEach(function (g) {
         if (!g || typeof g.id !== 'string' || !cleanName(g.name)) return;
@@ -29,11 +30,11 @@
       (Array.isArray(raw.moves) ? raw.moves : []).slice(0, MAX_MOVES).forEach(function (m) {
         if (!m || typeof m.id !== 'string' || !Number.isInteger(m.amount) || m.amount === 0 || !isoOk(m.date)) return;
         if (!state.goals.some(function (g) { return g.id === m.goalId; })) return;
-        state.moves.push({ id: m.id, goalId: m.goalId, date: m.date, amount: m.amount, note: cleanNote(m.note), noAvg: m.noAvg === true });
+        state.moves.push({ id: m.id, goalId: m.goalId, date: m.date, amount: m.amount, note: cleanNote(m.note) });
       });
     }
     function today() { var d = now || new Date(); return d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()); }
-    function commit() { storage.write({ goals: state.goals, moves: state.moves }); bus.emit(); }
+    function commit() { storage.write({ goals: state.goals, moves: state.moves, avgMonths: state.avgMonths }); bus.emit(); }
     function find(id) { for (var i = 0; i < state.goals.length; i++) if (state.goals[i].id === id) return state.goals[i]; return null; }
     function saved(id) { return state.moves.reduce(function (s, m) { return m.goalId === id ? s + m.amount : s; }, 0); }
 
@@ -92,7 +93,7 @@
       if (!isoOk(date)) return { ok: false, error: 'invalid-date' };
       if (saved(g.id) + f.amount < 0) return { ok: false, error: 'goal-negative' };
       if (state.moves.length >= MAX_MOVES) return { ok: false, error: 'move-max' };
-      var m = { id: U.uid(), goalId: g.id, date: date, amount: f.amount, note: cleanNote(f.note), noAvg: f.noAvg === true };
+      var m = { id: U.uid(), goalId: g.id, date: date, amount: f.amount, note: cleanNote(f.note) };
       state.moves.push(m); commit();
       return { ok: true, move: copy(m) };
     }
@@ -106,8 +107,8 @@
       if (!isoOk(date)) return { ok: false, error: 'invalid-date' };
       if (saved(a.id) < f.amount) return { ok: false, error: 'goal-negative' };
       if (state.moves.length + 2 > MAX_MOVES) return { ok: false, error: 'move-max' };
-      state.moves.push({ id: U.uid(), goalId: a.id, date: date, amount: -f.amount, note: 'Transfert vers ' + b.name, noAvg: true });
-      state.moves.push({ id: U.uid(), goalId: b.id, date: date, amount: f.amount, note: 'Transfert depuis ' + a.name, noAvg: true });
+      state.moves.push({ id: U.uid(), goalId: a.id, date: date, amount: -f.amount, note: 'Transfert vers ' + b.name });
+      state.moves.push({ id: U.uid(), goalId: b.id, date: date, amount: f.amount, note: 'Transfert depuis ' + a.name });
       commit();
       return { ok: true };
     }
@@ -128,24 +129,9 @@
       var d = { id: g.id, name: g.name, target: g.target, date: g.date, saved: s,
         remaining: g.target ? Math.max(0, g.target - s) : 0,
         progress: g.target ? Math.min(1, s / g.target) : null, done: !!g.target && s >= g.target,
-        monthsLeft: null, perMonth: null, late: false, avgMonthly: null, avgMonths: 0, etaMonth: null, onTrack: null,
+        monthsLeft: null, perMonth: null, late: false,
         moves: state.moves.filter(function (m) { return m.goalId === g.id; })
           .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }) };
-      /* Rythme réel : moyenne des mouvements sur les 6 derniers mois (depuis le premier mouvement compté, mois en cours inclus).
-         Le montant de départ et les transferts ne comptent pas : ce n'est pas de l'argent mis de côté. */
-      var counted = d.moves.filter(function (m) { return !m.noAvg; });
-      if (counted.length) {
-        var cur = monthIndex(t), first = Math.min.apply(null, counted.map(function (m) { return monthIndex(m.date); }));
-        var from = Math.max(first, cur - 5);
-        var sum = counted.reduce(function (a, m) { var i = monthIndex(m.date); return i >= from && i <= cur ? a + m.amount : a; }, 0);
-        d.avgMonths = cur - from + 1;
-        d.avgMonthly = Math.round(sum / d.avgMonths);
-        if (g.target && !d.done && d.avgMonthly > 0) {
-          var need = Math.ceil(d.remaining / d.avgMonthly), e = new Date(t.slice(0, 4), +t.slice(5, 7) - 1 + need, 1);
-          d.etaMonth = e.getFullYear() + '-' + U.pad(e.getMonth() + 1);   // mois où l'objectif serait atteint à ce rythme
-          if (g.date) d.onTrack = monthIndex(d.etaMonth + '-01') <= monthIndex(g.date);
-        }
-      }
       if (g.target && g.date && !d.done) {
         if (g.date < t) d.late = true;
         else {
@@ -156,14 +142,32 @@
       return d;
     }
 
-    /* Vue d'ensemble : pool = argent des comptes (centimes). free = ce qui n'est affecté à aucun projet (peut être négatif). */
-    function summary(pool) {
+    /* Vue d'ensemble : pool = argent des comptes (centimes). free = ce qui n'est affecté à aucun projet (peut être négatif).
+       surplus = ce qui reste en moyenne chaque mois sur les comptes (revenus − dépenses), donné par le contrôleur ; null = inconnu.
+       Prévision : les projets avec objectif se remplissent dans l'ordre de la liste, d'abord avec l'argent libre, puis avec ce surplus mensuel.
+       Pour chacun : covered (déjà couvert par l'argent libre), etaMonth (mois d'arrivée estimé), onTrack (avant la date cible ?). */
+    function summary(pool, surplus) {
       var list = state.goals.map(describe);
       var allocated = list.reduce(function (s, g) { return s + g.saved; }, 0);
-      return { goals: list, allocated: allocated, pool: pool, free: pool - allocated, over: allocated > pool };
+      var free = pool - allocated, cum = 0, t = today();
+      list.forEach(function (g) {
+        g.covered = false; g.etaMonth = null; g.onTrack = null;
+        if (!g.target || g.done) return;
+        cum += g.remaining;
+        if (cum <= free) { g.covered = true; g.etaMonth = t.slice(0, 7); }
+        else if (surplus > 0) {
+          var k = Math.ceil((cum - free) / surplus), e = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1 + k, 1);
+          g.etaMonth = e.getFullYear() + '-' + U.pad(e.getMonth() + 1);
+        }
+        if (g.etaMonth && g.date) g.onTrack = monthIndex(g.etaMonth + '-01') <= monthIndex(g.date);
+      });
+      return { goals: list, allocated: allocated, pool: pool, free: free, over: allocated > pool, surplus: surplus === undefined ? null : surplus };
     }
 
-    return { onChange: bus.on, today: today, goals: function () { return state.goals.map(copy); }, goal: function (id) { var g = find(id); return g ? copy(g) : null; },
+    function avgMonths() { return state.avgMonths; }
+    function setAvgMonths(n) { if (n !== 3 && n !== 6 && n !== 12) return; state.avgMonths = n; commit(); }
+
+    return { avgMonths: avgMonths, setAvgMonths: setAvgMonths, onChange: bus.on, today: today, goals: function () { return state.goals.map(copy); }, goal: function (id) { var g = find(id); return g ? copy(g) : null; },
       saved: saved, addGoal: addGoal, updateGoal: updateGoal, removeGoal: removeGoal, undo: undo, addMove: addMove, transfer: transfer, removeMove: removeMove, summary: summary };
   }
 

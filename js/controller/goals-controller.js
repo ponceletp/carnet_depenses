@@ -26,7 +26,23 @@
     var error = '';
 
     function pool() { return ledger.accounts().reduce(function (s, a) { return s + ledger.balance(a.id); }, 0); }
-    function render() { view.render({ summary: goals.summary(pool()), today: goals.today(), error: error }); }
+    /* Ce qui reste en moyenne chaque mois sur les comptes (revenus − dépenses), sur les derniers mois COMPLETS
+       (le mois en cours seulement s'il n'y en a pas encore), en ignorant les mois d'avant la première opération. */
+    function surplus() {
+      var items = ledger.items();
+      if (!items.length) return { value: null, months: 0 };
+      var cur = goals.today().slice(0, 7);
+      var first = items.reduce(function (m, x) { return x.date < m ? x.date : m; }, items[0].date).slice(0, 7);
+      var months = [], n = goals.avgMonths();
+      for (var i = 1; i <= n; i++) { var m = U.shiftMonth(cur, -i); if (m >= first) months.push(m); }
+      if (!months.length) months.push(cur);
+      var sum = months.reduce(function (s, m) { return s + ledger.summary(m).net; }, 0);
+      return { value: Math.round(sum / months.length), months: months.length };
+    }
+    function render() {
+      var sp = surplus();
+      view.render({ summary: goals.summary(pool(), sp.value), surplus: sp, avgMonths: goals.avgMonths(), today: goals.today(), error: error });
+    }
     function fail(code) { error = MESSAGES[code] || 'Action impossible.'; render(); }
     function ok() { error = ''; view.closeForms(); render(); }
 
@@ -38,6 +54,7 @@
 
     function start() {
       view.bind({
+        onAvgMonths: function (n) { goals.setAvgMonths(n); },
         onClearError: function () { error = ''; render(); },
         onAddGoal: function (v) {
           var target = optCents(v.target), initial = optCents(v.initial);
@@ -45,7 +62,7 @@
           if (initial === null) return fail('invalid-amount');
           var res = goals.addGoal({ name: v.name, target: target, date: v.date });
           if (!res.ok) return fail(res.error);
-          if (initial > 0) goals.addMove({ goalId: res.goal.id, amount: initial, note: 'Départ', noAvg: true });
+          if (initial > 0) goals.addMove({ goalId: res.goal.id, amount: initial, note: 'Départ' });
           ok();
         },
         onUpdateGoal: function (id, v) {
