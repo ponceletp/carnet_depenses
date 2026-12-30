@@ -45,7 +45,7 @@
           if (initial === null) return fail('invalid-amount');
           var res = goals.addGoal({ name: v.name, target: target, date: v.date });
           if (!res.ok) return fail(res.error);
-          if (initial > 0) goals.addMove({ goalId: res.goal.id, amount: initial, note: 'Départ' });
+          if (initial > 0) goals.addMove({ goalId: res.goal.id, amount: initial, note: 'Départ', noAvg: true });
           ok();
         },
         onUpdateGoal: function (id, v) {

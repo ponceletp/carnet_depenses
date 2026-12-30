@@ -462,6 +462,7 @@ li.group .what .cat { font-size: 0.8rem; color: var(--muted); }
 .goals .meter { margin-top: 6px; }
 .goals .msg { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
 .goals .msg.over { color: var(--crit); font-weight: 600; }
+.goals .msg.warn { color: var(--warn); }
 .goal-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .btn.danger { color: var(--crit); }
 .g-form { margin-top: 10px; flex-wrap: wrap; }

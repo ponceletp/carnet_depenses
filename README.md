@@ -186,3 +186,5 @@ Dans le tableau de bord, le cadre « Projets d'épargne » permet de réserver u
 - Vue : `js/view/goals-view.js` · Contrôleur : `js/controller/goals-controller.js`.
 
 Un projet peut aussi recevoir tout l'argent libre (bouton « Tout l'argent libre » dans « + Verser »), et l'argent d'un projet peut être déplacé vers un autre (« ⇄ Transférer » : un retrait d'un côté, un versement de l'autre, total inchangé).
+
+Chaque projet montre aussi le **rythme réel** : moyenne des versements (moins les retraits) sur les 6 derniers mois, depuis le premier versement. Le montant de départ et les transferts entre projets ne comptent pas. À ce rythme, l'application estime le mois où l'objectif sera atteint et le compare à la date cible.

@@ -345,6 +345,18 @@ dl.addItem({ type: 'expense', date: '2025-06-01', amount: 5000, accountId: da.id
   var tr = Gs.transfer({ fromId: va.id, toId: tv.id, amount: 10000, date: '2026-12-21' });
   ok(tr.ok && Gs.saved(va.id) === 20000 && Gs.saved(tv.id) === 140000 && Gs.summary(500000).allocated === 160000, 'projet : transfert d\'un projet à un autre (total inchangé)');
   ok(Gs.transfer({ fromId: va.id, toId: tv.id, amount: 20001 }).error === 'goal-negative' && Gs.transfer({ fromId: va.id, toId: va.id, amount: 1 }).error === 'same-goal' && Gs.transfer({ fromId: va.id, toId: tv.id, amount: 0 }).error === 'invalid-amount', 'projet : transfert refusé si trop, identique ou nul');
+  var Ga = new C.Goals(C.Storage.memory(), new Date(2026, 11, 20));
+  var ga = Ga.addGoal({ name: 'Vélo', target: 120000, date: '2027-06-30' }).goal;
+  Ga.addMove({ goalId: ga.id, amount: 50000, date: '2026-10-05', noAvg: true });   // départ : ne compte pas
+  Ga.addMove({ goalId: ga.id, amount: 10000, date: '2026-10-28' }); Ga.addMove({ goalId: ga.id, amount: 20000, date: '2026-11-15' }); Ga.addMove({ goalId: ga.id, amount: 15000, date: '2026-12-02' });
+  var da = Ga.summary(0).goals[0];
+  ok(da.avgMonths === 3 && da.avgMonthly === 15000, 'projet : moyenne par mois (départ exclu, 3 mois)');
+  ok(da.remaining === 25000 && da.etaMonth === '2027-02' && da.onTrack === true, 'projet : mois d\'arrivée estimé et dans les temps');
+  var gb = Ga.addGoal({ name: 'Lent', target: 100000, date: '2027-01-31' }).goal; Ga.addMove({ goalId: gb.id, amount: 5000, date: '2026-12-01' });
+  var db = Ga.summary(0).goals[1];
+  ok(db.avgMonthly === 5000 && db.etaMonth === '2028-07' && db.onTrack === false, 'projet : en retard sur la date cible à ce rythme');
+  ok(Ga.transfer({ fromId: ga.id, toId: gb.id, amount: 1000 }).ok && Ga.summary(0).goals[1].avgMonthly === 5000, 'projet : un transfert ne compte pas dans la moyenne');
+  ok(new C.Goals(C.Storage.memory(), new Date(2026, 11, 20)).addGoal({ name: 'Z', target: 1000 }).ok && Ga.summary(0).goals[0].avgMonthly !== null, 'projet : sans mouvement, pas de moyenne');
   var st = C.Storage.memory(); var G2 = new C.Goals(st, new Date(2026, 11, 20)); var g2 = G2.addGoal({ name: 'Voiture', target: 100000 }).goal; var mv = G2.addMove({ goalId: g2.id, amount: 5000 }).move;
   ok(new C.Goals(st, new Date(2026, 11, 20)).saved(g2.id) === 5000, 'projet : conservé au rechargement');
   ok(G2.removeMove(mv.id).ok && G2.saved(g2.id) === 0, 'projet : annuler un versement');

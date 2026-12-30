@@ -29,7 +29,7 @@
       (Array.isArray(raw.moves) ? raw.moves : []).slice(0, MAX_MOVES).forEach(function (m) {
         if (!m || typeof m.id !== 'string' || !Number.isInteger(m.amount) || m.amount === 0 || !isoOk(m.date)) return;
         if (!state.goals.some(function (g) { return g.id === m.goalId; })) return;
-        state.moves.push({ id: m.id, goalId: m.goalId, date: m.date, amount: m.amount, note: cleanNote(m.note) });
+        state.moves.push({ id: m.id, goalId: m.goalId, date: m.date, amount: m.amount, note: cleanNote(m.note), noAvg: m.noAvg === true });
       });
     }
     function today() { var d = now || new Date(); return d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()); }
@@ -92,7 +92,7 @@
       if (!isoOk(date)) return { ok: false, error: 'invalid-date' };
       if (saved(g.id) + f.amount < 0) return { ok: false, error: 'goal-negative' };
       if (state.moves.length >= MAX_MOVES) return { ok: false, error: 'move-max' };
-      var m = { id: U.uid(), goalId: g.id, date: date, amount: f.amount, note: cleanNote(f.note) };
+      var m = { id: U.uid(), goalId: g.id, date: date, amount: f.amount, note: cleanNote(f.note), noAvg: f.noAvg === true };
       state.moves.push(m); commit();
       return { ok: true, move: copy(m) };
     }
@@ -106,8 +106,8 @@
       if (!isoOk(date)) return { ok: false, error: 'invalid-date' };
       if (saved(a.id) < f.amount) return { ok: false, error: 'goal-negative' };
       if (state.moves.length + 2 > MAX_MOVES) return { ok: false, error: 'move-max' };
-      state.moves.push({ id: U.uid(), goalId: a.id, date: date, amount: -f.amount, note: 'Transfert vers ' + b.name });
-      state.moves.push({ id: U.uid(), goalId: b.id, date: date, amount: f.amount, note: 'Transfert depuis ' + a.name });
+      state.moves.push({ id: U.uid(), goalId: a.id, date: date, amount: -f.amount, note: 'Transfert vers ' + b.name, noAvg: true });
+      state.moves.push({ id: U.uid(), goalId: b.id, date: date, amount: f.amount, note: 'Transfert depuis ' + a.name, noAvg: true });
       commit();
       return { ok: true };
     }
@@ -128,9 +128,24 @@
       var d = { id: g.id, name: g.name, target: g.target, date: g.date, saved: s,
         remaining: g.target ? Math.max(0, g.target - s) : 0,
         progress: g.target ? Math.min(1, s / g.target) : null, done: !!g.target && s >= g.target,
-        monthsLeft: null, perMonth: null, late: false,
+        monthsLeft: null, perMonth: null, late: false, avgMonthly: null, avgMonths: 0, etaMonth: null, onTrack: null,
         moves: state.moves.filter(function (m) { return m.goalId === g.id; })
           .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }) };
+      /* Rythme réel : moyenne des mouvements sur les 6 derniers mois (depuis le premier mouvement compté, mois en cours inclus).
+         Le montant de départ et les transferts ne comptent pas : ce n'est pas de l'argent mis de côté. */
+      var counted = d.moves.filter(function (m) { return !m.noAvg; });
+      if (counted.length) {
+        var cur = monthIndex(t), first = Math.min.apply(null, counted.map(function (m) { return monthIndex(m.date); }));
+        var from = Math.max(first, cur - 5);
+        var sum = counted.reduce(function (a, m) { var i = monthIndex(m.date); return i >= from && i <= cur ? a + m.amount : a; }, 0);
+        d.avgMonths = cur - from + 1;
+        d.avgMonthly = Math.round(sum / d.avgMonths);
+        if (g.target && !d.done && d.avgMonthly > 0) {
+          var need = Math.ceil(d.remaining / d.avgMonthly), e = new Date(t.slice(0, 4), +t.slice(5, 7) - 1 + need, 1);
+          d.etaMonth = e.getFullYear() + '-' + U.pad(e.getMonth() + 1);   // mois où l'objectif serait atteint à ce rythme
+          if (g.date) d.onTrack = monthIndex(d.etaMonth + '-01') <= monthIndex(g.date);
+        }
+      }
       if (g.target && g.date && !d.done) {
         if (g.date < t) d.late = true;
         else {

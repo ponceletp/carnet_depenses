@@ -111,6 +111,17 @@
         else line = 'Date cible : ' + F.date(g.date);
         li.appendChild(el('div', 'msg' + (g.late ? ' over' : ''), line));
       }
+      if (g.avgMonthly !== null) {
+        var rhythm = 'Rythme réel : ' + F.cents(g.avgMonthly) + ' par mois en moyenne (sur ' + g.avgMonths + ' mois)';
+        var cls = 'msg';
+        if (g.done) { /* objectif atteint : pas d'estimation */ }
+        else if (g.etaMonth) {
+          rhythm += ' → objectif atteint vers ' + F.month(g.etaMonth);
+          if (g.onTrack === true) rhythm += ' ✓ dans les temps';
+          else if (g.onTrack === false) { rhythm += ' · après la date cible'; cls += ' warn'; }
+        } else if (g.target && g.avgMonthly <= 0) { rhythm += ' → objectif hors d\'atteinte à ce rythme'; cls += ' warn'; }
+        li.appendChild(el('div', cls, rhythm));
+      }
       var acts = el('div', 'goal-acts');
       acts.appendChild(btn('+ Verser', 'small', function () { ui.move = { id: g.id, sign: 1 }; ui.transfer = null; h.onClearError(); redraw(); var a = $('g-m-amount'); if (a) a.focus(); }));
       acts.appendChild(btn('− Retirer', 'ghost small', function () { ui.move = { id: g.id, sign: -1 }; ui.transfer = null; h.onClearError(); redraw(); var a = $('g-m-amount'); if (a) a.focus(); }));
